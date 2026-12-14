@@ -22,4 +22,5 @@ Option 1: the newest versions with long-term support, so the first upgrade is as
 - `.nvmrc` holds the exact Node version, `engines` and `engine-strict` stop an install on another major version, and the
   CI reads `.nvmrc`.
 - Angular 22 accepts only TypeScript 6.0, so `typescript` is pinned to `~6.0`.
-- Dependabot opens the weekly update pull requests; a major version comes alone, because it may need `ng update`.
+- Updates are made by hand, one package at a time, each checked by `npm run verify`; a major version of Angular goes
+  through `ng update`. The weekly run of the CI audits the dependencies for new advisories.
