@@ -1,0 +1,83 @@
+<main class="main">
+  <h1 tabindex="-1">{{ 'details.title' | translate }}</h1>
+  <p class="sub">{{ 'details.text' | translate }}</p>
+
+  <div class="details-grid">
+    <section>
+      <label class="label" for="artist">{{ 'details.artists' | translate }}</label>
+      <form class="add-row" (submit)="add($event, artist)">
+        <input
+          #artist
+          id="artist"
+          class="input"
+          data-automation="artist"
+          autocomplete="off"
+          enterkeyhint="done"
+          [placeholder]="'details.artistPlaceholder' | translate"
+          [disabled]="full()"
+        />
+        <button type="submit" class="outline-button" data-automation="add-artist" [disabled]="full()">
+          {{ 'details.add' | translate }}
+        </button>
+      </form>
+      @if (journey.artists().length > 0) {
+        <div class="chips spaced">
+          @for (name of journey.artists(); track name; let index = $index) {
+            <button
+              type="button"
+              class="chip on"
+              [attr.data-automation]="'artist-' + index"
+              [attr.aria-label]="('details.remove' | translate) + ': ' + name"
+              (click)="journey.removeArtist(index)"
+            >
+              {{ name }}<gls-icon name="close" />
+            </button>
+          }
+        </div>
+      }
+    </section>
+
+    <section>
+      <h2>{{ 'details.era' | translate }}</h2>
+      <div class="chips">
+        @for (decade of decades; track decade.id) {
+          <button
+            type="button"
+            class="chip"
+            [attr.data-automation]="'decade-' + decade.id"
+            [attr.aria-pressed]="journey.decades().includes(decade.id)"
+            (click)="journey.toggleDecade(decade.id)"
+          >
+            {{ decade.name | translate }}
+          </button>
+        }
+      </div>
+    </section>
+
+    <section>
+      <h2>{{ 'details.language' | translate }}</h2>
+      <div class="chips">
+        @for (language of lyrics; track language.id) {
+          <button
+            type="button"
+            class="chip"
+            [attr.data-automation]="'lyrics-' + language.id"
+            [attr.aria-pressed]="journey.lyrics().includes(language.id)"
+            (click)="journey.toggleLyrics(language.id)"
+          >
+            {{ language.name | translate }}
+          </button>
+        }
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="bar">
+  <button type="button" class="button" data-automation="next" (click)="next()">
+    {{ 'common.next' | translate }}
+  </button>
+  <button type="button" class="link-button" data-automation="skip" (click)="skip()">
+    {{ 'common.skip' | translate }}
+  </button>
+</div>

@@ -1,22 +1,4 @@
-<header class="top">
-  <label class="language">
-    <svg class="language-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
-    </svg>
-    <span class="visually-hidden">{{ 'language.label' | translate }}</span>
-    <span class="language-code" aria-hidden="true">{{ language.current() | uppercase }}</span>
-    <select class="language-menu" data-automation="language-menu" (change)="onLanguageChange($event)">
-      @for (option of languages; track option.code) {
-        <option [value]="option.code" [lang]="option.code" [selected]="option.code === language.current()">
-          {{ option.name }}
-        </option>
-      }
-    </select>
-  </label>
-</header>
-
-<main class="welcome">
+<main class="main welcome">
   @for (hero of heroes; track hero.id) {
     <svg
       class="hero"
@@ -53,6 +35,18 @@
     </svg>
   }
 
-  <h1 class="word" data-automation="title">Glissando</h1>
-  <p class="lead" data-automation="lead">{{ 'welcome.text' | translate }}</p>
+  <h1 class="word" data-automation="title" tabindex="-1">Glissando</h1>
+  <p class="lead" data-automation="lead">{{ (friend() ? 'welcome.friend' : 'welcome.text') | translate }}</p>
 </main>
+
+<div class="bar">
+  @if (friend()) {
+    <button type="button" class="button" data-automation="connect" [disabled]="busy()" (click)="connect()">
+      <gls-spotify-logo />{{ 'spotify.connect' | translate }}
+    </button>
+  } @else {
+    <button type="button" class="button" data-automation="start" (click)="start()">
+      {{ 'welcome.start' | translate }}
+    </button>
+  }
+</div>

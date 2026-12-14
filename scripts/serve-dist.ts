@@ -1,6 +1,7 @@
 /**
  * Serves the production build the way GitHub Pages serves this repository's site, for the end-to-end tests: the files
- * of `dist/glissando/browser` under `/glissando/`, `/glissando` redirected to `/glissando/`, 404 for anything else.
+ * of `dist/glissando/browser` under `/glissando/`, `/glissando` redirected to `/glissando/`, the site's `404.html` with
+ * status 404 for any other address under `/glissando/`, and a plain 404 outside it.
  *
  * Usage: `node scripts/serve-dist.ts [port]`, after `npm run build`.
  */
@@ -54,13 +55,15 @@ createServer((request, response) => {
     return;
   }
   fileFor(pathname)
-    .then(file => {
-      if (!file) {
+    .then(async file => {
+      const notFound = file === undefined ? await fileFor(`${BASE}404.html`) : undefined;
+      const served = file ?? notFound;
+      if (!served) {
         end(response, 404);
         return;
       }
-      response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
-      createReadStream(file).pipe(response);
+      response.writeHead(file ? 200 : 404, { 'content-type': TYPES[extname(served)] ?? 'application/octet-stream' });
+      createReadStream(served).pipe(response);
     })
     .catch(() => end(response, 400));
 }).listen(PORT, '127.0.0.1');

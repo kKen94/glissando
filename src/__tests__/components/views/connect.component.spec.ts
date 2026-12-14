@@ -1,0 +1,71 @@
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { type ConnectOutcome, JourneyService, SpotifyAuthService, ToastService } from '@services';
+import { ConnectComponent } from '@views';
+
+import { type Screen, clearStorage, showScreen, tap, textOf } from '../../helpers/dom';
+import { TRANSLATIONS } from '../../helpers/translations';
+
+const comeBackWith = async (outcome: ConnectOutcome | undefined): Promise<Screen<ConnectComponent>> =>
+  showScreen(ConnectComponent, {
+    setUp: () => {
+      vi.spyOn(TestBed.inject(SpotifyAuthService), 'finishSignIn').mockResolvedValue(outcome);
+    },
+  });
+
+describe('Given the screen Spotify comes back to', () => {
+  afterEach(() => {
+    clearStorage();
+  });
+
+  it('Then an address opened again, with nothing to finish, goes to the welcome screen', async () => {
+    expect.assertions(1);
+
+    const { navigate } = await comeBackWith(undefined);
+
+    expect(navigate).toHaveBeenCalledWith([''], { replaceUrl: true });
+  });
+
+  it('Then a sign-in that went well says so, and goes on where the person was going', async () => {
+    expect.assertions(2);
+
+    const { navigate } = await comeBackWith({ ok: true, returnTo: 'playlist' });
+
+    expect(TestBed.inject(ToastService).current()?.text).toBe('spotify.connected');
+    expect(navigate).toHaveBeenCalledWith(['playlist'], { replaceUrl: true });
+  });
+
+  describe('When the key or the account is refused', () => {
+    it('Then the reason is shown, with the way back to the key or on without Spotify', async () => {
+      expect.assertions(4);
+
+      const { fixture, page, navigate } = await comeBackWith({ ok: false, reason: 'badKey', returnTo: 'playlist' });
+
+      expect(textOf(page, 'connect-reason')).toBe(TRANSLATIONS.en['connect.badKey']);
+      await tap(fixture, 'check-key');
+      expect(navigate).toHaveBeenLastCalledWith(['key']);
+      await tap(fixture, 'without-spotify');
+      expect(navigate).toHaveBeenLastCalledWith(['playlist']);
+      expect(TestBed.inject(JourneyService).mode()).toBe('atlas');
+    });
+  });
+
+  describe('When the person said no, or Spotify failed', () => {
+    it('Then trying again leaves for Spotify once more, and a sign-in that cannot start says so', async () => {
+      expect.assertions(3);
+
+      const { fixture, page } = await comeBackWith({ ok: false, reason: 'denied', returnTo: 'genres' });
+      const signIn = vi.spyOn(TestBed.inject(SpotifyAuthService), 'signIn').mockResolvedValueOnce(undefined);
+
+      expect(textOf(page, 'connect-reason')).toBe(TRANSLATIONS.en['connect.denied']);
+      await tap(fixture, 'retry');
+      expect(signIn).toHaveBeenCalledWith('genres');
+
+      signIn.mockRejectedValueOnce(new Error('No Web Crypto'));
+      await tap(fixture, 'retry');
+      await fixture.whenStable();
+      expect(textOf(page, 'connect-reason')).toBe(TRANSLATIONS.en['connect.unavailable']);
+    });
+  });
+});

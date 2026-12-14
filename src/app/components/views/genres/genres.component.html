@@ -1,0 +1,72 @@
+<main class="main">
+  <h1 tabindex="-1">{{ 'genres.title' | translate }}</h1>
+  <p class="sub">{{ (media.finePointer() ? 'genres.textMouse' : 'genres.textTouch') | translate }}</p>
+
+  <div class="genre-layout">
+    <div class="chips">
+      @for (family of families; track family.id) {
+        <button
+          type="button"
+          class="chip"
+          [class.has]="journey.genres()[family.id] !== undefined"
+          [attr.data-automation]="'family-' + family.id"
+          [attr.aria-expanded]="open() === family.id"
+          (click)="toggleOpen(family.id)"
+        >
+          {{ family.name | translate }}
+          @if (journey.genres()[family.id]; as choice) {
+            <span class="count">
+              @if (choice === 'all') {
+                <gls-icon name="check" />
+              } @else {
+                {{ choice.length }}
+              }
+            </span>
+          }
+        </button>
+      }
+    </div>
+
+    @if (openFamily(); as family) {
+      <div class="panel" data-automation="styles">
+        <h2>{{ family.name | translate }}</h2>
+        <div class="chips">
+          <button
+            type="button"
+            class="chip"
+            data-automation="style-all"
+            [attr.aria-pressed]="journey.genres()[family.id] === 'all'"
+            (click)="journey.toggleFamily(family.id)"
+          >
+            {{ 'genres.all' | translate }}
+          </button>
+          @for (style of family.styles; track style) {
+            <button
+              type="button"
+              class="chip"
+              [attr.data-automation]="'style-' + style"
+              [attr.aria-pressed]="isPicked(family.id, style)"
+              (click)="journey.toggleStyle(family.id, style)"
+            >
+              {{ style | translate }}
+            </button>
+          }
+        </div>
+      </div>
+    } @else if (media.wide()) {
+      <div class="panel empty">
+        <p>{{ (media.finePointer() ? 'genres.pickMouse' : 'genres.pickTouch') | translate }}</p>
+      </div>
+    }
+  </div>
+
+  <p class="summary" data-automation="genres-summary">
+    <b>{{ 'genres.chosen' | translate }}</b>{{ language.colon() }}<gls-genre-summary />
+  </p>
+</main>
+
+<div class="bar">
+  <button type="button" class="button" data-automation="next" [disabled]="!picked()" (click)="next()">
+    {{ 'common.next' | translate }}
+  </button>
+</div>

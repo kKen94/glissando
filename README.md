@@ -6,7 +6,8 @@ You pick your mood now and the mood you want to reach, with ten faces; Glissando
 the two, song after song, and saves it to your Spotify. It runs entirely in your browser: there is no server of ours,
 and nothing about you leaves the page except what goes to Spotify.
 
-**Status:** early development. The published page shows the welcome screen, in five languages.
+**Status:** early development. The whole journey works in five languages, without Spotify and with it; with Spotify it
+is tested so far against a stand-in, not yet against the real one. The songs come from a small atlas valued by hand.
 
 **Try it:** <https://kken94.github.io/glissando/>
 
@@ -46,7 +47,13 @@ The first `npm run e2e` on a machine needs the browsers: `npx playwright install
   keys; a new text goes into all five in the same change. The page starts in the language picked before, else the
   browser's, else English.
 - **Tests:** unit and architecture tests in `src/__tests__` (Vitest, mirroring `src/app`); end-to-end tests in `e2e`
-  (Playwright). Elements are found by their `data-automation` attribute.
+  (Playwright), which import `test` from `e2e/fixtures.ts`: a request for another site that no fake answers fails the
+  test, so no test reaches the internet. Elements are found by their `data-automation` attribute.
+- **Each screen has its address,** such as `/glissando/playlist`. GitHub Pages answers an address with no file of its
+  own with `404.html`, which the build copies from `index.html`: a reload or a shared address opens the page, with the
+  status 404.
+- **Spotify** is reached from the browser, with each person's own key: see
+  [ADR 0005](docs/adr/0005-spotify-from-the-browser.md).
 - **Decisions** are in [docs/adr](docs/adr/README.md), one page each.
 
 ## Contributing

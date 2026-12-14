@@ -1,43 +1,37 @@
-import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { LANGUAGES, LANGUAGE_STORAGE_KEY } from '@constants';
-import { LanguageService } from '@services';
+import { STORAGE_KEYS } from '@constants';
+import { BrowserService, SpotifyAuthService, ToastService } from '@services';
 import { WelcomeComponent } from '@views';
 
 import { HERO_FACES } from '../../../app/components/views/welcome/welcome-hero.constants';
-import { TRANSLATIONS, provideTestTranslations } from '../../helpers/translations';
+import { byAutomation, clearStorage, hasAutomation, showScreen, tap, textOf } from '../../helpers/dom';
+import { CLIENT_ID, FakeBrowser } from '../../helpers/spotify';
+import { TRANSLATIONS } from '../../helpers/translations';
 
-const byAutomation = <T extends Element>(root: HTMLElement, id: string): T => {
-  const element = root.querySelector<T>(`[data-automation="${id}"]`);
-  if (!element) {
-    throw new Error(`No element with data-automation="${id}"`);
-  }
-  return element;
+const storeFriendKey = (): void => {
+  localStorage.setItem(STORAGE_KEYS.key, JSON.stringify({ clientId: CLIENT_ID, shared: true }));
 };
 
 describe('Given the welcome screen', () => {
-  let fixture: ComponentFixture<WelcomeComponent>;
-  let page: HTMLElement;
-
-  beforeEach(async () => {
-    TestBed.configureTestingModule({ imports: [WelcomeComponent], providers: [provideTestTranslations()] });
-    await TestBed.inject(LanguageService).choose('en');
-    fixture = TestBed.createComponent(WelcomeComponent);
-    await fixture.whenStable();
-    page = fixture.nativeElement as HTMLElement;
-  });
-
   afterEach(() => {
-    localStorage.clear();
+    clearStorage();
   });
 
-  it('Then it shows the name and what the app does, in the current language', () => {
-    expect(byAutomation(page, 'title').textContent).toBe('Glissando');
-    expect(byAutomation(page, 'lead').textContent?.trim()).toBe(TRANSLATIONS.en['welcome.text']);
+  it('Then it shows the name and what the app does, in the current language', async () => {
+    expect.assertions(2);
+
+    const { page } = await showScreen(WelcomeComponent);
+
+    expect(textOf(page, 'title')).toBe('Glissando');
+    expect(textOf(page, 'lead')).toBe(TRANSLATIONS.en['welcome.text']);
   });
 
-  it('Then it draws the glissando for phones and for wide windows, each with every face and a description', () => {
+  it('Then it draws the glissando for phones and for wide windows, each with every face and a description', async () => {
+    expect.assertions(7);
+
+    const { page } = await showScreen(WelcomeComponent);
     const heroes = [...page.querySelectorAll('svg.hero')];
 
     expect(heroes.map(hero => hero.getAttribute('data-hero'))).toEqual(['phone', 'desktop']);
@@ -50,7 +44,10 @@ describe('Given the welcome screen', () => {
     }
   });
 
-  it('Then each drawing has its own gradient, so the two never share an id', () => {
+  it('Then each drawing has its own gradient, so the two never share an id', async () => {
+    expect.assertions(2);
+
+    const { page } = await showScreen(WelcomeComponent);
     const ids = [...page.querySelectorAll('linearGradient')].map(gradient => gradient.id);
     const strokes = [...page.querySelectorAll('path.glissando')].map(path => path.getAttribute('stroke'));
 
@@ -58,45 +55,51 @@ describe('Given the welcome screen', () => {
     expect(strokes).toEqual(['url(#glissando-phone)', 'url(#glissando-desktop)']);
   });
 
-  it('Then the menu lists every language in itself, with the current one selected', () => {
-    const menu = byAutomation<HTMLSelectElement>(page, 'language-menu');
-    const options = [...menu.options];
+  it('Then the way in leads to the choice between Spotify and the list', async () => {
+    expect.assertions(2);
 
-    expect(options.map(option => option.value)).toEqual([...LANGUAGES]);
-    expect(options.map(option => option.lang)).toEqual([...LANGUAGES]);
-    expect(menu.value).toBe('en');
+    const { fixture, page, navigate } = await showScreen(WelcomeComponent);
+    await tap(fixture, 'start');
+
+    expect(navigate).toHaveBeenCalledWith(['start']);
+    expect(hasAutomation(page, 'connect')).toBe(false);
   });
 
-  describe('When another language is picked in the menu', () => {
-    it('Then the screen speaks it, and the choice is remembered', async () => {
+  describe('When the person arrives from a friend link', () => {
+    it('Then the screen says so, and connecting leaves for Spotify', async () => {
       expect.assertions(3);
 
-      const menu = byAutomation<HTMLSelectElement>(page, 'language-menu');
+      const browser = new FakeBrowser();
+      const { fixture, page } = await showScreen(WelcomeComponent, {
+        providers: [{ provide: BrowserService, useValue: browser }],
+        setUp: storeFriendKey,
+      });
 
-      menu.value = 'it';
-      menu.dispatchEvent(new Event('change'));
-      await fixture.whenStable();
-
-      expect(byAutomation(page, 'lead').textContent?.trim()).toBe(TRANSLATIONS.it['welcome.text']);
-      expect(page.querySelector('.language-code')?.textContent).toBe('IT');
-      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('it');
+      expect(textOf(page, 'lead')).toBe(TRANSLATIONS.en['welcome.friend']);
+      await tap(fixture, 'connect');
+      await vi.waitFor(() => {
+        if (browser.leave.mock.calls.length === 0) {
+          throw new Error('Not left yet');
+        }
+      });
+      expect(browser.leave).toHaveBeenCalledOnce();
+      expect(byAutomation<HTMLButtonElement>(page, 'connect').disabled).toBe(true);
     });
-  });
 
-  describe('When the change event carries no language', () => {
-    it('Then nothing changes', async () => {
+    it('Then a sign-in that cannot start says so, and the button works again', async () => {
       expect.assertions(2);
 
-      const menu = byAutomation<HTMLSelectElement>(page, 'language-menu');
-      const notAMenu = new Event('change');
-
-      menu.value = 'pt';
-      menu.dispatchEvent(new Event('change'));
-      fixture.componentInstance['onLanguageChange'](notAMenu);
+      const { fixture, page } = await showScreen(WelcomeComponent, {
+        setUp: () => {
+          storeFriendKey();
+          vi.spyOn(TestBed.inject(SpotifyAuthService), 'signIn').mockRejectedValue(new Error('No Web Crypto'));
+        },
+      });
+      await tap(fixture, 'connect');
       await fixture.whenStable();
 
-      expect(TestBed.inject(LanguageService).current()).toBe('en');
-      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
+      expect(TestBed.inject(ToastService).current()?.text).toBe('connect.unavailable');
+      expect(byAutomation<HTMLButtonElement>(page, 'connect').disabled).toBe(false);
     });
   });
 });

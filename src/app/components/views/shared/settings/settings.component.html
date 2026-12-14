@@ -1,0 +1,107 @@
+<!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- A tap on the backdrop is a shortcut; Escape and the close button close the sheet from the keyboard. -->
+<dialog
+  #dialog
+  class="sheet"
+  data-automation="settings-sheet"
+  aria-labelledby="settings-title"
+  (click)="closeOnBackdrop($event)"
+>
+  <div class="sheet-body">
+    <div class="sheet-head">
+      <h2 id="settings-title">{{ 'common.settings' | translate }}</h2>
+      <button
+        type="button"
+        class="icon-button"
+        data-automation="settings-close"
+        [attr.aria-label]="'common.close' | translate"
+        (click)="close()"
+      >
+        <gls-icon name="close" />
+      </button>
+    </div>
+
+    <section class="section">
+      <h3>{{ 'settings.language' | translate }}</h3>
+      <div class="language-grid">
+        @for (option of languages; track option.code) {
+          <button
+            type="button"
+            class="chip"
+            [attr.data-automation]="'language-' + option.code"
+            [attr.aria-pressed]="option.code === language.current()"
+            [lang]="option.code"
+            (click)="chooseLanguage(option.code)"
+          >
+            {{ option.name }}
+          </button>
+        }
+      </div>
+    </section>
+
+    <section class="section">
+      <h3>Spotify</h3>
+      <div class="status-row">
+        <gls-spotify-logo [size]="24" />
+        @if (auth.connected()) {
+          <span data-automation="spotify-status">
+            @if (auth.userName(); as name) {
+              {{ 'settings.connectedAs' | translate: { name } }}
+            } @else {
+              {{ 'settings.connected' | translate }}
+            }
+          </span>
+          <button type="button" class="outline-button" data-automation="disconnect" (click)="disconnect()">
+            {{ 'settings.disconnect' | translate }}
+          </button>
+        } @else {
+          <span data-automation="spotify-status">{{ 'settings.off' | translate }}</span>
+          <button type="button" class="outline-button" data-automation="settings-connect" (click)="connect()">
+            {{ 'spotify.connect' | translate }}
+          </button>
+        }
+      </div>
+      @if (auth.connected()) {
+        <p class="note">
+          {{ 'settings.revoke' | translate }}
+          <a [href]="appsUrl" target="_blank" rel="noopener">{{ 'settings.revokeLink' | translate }}</a>
+        </p>
+      }
+    </section>
+
+    @if (shareLink(); as link) {
+      <section class="section">
+        <h3>{{ 'settings.share' | translate }}</h3>
+        <p>{{ 'settings.shareText' | translate }}</p>
+        <p class="link-value">
+          <code>{{ link }}</code>
+        </p>
+        <button type="button" class="outline-button" data-automation="copy-link" (click)="copyLink(link)">
+          {{ 'settings.copyLink' | translate }}
+        </button>
+      </section>
+    }
+
+    @if (hasGenres()) {
+      <section class="section">
+        <h3>{{ 'settings.tastes' | translate }}</h3>
+        <div class="status-row">
+          <span><gls-genre-summary /></span>
+          <button type="button" class="outline-button" data-automation="change-genres" (click)="changeGenres()">
+            {{ 'settings.change' | translate }}
+          </button>
+        </div>
+      </section>
+    }
+
+    <section class="section">
+      <h3>{{ 'settings.privacy' | translate }}</h3>
+      <p>{{ 'settings.privacyText' | translate }}</p>
+    </section>
+
+    <section class="section">
+      <button type="button" class="link-button" data-automation="restart-guide" (click)="restartGuide()">
+        {{ 'settings.guide' | translate }}
+      </button>
+    </section>
+  </div>
+</dialog>

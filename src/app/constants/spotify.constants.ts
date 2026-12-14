@@ -1,0 +1,44 @@
+/** Where a person creates their key: Spotify's dashboard for developers. */
+export const SPOTIFY_DASHBOARD_URL = 'https://developer.spotify.com/dashboard';
+
+/** Where a person removes an app's access to their Spotify account. */
+export const SPOTIFY_APPS_URL = 'https://www.spotify.com/account/apps/';
+
+/** Spotify's sign-in: the authorization page and the token endpoint. */
+export const SPOTIFY_ACCOUNTS_URL = 'https://accounts.spotify.com';
+
+/** Spotify's Web API. */
+export const SPOTIFY_API_URL = 'https://api.spotify.com/v1';
+
+/** Where a song or a playlist opens: the Spotify web player, which hands over to the app when it is installed. */
+export const SPOTIFY_OPEN_URL = 'https://open.spotify.com';
+
+/**
+ * The only permission the page asks for: to create private playlists. Searching the catalog needs none, and the page
+ * never reads a person's library, which Spotify's developer policy keeps from being analyzed or sent elsewhere.
+ */
+export const SPOTIFY_SCOPES = ['playlist-modify-private'] as const;
+
+/** The values a person copies into Spotify's "Create app" form; the description is translated. */
+export const SPOTIFY_APP_NAME = 'Glissando';
+
+/** A Spotify Client ID: 32 hexadecimal characters. */
+export const CLIENT_ID_PATTERN = /^[0-9a-f]{32}$/i;
+
+/** The part of a shared link that carries a Client ID: `…/glissando/#key=<client id>`. */
+export const SHARED_KEY_PARAMETER = 'key';
+
+/** How many results a search asks for: the first one whose artist matches wins. */
+export const SEARCH_RESULTS = 5;
+
+/** How many searches run at once, to stay under Spotify's rate limit. */
+export const SEARCH_CONCURRENCY = 3;
+
+/** How long a request to Spotify may take before it counts as failed. */
+export const SPOTIFY_TIMEOUT_MS = 15_000;
+
+/** How long before its expiry an access token is refreshed, so it never expires during a request. */
+export const TOKEN_MARGIN_MS = 60_000;
+
+/** The longest wait the page accepts from a `Retry-After`, and how many times it waits before giving up. */
+export const RETRY_LIMIT = { waitMs: 5_000, attempts: 2 } as const;

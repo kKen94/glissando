@@ -1,0 +1,55 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Router } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { LEVEL_NAMES, MOODS, type MoodLevels, SCREENS, hasMood } from '@constants';
+import { JourneyService, LanguageService, MediaService, type MoodStep, PlaylistService } from '@services';
+
+import { FacesComponent } from '../shared/faces/faces.component';
+
+/** How the person feels, or how they want to feel at the end: the same faces, for the start and for the arrival. */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'screen' },
+  imports: [FacesComponent, TranslatePipe],
+  selector: 'gls-mood',
+  templateUrl: './mood.component.html',
+})
+export class MoodComponent {
+  /** Which of the two moods: from the route. */
+  readonly step = input.required<MoodStep>();
+
+  protected readonly journey = inject(JourneyService);
+  protected readonly language = inject(LanguageService);
+  protected readonly media = inject(MediaService);
+  private readonly playlist = inject(PlaylistService);
+  private readonly router = inject(Router);
+
+  protected readonly levels = computed(() => (this.step() === 'feel' ? this.journey.feel() : this.journey.goal()));
+  protected readonly picked = computed(() => hasMood(this.levels()));
+  protected readonly summary = computed(() => this.summaryOf(this.levels()));
+  protected readonly start = computed(() => this.summaryOf(this.journey.feel()));
+
+  protected next(): void {
+    if (this.step() === 'feel') {
+      void this.router.navigate([SCREENS.goal]);
+      return;
+    }
+    this.playlist.build();
+    this.journey.markReturning();
+    void this.router.navigate([SCREENS.playlist]);
+  }
+
+  /** The faces picked, in words: "😢 sadness: a lot · 😌 peace: a little". */
+  private summaryOf(levels: MoodLevels): string {
+    const colon = this.language.colon();
+    const parts = MOODS.flatMap((mood, index) => {
+      const level = levels[index] ?? 0;
+      const name = LEVEL_NAMES[level];
+      return level > 0 && name !== undefined
+        ? [`${mood.emoji} ${this.language.text(mood.name)}${colon}${this.language.text(name)}`]
+        : [];
+    });
+    return parts.length > 0 ? parts.join(' · ') : this.language.text('mood.pick');
+  }
+}

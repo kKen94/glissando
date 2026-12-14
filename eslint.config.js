@@ -123,5 +123,22 @@ export default defineConfig(
       'max-lines-per-function': 'off',
     },
   },
+  {
+    files: ['e2e/**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test', 'expect'],
+              message: "Import test and expect from './fixtures': its test keeps every test off the internet.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 );

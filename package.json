@@ -2,6 +2,9 @@
   "name": "glissando",
   "version": "0.0.0",
   "private": true,
+  "sideEffects": [
+    "./src/main.ts"
+  ],
   "description": "A playlist that glides from how you feel to how you want to feel, one song at a time.",
   "license": "MIT",
   "type": "module",
@@ -11,7 +14,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
+    "build": "ng build && node scripts/add-404.ts",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.json",
     "lint": "eslint . --max-warnings 0 && stylelint \"src/**/*.scss\" --max-warnings 0",
     "format": "prettier --write .",

@@ -1,0 +1,58 @@
+<header class="top-bar">
+  <div class="top-start">
+    @if (back() !== undefined) {
+      <button
+        type="button"
+        class="icon-button"
+        data-automation="back"
+        [attr.aria-label]="'common.back' | translate"
+        (click)="goBack()"
+      >
+        <gls-icon name="back" />
+      </button>
+    }
+    @if (screen() !== screens.welcome) {
+      <span class="brand">Glissando</span>
+    }
+  </div>
+
+  @if (dots(); as steps) {
+    <div class="dots" data-automation="dots">
+      @for (dot of steps; track $index) {
+        <i [class.done]="dot === 'done'" [class.on]="dot === 'on'" aria-hidden="true"></i>
+      }
+      <span class="visually-hidden">
+        {{ 'common.progress' | translate: { step: steps.indexOf('on') + 1, total: steps.length } }}
+      </span>
+    </div>
+  } @else {
+    <span></span>
+  }
+
+  @if (screen() === screens.welcome) {
+    <label class="pill language">
+      <gls-icon name="globe" />
+      <span class="visually-hidden">{{ 'language.label' | translate }}</span>
+      <span class="language-code" aria-hidden="true">{{ language.current() | uppercase }}</span>
+      <select class="language-menu" data-automation="language-menu" (change)="onLanguageChange($event)">
+        @for (option of languages; track option.code) {
+          <option [value]="option.code" [lang]="option.code" [selected]="option.code === language.current()">
+            {{ option.name }}
+          </option>
+        }
+      </select>
+    </label>
+  } @else {
+    <button
+      type="button"
+      class="icon-button"
+      data-automation="settings"
+      [attr.aria-label]="'common.settings' | translate"
+      (click)="settings.open()"
+    >
+      <gls-icon name="settings" />
+    </button>
+  }
+</header>
+
+<gls-settings #settings />

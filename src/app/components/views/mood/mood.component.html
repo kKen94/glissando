@@ -1,0 +1,20 @@
+<main class="main">
+  @if (step() === 'feel') {
+    <h1 tabindex="-1">{{ 'mood.feel.title' | translate }}</h1>
+    <p class="sub">{{ (media.finePointer() ? 'mood.feel.textMouse' : 'mood.feel.textTouch') | translate }}</p>
+  } @else {
+    <h1 tabindex="-1">{{ 'mood.goal.title' | translate }}</h1>
+    <p class="sub">{{ 'mood.goal.text' | translate }}</p>
+    <p class="from" data-automation="from">{{ 'mood.from' | translate }}{{ language.colon() }}{{ start() }}</p>
+  }
+
+  <gls-faces [levels]="levels()" (stepped)="journey.stepFace(step(), $event)" />
+
+  <p class="summary" aria-live="polite" data-automation="mood-summary">{{ summary() }}</p>
+</main>
+
+<div class="bar">
+  <button type="button" class="button" data-automation="next" [disabled]="!picked()" (click)="next()">
+    {{ (step() === 'feel' ? 'common.next' : 'mood.create') | translate }}
+  </button>
+</div>

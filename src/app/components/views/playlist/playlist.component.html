@@ -1,0 +1,136 @@
+<main class="main">
+  <h1 tabindex="-1">{{ 'playlist.title' | translate }}</h1>
+
+  <div class="split">
+    <div class="side">
+      <div class="band" [style.background]="'linear-gradient(90deg, ' + band().from + ', ' + band().to + ')'">
+        <span aria-hidden="true">{{ band().fromFaces }}</span>
+        <gls-icon name="arrow" />
+        <span aria-hidden="true">{{ band().toFaces }}</span>
+      </div>
+
+      <label class="label" for="playlist-name">{{ 'playlist.name' | translate }}</label>
+      <input
+        id="playlist-name"
+        class="input"
+        data-automation="playlist-name"
+        autocomplete="off"
+        enterkeyhint="done"
+        [value]="playlist.name()"
+        (input)="rename($event)"
+      />
+
+      <div class="count-row">
+        <label class="label" for="playlist-size">{{ 'playlist.count' | translate }}</label>
+        <output for="playlist-size" data-automation="playlist-length">
+          {{
+            'playlist.length'
+              | translate: { count: playlist.songs().length, duration: (duration().key | translate: duration().params) }
+          }}
+        </output>
+      </div>
+      <input
+        id="playlist-size"
+        type="range"
+        data-automation="playlist-size"
+        [min]="sizes.min"
+        [max]="sizes.max"
+        step="1"
+        [value]="playlist.size()"
+        (input)="resize($event)"
+      />
+
+      @if (media.wide()) {
+        <ng-container [ngTemplateOutlet]="hint" />
+        <div class="action"><ng-container [ngTemplateOutlet]="action" /></div>
+      }
+    </div>
+
+    <div class="songs">
+      <div class="preview-head">
+        <h2>{{ 'playlist.preview' | translate }}</h2>
+        <gls-spotify-logo [size]="24" [labelled]="true" />
+      </div>
+      <ol class="timeline" data-automation="tracks" [style.--from]="band().from" [style.--to]="band().to">
+        @for (planned of playlist.songs(); track planned.key; let index = $index) {
+          <li class="track" [attr.data-automation]="'track-' + index">
+            <a
+              class="track-link"
+              target="_blank"
+              rel="noopener"
+              [href]="planned.link"
+              [attr.aria-label]="planned.song.title + ', ' + planned.song.artist + '. ' + ('playlist.open' | translate)"
+            >
+              @if (planned.track?.cover; as cover) {
+                <img class="cover" alt="" width="44" height="44" loading="lazy" [src]="cover" />
+              } @else {
+                <span class="cover" [style.background]="placeholder(planned.song, index)"></span>
+              }
+              <span class="track-text">
+                <b>{{ planned.song.title }}</b>
+                <span>{{ planned.song.artist }}</span>
+                @if (planned.track === null) {
+                  <small>{{ 'playlist.missing' | translate }}</small>
+                }
+              </span>
+            </a>
+            <span class="stage" aria-hidden="true">{{ planned.face }}</span>
+            <button
+              type="button"
+              class="thumb"
+              data-automation="like"
+              [attr.aria-pressed]="planned.liked"
+              [attr.aria-label]="'playlist.like' | translate"
+              (click)="like(index)"
+            >
+              <gls-icon name="thumbUp" />
+            </button>
+            <button
+              type="button"
+              class="thumb"
+              data-automation="change"
+              [attr.aria-label]="'playlist.change' | translate"
+              (click)="change(index)"
+            >
+              <gls-icon name="thumbDown" />
+            </button>
+          </li>
+        }
+      </ol>
+      @if (!media.wide()) {
+        <ng-container [ngTemplateOutlet]="hint" />
+      }
+    </div>
+  </div>
+</main>
+
+@if (!media.wide()) {
+  <div class="bar"><ng-container [ngTemplateOutlet]="action" /></div>
+}
+
+<ng-template #action>
+  @if (auth.connected()) {
+    <button type="button" class="button" data-automation="add" [disabled]="busy()" (click)="add()">
+      @if (busy()) {
+        {{ 'playlist.adding' | translate }}
+      } @else {
+        <gls-spotify-logo />{{ 'playlist.add' | translate }}
+      }
+    </button>
+  } @else {
+    <button type="button" class="button" data-automation="copy-list" (click)="copy()">
+      {{ 'playlist.copy' | translate }}
+    </button>
+  }
+</ng-template>
+
+<ng-template #hint>
+  @if (!auth.connected()) {
+    <div class="hint">
+      <span>{{ 'playlist.hint' | translate }}</span>
+      <button type="button" class="outline-button" data-automation="connect" (click)="connect()">
+        {{ 'spotify.connect' | translate }}
+      </button>
+    </div>
+  }
+</ng-template>

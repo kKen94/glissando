@@ -1,0 +1,231 @@
+import type { HttpRequest } from '@angular/common/http';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { SPOTIFY_API_URL } from '@constants';
+import { SpotifyApiService, SpotifyError } from '@services';
+
+import { clearStorage } from '../helpers/dom';
+import { TOKEN_URL, nextRequest, provideFakeSpotify, storeConnection } from '../helpers/spotify';
+
+const SEARCH = (request: HttpRequest<unknown>): boolean => request.url === `${SPOTIFY_API_URL}/search`;
+
+const item = (artist: string, images: { url: string; width?: number | null }[] = []): object => ({
+  uri: `spotify:track:${artist}`,
+  external_urls: { spotify: `https://open.spotify.com/track/${artist}` },
+  artists: [{ name: artist }],
+  album: { images },
+});
+
+const connectedApi = (): SpotifyApiService => {
+  storeConnection();
+  TestBed.configureTestingModule({ providers: provideFakeSpotify() });
+  return TestBed.inject(SpotifyApiService);
+};
+
+describe('Given the calls to Spotify', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.inject(HttpTestingController).verify();
+    clearStorage();
+  });
+
+  describe('When a song of the atlas is looked up', () => {
+    it('Then the search asks for that title by that artist, and takes the first result by the artist', async () => {
+      expect.assertions(5);
+
+      const found = connectedApi().findTrack('Say "Yes"', 'Elliott Smith');
+      const search = await nextRequest(SEARCH);
+      expect(search.request.params.get('q')).toBe('track:"Say Yes" artist:"Elliott Smith"');
+      expect(search.request.params.get('type')).toBe('track');
+      expect(search.request.params.get('limit')).toBe('5');
+      expect(search.request.headers.get('Authorization')).toBe('Bearer access');
+      search.flush({
+        tracks: {
+          items: [
+            item('Someone Else'),
+            item('Elliott Smith', [
+              { url: 'big', width: 640 },
+              { url: 'unknown', width: null },
+              { url: 'tiny', width: 64 },
+              { url: 'right', width: 300 },
+            ]),
+          ],
+        },
+      });
+
+      expect(await found).toEqual({
+        uri: 'spotify:track:Elliott Smith',
+        url: 'https://open.spotify.com/track/Elliott Smith',
+        cover: 'right',
+      });
+    });
+
+    it('Then a title the exact search misses is searched again in plain words', async () => {
+      expect.assertions(2);
+
+      const found = connectedApi().findTrack('4/3/1943', 'Lucio Dalla');
+      (await nextRequest(SEARCH)).flush({ tracks: { items: [] } });
+      const plain = await nextRequest(SEARCH);
+      expect(plain.request.params.get('q')).toBe('4/3/1943 Lucio Dalla');
+      plain.flush({ tracks: { items: [item('Lucio Dalla & Francesco De Gregori', [{ url: 'only', width: null }])] } });
+
+      expect((await found)?.cover).toBe('only');
+    });
+
+    it('Then a song Spotify has only by other artists is not found', async () => {
+      expect.assertions(1);
+
+      const found = connectedApi().findTrack('Black', 'Pearl Jam');
+      (await nextRequest(SEARCH)).flush({});
+      (await nextRequest(SEARCH)).flush({ tracks: { items: [item('Sevdaliza'), { uri: 'x' }] } });
+
+      expect(await found).toBeNull();
+    });
+
+    it('Then a result without a link or a cover still counts', async () => {
+      expect.assertions(1);
+
+      const found = connectedApi().findTrack('Song', 'Artist');
+      (await nextRequest(SEARCH)).flush({
+        tracks: { items: [{ uri: 'spotify:track:1', artists: [{ name: 'Artist' }] }] },
+      });
+
+      expect(await found).toEqual({ uri: 'spotify:track:1', url: '', cover: undefined });
+    });
+  });
+
+  describe('When a playlist is saved', () => {
+    it('Then it is created private, and filled in batches of a hundred songs', async () => {
+      expect.assertions(4);
+
+      const uris = Array.from({ length: 150 }, (_, index) => `spotify:track:${index}`);
+      const saved = connectedApi().savePlaylist('😢 → 😌', 'From sad to calm', uris);
+      const create = await nextRequest(`${SPOTIFY_API_URL}/me/playlists`);
+      expect(create.request.body).toEqual({ name: '😢 → 😌', description: 'From sad to calm', public: false });
+      create.flush({ id: 'list 1', external_urls: { spotify: 'https://open.spotify.com/playlist/1' } });
+      const first = await nextRequest(`${SPOTIFY_API_URL}/playlists/list%201/items`);
+      expect(first.request.body).toEqual({ uris: uris.slice(0, 100) });
+      first.flush({});
+      const second = await nextRequest(`${SPOTIFY_API_URL}/playlists/list%201/items`);
+      expect(second.request.body).toEqual({ uris: uris.slice(100) });
+      second.flush({});
+
+      expect(await saved).toEqual({ name: '😢 → 😌', url: 'https://open.spotify.com/playlist/1', count: 150 });
+    });
+
+    it('Then a playlist without a link still counts as saved', async () => {
+      expect.assertions(1);
+
+      const saved = connectedApi().savePlaylist('Name', '', []);
+      (await nextRequest(`${SPOTIFY_API_URL}/me/playlists`)).flush({ id: '1' });
+
+      expect(await saved).toEqual({ name: 'Name', url: '', count: 0 });
+    });
+  });
+
+  describe('When Spotify refuses a request', () => {
+    it('Then a refused token is refreshed once, and the request sent again', async () => {
+      expect.assertions(2);
+
+      const found = connectedApi().findTrack('Song', 'Artist');
+      (await nextRequest(SEARCH)).flush('Expired', { status: 401, statusText: 'Unauthorized' });
+      (await nextRequest(TOKEN_URL)).flush({ access_token: 'fresh', expires_in: 3600 });
+      const again = await nextRequest(SEARCH);
+      expect(again.request.headers.get('Authorization')).toBe('Bearer fresh');
+      again.flush({ tracks: { items: [item('Artist')] } });
+
+      expect((await found)?.uri).toBe('spotify:track:Artist');
+    });
+
+    it('Then a token refused twice means the account is no longer connected', async () => {
+      expect.assertions(1);
+
+      const found = connectedApi().findTrack('Song', 'Artist');
+      (await nextRequest(SEARCH)).flush('Expired', { status: 401, statusText: 'Unauthorized' });
+      (await nextRequest(TOKEN_URL)).flush({ access_token: 'fresh', expires_in: 3600 });
+      (await nextRequest(SEARCH)).flush('Expired', { status: 401, statusText: 'Unauthorized' });
+
+      await expect(found).rejects.toEqual(new SpotifyError('notConnected'));
+    });
+
+    it('Then a request to slow down is waited out, twice at most', async () => {
+      expect.assertions(1);
+
+      const api = connectedApi();
+      vi.useFakeTimers();
+      const found = api.findTrack('Song', 'Artist');
+      const slowDown = { status: 429, statusText: 'Too Many Requests' };
+      (await nextRequest(SEARCH)).flush(null, { ...slowDown, headers: { 'Retry-After': '2' } });
+      await vi.advanceTimersByTimeAsync(2_000);
+      (await nextRequest(SEARCH)).flush(null, { ...slowDown, headers: { 'Retry-After': 'soon' } });
+      await vi.advanceTimersByTimeAsync(1_000);
+      (await nextRequest(SEARCH)).flush(null, slowDown);
+
+      await expect(found).rejects.toEqual(new SpotifyError('quota'));
+    });
+
+    it('Then a wait without its time takes a second, and the request goes through', async () => {
+      expect.assertions(1);
+
+      const api = connectedApi();
+      vi.useFakeTimers();
+      const found = api.findTrack('Song', 'Artist');
+      (await nextRequest(SEARCH)).flush(null, { status: 429, statusText: 'Too Many Requests' });
+      await vi.advanceTimersByTimeAsync(1_000);
+      (await nextRequest(SEARCH)).flush({ tracks: { items: [item('Artist')] } });
+
+      expect((await found)?.uri).toBe('spotify:track:Artist');
+    });
+
+    it.each([
+      ['a wait longer than five seconds', null, { 'Retry-After': '30' }],
+      ['the end of the quota', { error: { status: 429, reason: 'QUOTA_EXCEEDED' } }, {}],
+      ['the end of the quota, said at the top', { reason: 'QUOTA_EXCEEDED' }, {}],
+    ])('Then %s stops at once', async (_, body, headers) => {
+      expect.assertions(1);
+
+      const found = connectedApi().findTrack('Song', 'Artist');
+      (await nextRequest(SEARCH)).flush(body, { status: 429, statusText: 'Too Many Requests', headers });
+
+      await expect(found).rejects.toEqual(new SpotifyError('quota'));
+    });
+
+    it.each([
+      [403, 'notAllowed'],
+      [500, 'unavailable'],
+    ] as const)('Then a %s says %s', async (status, reason) => {
+      expect.assertions(1);
+
+      const found = connectedApi().findTrack('Song', 'Artist');
+      (await nextRequest(SEARCH)).flush('No', { status, statusText: 'Error' });
+
+      await expect(found).rejects.toEqual(new SpotifyError(reason));
+    });
+
+    it('Then a request that never ends counts as unavailable', async () => {
+      expect.assertions(1);
+
+      const api = connectedApi();
+      vi.useFakeTimers();
+      const found = api.findTrack('Song', 'Artist');
+      await nextRequest(SEARCH);
+      // Catches the failure before the time passes, so it is never left without a handler.
+      const failed = found.catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(15_000);
+
+      expect(await failed).toEqual(new SpotifyError('unavailable'));
+    });
+
+    it('Then without an account nothing is sent', async () => {
+      expect.assertions(1);
+
+      TestBed.configureTestingModule({ providers: provideFakeSpotify() });
+
+      await expect(TestBed.inject(SpotifyApiService).findTrack('Song', 'Artist')).rejects.toEqual(
+        new SpotifyError('notConnected'),
+      );
+    });
+  });
+});

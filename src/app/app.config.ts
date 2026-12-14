@@ -5,12 +5,12 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 
 import { DEFAULT_LANGUAGE } from '@constants';
-import { LanguageService } from '@services';
+import { LanguageService, SpotifyAuthService, SpotifyKeyService } from '@services';
 
 import { routes } from './app.routes';
 
@@ -18,16 +18,23 @@ import { routes } from './app.routes';
  * The application's providers. There is no zone.js: Angular 22 detects changes without it, from signals and events.
  * The translations are files next to the page (`public/i18n`), fetched relative to `<base href>`, so the same build
  * works at `/` in development and at `/glissando/` on GitHub Pages.
+ *
+ * Before the first screen, the page takes from its address a friend's key (`#key=…`) and Spotify's answer to a
+ * sign-in (`?code=…&state=…`), and removes them from the address, so neither stays in the history.
  */
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
+    provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(),
     provideTranslateService({
       loader: provideTranslateHttpLoader({ prefix: './i18n/', suffix: '.json' }),
       fallbackLang: DEFAULT_LANGUAGE,
     }),
-    provideAppInitializer(() => inject(LanguageService).start()),
+    provideAppInitializer(() => {
+      inject(SpotifyKeyService).takeSharedKey();
+      inject(SpotifyAuthService).takeCallback();
+      return inject(LanguageService).start();
+    }),
   ],
 };

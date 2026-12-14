@@ -1,0 +1,124 @@
+<main class="main">
+  <h1 tabindex="-1">{{ 'key.title' | translate }}</h1>
+  <p class="sub">{{ 'key.text' | translate }}</p>
+
+  <ol class="steps">
+    <li class="step" [class.ok]="opened() || key.clientId()">
+      <span class="step-number">
+        @if (opened() || key.clientId()) {
+          <gls-icon name="check" />
+        } @else {
+          1
+        }
+      </span>
+      <div>
+        <p>{{ 'key.open.text' | translate }}</p>
+        <a
+          class="small-button"
+          data-automation="open-dashboard"
+          target="_blank"
+          rel="noopener"
+          [href]="dashboardUrl"
+          (click)="opened.set(true)"
+        >
+          {{ 'key.open.button' | translate }}<gls-icon name="external" />
+        </a>
+      </div>
+    </li>
+
+    <li class="step">
+      <span class="step-number">2</span>
+      <div>
+        <p>{{ (media.finePointer() ? 'key.form.textMouse' : 'key.form.textTouch') | translate }}</p>
+        @for (value of values; track value.automation) {
+          <div class="copy-row">
+            <small>{{ value.field }}</small>
+            <code [attr.data-automation]="value.automation">
+              @for (piece of pieces(value.value()); track $index) {
+                <span>{{ piece }}</span><wbr />
+              }
+            </code>
+            <button
+              type="button"
+              class="outline-button"
+              [attr.data-automation]="'copy-' + value.automation"
+              (click)="copy(value)"
+            >
+              {{ (copied() === value.automation ? 'common.copied' : 'common.copy') | translate }}
+            </button>
+          </div>
+        }
+        <p class="step-note">{{ (media.finePointer() ? 'key.form.afterMouse' : 'key.form.afterTouch') | translate }}</p>
+      </div>
+    </li>
+
+    <li class="step" [class.ok]="key.clientId()">
+      <span class="step-number">
+        @if (key.clientId()) {
+          <gls-icon name="check" />
+        } @else {
+          3
+        }
+      </span>
+      <div>
+        <p>{{ 'key.paste.text' | translate }}</p>
+        @if (keyEnd(); as end) {
+          <p class="saved" data-automation="key-saved">
+            <gls-icon name="check" />
+            <span>{{ 'key.saved' | translate }}</span>
+            <code>••••{{ end }}</code>
+            <button type="button" class="link-button" data-automation="change-key" (click)="change()">
+              {{ 'key.change' | translate }}
+            </button>
+          </p>
+        } @else {
+          <label class="label" for="client-id">{{ 'key.paste.label' | translate }}</label>
+          <div class="add-row stacked">
+            <input
+              id="client-id"
+              class="input"
+              data-automation="client-id"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              [placeholder]="'key.paste.placeholder' | translate"
+              (input)="typed($event)"
+            />
+            <button type="button" class="outline-button" data-automation="paste" (click)="paste()">
+              {{ 'key.paste.button' | translate }}
+            </button>
+          </div>
+          @if (invalid()) {
+            <p class="error" role="alert" data-automation="key-invalid">{{ 'key.paste.invalid' | translate }}</p>
+          }
+          @if (pasteFailed()) {
+            <p class="step-note" role="status">{{ 'key.paste.failed' | translate }}</p>
+          }
+        }
+      </div>
+    </li>
+  </ol>
+
+  <details class="more">
+    <summary>{{ 'key.noPremium.title' | translate }}</summary>
+    <p>{{ 'key.noPremium.text' | translate }}</p>
+  </details>
+</main>
+
+<div class="bar">
+  @if (auth.connected()) {
+    <button type="button" class="button" data-automation="next" (click)="next()">
+      {{ 'common.next' | translate }}
+    </button>
+  } @else {
+    <button
+      type="button"
+      class="button"
+      data-automation="connect"
+      [disabled]="!key.clientId() || busy()"
+      (click)="connect()"
+    >
+      <gls-spotify-logo />{{ 'spotify.connect' | translate }}
+    </button>
+  }
+</div>

@@ -1,67 +1,16 @@
 // The welcome screen of the 2026-12-11 prototype: one column on phones, the glissando across the window from 960 px.
 
-:host {
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
-}
-
-.top {
-  display: flex;
-  justify-content: flex-end;
-  padding: 12px 20px;
-}
-
-.language {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1.5px solid var(--line, #e5e3eb);
-  border-radius: 999px;
-  background: var(--bg, #fff);
-  font-size: 15px;
-  font-weight: 600;
-
-  &:focus-within {
-    outline: 2px solid var(--focus, #1f6feb);
-    outline-offset: 2px;
-  }
-}
-
-.language-icon {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.6;
-}
-
-// The native menu covers the whole pill: a tap anywhere on it opens the phone's own picker.
-.language-menu {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-  font: inherit;
-}
-
 .welcome {
-  flex: 1;
-  width: 100%;
-  max-width: var(--column, 560px);
-  margin: 0 auto;
-  padding: 8px 20px 40px;
+  padding-bottom: 12px;
 }
 
 .hero {
   display: block;
-  width: calc(100% + 40px);
+
+  // From one edge of the screen to the other, across the page's gutter.
+  width: calc(100% + 2 * var(--gutter));
   height: auto;
-  margin: 0 -20px;
+  margin: 0 calc(-1 * var(--gutter));
   overflow: visible;
 
   &[data-hero='desktop'] {
@@ -110,15 +59,6 @@
 }
 
 @media (width >= 960px) {
-  .top {
-    padding: 20px 40px;
-  }
-
-  .welcome {
-    max-width: 1100px;
-    padding: 10px 40px 56px;
-  }
-
   .hero {
     &[data-hero='phone'] {
       display: none;

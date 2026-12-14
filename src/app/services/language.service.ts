@@ -1,4 +1,4 @@
-import { DOCUMENT, Injectable, inject, signal } from '@angular/core';
+import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -19,6 +19,21 @@ export class LanguageService {
 
   /** The language the interface shows now. */
   readonly current = this.currentLanguage.asReadonly();
+
+  /** The colon between a label and its value: French writes a no-break space before it. */
+  readonly colon = computed(() => (this.currentLanguage() === 'fr' ? '\u00a0: ' : ': '));
+
+  /**
+   * A text in the current language, for the few texts put together in code rather than in a template.
+   *
+   * @param key The translation key.
+   * @param params The values of its placeholders.
+   * @returns The text, or the key when there is none.
+   */
+  text(key: string, params?: Readonly<Record<string, string | number>>): string {
+    const text: unknown = this.translate.instant(key, params);
+    return typeof text === 'string' ? text : key;
+  }
 
   /**
    * Loads the first language before the first screen, so that the screen never shows a translation key.

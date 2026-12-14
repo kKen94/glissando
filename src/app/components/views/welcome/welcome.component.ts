@@ -1,10 +1,11 @@
-import { UpperCasePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { LANGUAGES, LANGUAGE_NAMES, isLanguage } from '@constants';
-import { LanguageService } from '@services';
+import { SCREENS } from '@constants';
+import { SpotifyAuthService, SpotifyKeyService, ToastService } from '@services';
 
+import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.component';
 import { HERO_FACES, HERO_GEOMETRIES, type HeroId } from './welcome-hero.constants';
 
 /** One drawing as the template reads it: the geometry, the gradient's id and each face with its place. */
@@ -30,32 +31,44 @@ const toHero = (id: HeroId): Hero => ({
 });
 
 /**
- * The first screen: the name, what the app does in one sentence, and the language picker.
+ * The first screen: the name, what the app does in one sentence, and the way in. A person who arrives from a friend's
+ * link connects Spotify straight away.
  *
  * The glissando of faces is drawn twice, once for phones and once for wide windows, and the stylesheet shows one of
  * them: the two drawings differ in shape, not only in size.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, UpperCasePipe],
+  host: { class: 'screen' },
+  imports: [SpotifyLogoComponent, TranslatePipe],
   selector: 'gls-welcome',
   styleUrl: './welcome.component.scss',
   templateUrl: './welcome.component.html',
 })
 export class WelcomeComponent {
-  protected readonly language = inject(LanguageService);
-  protected readonly languages = LANGUAGES.map(code => ({ code, name: LANGUAGE_NAMES[code] }));
+  private readonly auth = inject(SpotifyAuthService);
+  private readonly key = inject(SpotifyKeyService);
+  private readonly toasts = inject(ToastService);
+  private readonly router = inject(Router);
+
   protected readonly heroes: readonly Hero[] = [toHero('phone'), toHero('desktop')];
 
-  /**
-   * Switches the interface to the language picked in the menu.
-   *
-   * @param event The `change` event of the language menu.
-   */
-  protected onLanguageChange(event: Event): void {
-    const menu = event.target;
-    if (menu instanceof HTMLSelectElement && isLanguage(menu.value)) {
-      void this.language.choose(menu.value);
+  /** Whether the person came from a friend's link and has not connected yet. */
+  protected readonly friend = computed(() => this.key.shared() && !this.auth.connected());
+
+  protected readonly busy = signal(false);
+
+  protected start(): void {
+    void this.router.navigate([SCREENS.start]);
+  }
+
+  protected async connect(): Promise<void> {
+    this.busy.set(true);
+    try {
+      await this.auth.signIn(SCREENS.genres);
+    } catch {
+      this.busy.set(false);
+      this.toasts.show({ text: 'connect.unavailable' });
     }
   }
 }

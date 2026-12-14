@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LANGUAGE_STORAGE_KEY } from '@constants';
@@ -131,6 +132,29 @@ describe('Given the language service', () => {
       expect(service.current()).toBe('es');
       expect(document.documentElement.lang).toBe('es');
       expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('es');
+    });
+  });
+
+  describe('When a text is put together in code', () => {
+    it('Then it reads the translation with its values, and a key that names no text comes back as it is', async () => {
+      expect.assertions(5);
+
+      await service.choose('en');
+
+      expect(service.text('playlist.length', { count: 6, duration: '24 min' })).toBe('6 songs · 24 min');
+      expect(service.text('no.such.key')).toBe('no.such.key');
+      expect(service.text('moods')).toBe('moods');
+      expect(service.colon()).toBe(': ');
+      TestBed.inject(TranslateService).setTranslation('en', { group: { one: 'One' } }, true);
+      expect(service.text('group')).toBe('group');
+    });
+
+    it('Then French puts a no-break space before the colon', async () => {
+      expect.assertions(1);
+
+      await service.choose('fr');
+
+      expect(service.colon()).toBe('\u00a0: ');
     });
   });
 });
