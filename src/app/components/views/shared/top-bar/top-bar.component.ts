@@ -5,7 +5,8 @@ import { NavigationEnd, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { filter, map } from 'rxjs';
 
-import { FLOWS, LANGUAGES, LANGUAGE_NAMES, SCREENS, isLanguage, screenOf } from '@constants';
+import { FLOWS, LANGUAGES, LANGUAGE_NAMES, SCREENS } from '@constants';
+import { isLanguage, screenOf } from '@helpers';
 import type { Dot, Screen } from '@models';
 import { JourneyService, LanguageService, PlaylistService, SpotifyKeyService } from '@services';
 

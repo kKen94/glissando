@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { StorageService, isRecord, stringsOf } from '@services';
+import { StorageService } from '@services';
 
-import { clearStorage } from '../helpers/dom';
+import { clearStorage } from '../_dom';
 
 describe('Given the browser storage', () => {
   afterEach(() => {
@@ -41,13 +41,5 @@ describe('Given the browser storage', () => {
 
     expect(() => storage.write('local', 'a', 1)).not.toThrow();
     expect(() => storage.remove('local', 'a')).not.toThrow();
-  });
-
-  it('Then the checks of stored values tell objects and lists of strings apart', () => {
-    expect(isRecord({})).toBe(true);
-    expect(isRecord([])).toBe(false);
-    expect(isRecord(null)).toBe(false);
-    expect(stringsOf(['a', 1, 'b'])).toEqual(['a', 'b']);
-    expect(stringsOf('a')).toEqual([]);
   });
 });

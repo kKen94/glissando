@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { JourneyService } from '@services';
 import { DetailsComponent } from '@views';
 
-import { type Screen, byAutomation, clearStorage, hasAutomation, showScreen, tap } from '../../helpers/dom';
+import { type Screen, byAutomation, clearStorage, hasAutomation, showScreen, tap } from '../../_dom';
 
 const addArtist = async (screen: Screen<DetailsComponent>, name: string): Promise<HTMLInputElement> => {
   const input = byAutomation<HTMLInputElement>(screen.page, 'artist');

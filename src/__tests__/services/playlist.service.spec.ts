@@ -2,7 +2,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MOODS, STORAGE_KEYS, songKey } from '@constants';
+import { MOODS, STORAGE_KEYS } from '@constants';
+import { songKey } from '@helpers';
 import { SpotifyError, type SpotifyTrack } from '@models';
 import {
   FeedbackService,
@@ -14,8 +15,8 @@ import {
   SpotifyAuthService,
 } from '@services';
 
-import { clearStorage } from '../helpers/dom';
-import { provideTestTranslations } from '../helpers/translations';
+import { clearStorage } from '../_dom';
+import { provideTestTranslations } from '../_translations';
 
 const SADNESS = MOODS.findIndex(mood => mood.id === 'sadness');
 const PEACE = MOODS.findIndex(mood => mood.id === 'peace');

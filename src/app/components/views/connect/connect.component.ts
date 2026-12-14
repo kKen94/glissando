@@ -2,18 +2,9 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { SCREENS } from '@constants';
+import { CONNECT_REASONS, SCREENS } from '@constants';
 import type { ConnectFailure, Screen } from '@models';
 import { JourneyService, SpotifyAuthService, ToastService } from '@services';
-
-/** What each failure tells the person, as a translation key. */
-const REASONS: Readonly<Record<ConnectFailure, string>> = {
-  denied: 'connect.denied',
-  notAllowed: 'connect.notAllowed',
-  badKey: 'connect.badKey',
-  expired: 'connect.expired',
-  unavailable: 'connect.unavailable',
-};
 
 /**
  * Where Spotify's sign-in comes back: the page finishes connecting and goes on, or says what went wrong and what the
@@ -58,7 +49,7 @@ export class ConnectComponent {
   private readonly toasts = inject(ToastService);
   private readonly router = inject(Router);
 
-  protected readonly reasons = REASONS;
+  protected readonly reasons = CONNECT_REASONS;
   protected readonly failure = signal<ConnectFailure | undefined>(undefined);
   private returnTo: Screen = SCREENS.genres;
 

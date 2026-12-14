@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { SCREENS, SPOTIFY_APP_NAME, SPOTIFY_DASHBOARD_URL } from '@constants';
+import { COPIED_MS, SCREENS, SPOTIFY_APP_NAME, SPOTIFY_DASHBOARD_URL } from '@constants';
 import type { FormValue } from '@models';
 import {
   ClipboardService,
@@ -16,9 +16,6 @@ import {
 
 import { IconComponent } from '../shared/icon/icon.component';
 import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.component';
-
-/** How long a copy button says "Copied". */
-const COPIED_MS = 1_600;
 
 /**
  * The guide to the person's own Spotify key, in three steps: open Spotify's dashboard, create the app with the values

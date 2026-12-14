@@ -11,6 +11,7 @@ import {
   STORAGE_KEYS,
   TOKEN_MARGIN_MS,
 } from '@constants';
+import { base64url, isRecord, isScreen } from '@helpers';
 import {
   type Callback,
   type ConnectFailure,
@@ -24,15 +25,7 @@ import {
 
 import { BrowserService } from './browser.service';
 import { SpotifyKeyService } from './spotify-key.service';
-import { StorageService, isRecord } from './storage.service';
-
-const base64url = (bytes: Uint8Array): string =>
-  btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-
-const isScreen = (value: unknown): value is Screen => Object.values(SCREENS).some(screen => screen === value);
+import { StorageService } from './storage.service';
 
 /**
  * Connects a Spotify account with the Authorization Code flow with PKCE, the one Spotify documents for pages without

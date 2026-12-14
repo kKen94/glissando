@@ -1,10 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { ATLAS, DECADES, GENRE_FAMILIES, LYRICS, MOODS, TOP_LEVEL, comparableName, songKey } from '@constants';
+import { DECADES, GENRE_FAMILIES, LYRICS, MOODS, TOP_LEVEL } from '@constants';
+import { songKey } from '@helpers';
+import { AtlasService } from '@services';
 
 describe('Given the atlas of songs', () => {
+  let atlas: AtlasService;
+
+  beforeEach(() => {
+    atlas = TestBed.inject(AtlasService);
+  });
+
   it('Then every song has a title, an artist and a level for each face', () => {
-    for (const song of ATLAS) {
+    for (const song of atlas.songs) {
       expect(song.title, JSON.stringify(song)).not.toBe('');
       expect(song.artist, JSON.stringify(song)).not.toBe('');
       expect(song.moods, song.title).toHaveLength(MOODS.length);
@@ -23,7 +32,7 @@ describe('Given the atlas of songs', () => {
     const families: readonly string[] = GENRE_FAMILIES.map(family => family.id);
     const decades: readonly (number | null)[] = [...DECADES.map(decade => decade.id), null];
     const lyrics: readonly (string | null)[] = [...LYRICS.map(language => language.id), null];
-    for (const song of ATLAS) {
+    for (const song of atlas.songs) {
       expect(song.families.length, song.title).toBeGreaterThan(0);
       expect(
         song.families.every(family => families.includes(family)),
@@ -37,24 +46,23 @@ describe('Given the atlas of songs', () => {
   it('Then every family has songs, and no song is there twice', () => {
     for (const family of GENRE_FAMILIES) {
       expect(
-        ATLAS.some(song => song.families.includes(family.id)),
+        atlas.songs.some(song => song.families.includes(family.id)),
         family.id,
       ).toBe(true);
     }
-    expect(new Set(ATLAS.map(songKey)).size).toBe(ATLAS.length);
+    expect(new Set(atlas.songs.map(songKey)).size).toBe(atlas.songs.length);
   });
 
   it('Then a song without a decade or a language keeps them missing', () => {
-    const soWhat = ATLAS.find(song => song.title === 'So What');
+    const soWhat = atlas.songs.find(song => song.title === 'So What');
 
     expect(soWhat?.decade).toBeNull();
     expect(soWhat?.lyrics).toBe('none');
-    expect(ATLAS.find(song => song.title === 'Now We Are Free')?.lyrics).toBeNull();
+    expect(atlas.songs.find(song => song.title === 'Now We Are Free')?.lyrics).toBeNull();
   });
 
-  it('Then names compare without accents, case or punctuation', () => {
-    expect(comparableName('Sigur Rós')).toBe(comparableName('sigur ros'));
-    expect(comparableName("Guns N' Roses")).toBe('gunsnroses');
-    expect(songKey({ title: 'Respect', artist: 'Aretha Franklin' })).toBe('Respect — Aretha Franklin');
+  it('Then each song is found by its key, and an unknown key finds none', () => {
+    expect(atlas.songs.every(song => atlas.songOf(songKey(song)) === song)).toBe(true);
+    expect(atlas.songOf('No Such Song — Nobody')).toBeUndefined();
   });
 });

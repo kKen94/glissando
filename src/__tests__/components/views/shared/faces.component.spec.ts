@@ -5,8 +5,8 @@ import { MOODS, NO_MOODS } from '@constants';
 import { LanguageService } from '@services';
 
 import { FacesComponent } from '../../../../app/components/views/shared/faces/faces.component';
-import { byAutomation } from '../../../helpers/dom';
-import { provideTestTranslations } from '../../../helpers/translations';
+import { byAutomation } from '../../../_dom';
+import { provideTestTranslations } from '../../../_translations';
 
 describe('Given the ten faces', () => {
   it('Then each face says its name and level, shows its dots, and a tap says which face and pops it', async () => {

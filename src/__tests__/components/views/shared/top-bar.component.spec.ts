@@ -7,8 +7,8 @@ import { LANGUAGES, LANGUAGE_STORAGE_KEY, SCREENS, STORAGE_KEYS } from '@constan
 import { JourneyService, LanguageService, PlaylistService } from '@services';
 
 import { TopBarComponent } from '../../../../app/components/views/shared/top-bar/top-bar.component';
-import { byAutomation, clearStorage, hasAutomation, provideScreenTesting, tap } from '../../../helpers/dom';
-import { CLIENT_ID } from '../../../helpers/spotify';
+import { byAutomation, clearStorage, hasAutomation, provideScreenTesting, tap } from '../../../_dom';
+import { CLIENT_ID } from '../../../_spotify';
 
 @Component({ selector: 'gls-empty', template: '' })
 class EmptyComponent {}

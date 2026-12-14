@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { STORAGE_KEYS } from '@constants';
 import { SpotifyKeyService } from '@services';
 
-import { clearStorage } from '../helpers/dom';
-import { CLIENT_ID, FakeBrowser, ROOT, provideFakeSpotify } from '../helpers/spotify';
+import { clearStorage } from '../_dom';
+import { CLIENT_ID, FakeBrowser, ROOT, provideFakeSpotify } from '../_spotify';
 
 const keyAt = (href = ROOT): { key: SpotifyKeyService; browser: FakeBrowser } => {
   const browser = new FakeBrowser(href);

@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { MOODS, NO_MOODS, STORAGE_KEYS } from '@constants';
 import { JourneyService } from '@services';
 
-import { clearStorage } from '../helpers/dom';
-import { CLIENT_ID } from '../helpers/spotify';
+import { clearStorage } from '../_dom';
+import { CLIENT_ID } from '../_spotify';
 
 const journey = (): JourneyService => TestBed.inject(JourneyService);
 

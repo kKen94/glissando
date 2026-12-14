@@ -15,9 +15,9 @@ import {
   tap,
   textOf,
   useMedia,
-} from '../../../helpers/dom';
-import { CLIENT_ID, storeConnection } from '../../../helpers/spotify';
-import { TRANSLATIONS } from '../../../helpers/translations';
+} from '../../../_dom';
+import { CLIENT_ID, storeConnection } from '../../../_spotify';
+import { TRANSLATIONS } from '../../../_translations';
 
 const openSettings = async (setUp: () => void = () => undefined): Promise<Screen<SettingsComponent>> => {
   const screen = await showScreen(SettingsComponent, { setUp });

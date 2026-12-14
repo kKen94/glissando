@@ -5,8 +5,8 @@ import type { ConnectOutcome } from '@models';
 import { JourneyService, SpotifyAuthService, ToastService } from '@services';
 import { ConnectComponent } from '@views';
 
-import { type Screen, clearStorage, showScreen, tap, textOf } from '../../helpers/dom';
-import { TRANSLATIONS } from '../../helpers/translations';
+import { type Screen, clearStorage, showScreen, tap, textOf } from '../../_dom';
+import { TRANSLATIONS } from '../../_translations';
 
 const comeBackWith = async (outcome: ConnectOutcome | undefined): Promise<Screen<ConnectComponent>> =>
   showScreen(ConnectComponent, {

@@ -1,60 +1,11 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import {
-  GENRE_FAMILIES,
-  MAX_ARTISTS,
-  MOODS,
-  NO_MOODS,
-  STORAGE_KEYS,
-  TOP_LEVEL,
-  isDecade,
-  isLyrics,
-  isStyleOf,
-} from '@constants';
-import type {
-  Decade,
-  FamilyChoice,
-  FamilyId,
-  Flow,
-  GenreChoice,
-  GenreStyle,
-  Lyrics,
-  Mode,
-  MoodLevels,
-  MoodStep,
-  Taste,
-} from '@models';
+import { MAX_ARTISTS, NO_MOODS, NO_TASTE, STORAGE_KEYS, TOP_LEVEL } from '@constants';
+import { genresOf, isDecade, isLyrics, isRecord, levelsOf, stringsOf, toggled } from '@helpers';
+import type { Decade, FamilyId, Flow, GenreStyle, Lyrics, Mode, MoodLevels, MoodStep, Taste } from '@models';
 
 import { SpotifyKeyService } from './spotify-key.service';
-import { StorageService, isRecord, stringsOf } from './storage.service';
-
-const NO_TASTE: Taste = { mode: undefined, genres: {}, artists: [], decades: [], lyrics: [], returning: false };
-
-const toggled = <T>(list: readonly T[], item: T): T[] =>
-  list.includes(item) ? list.filter(other => other !== item) : [...list, item];
-
-const levelsOf = (value: unknown): MoodLevels =>
-  Array.isArray(value) &&
-  value.length === MOODS.length &&
-  value.every(level => Number.isInteger(level) && level >= 0 && level <= TOP_LEVEL)
-    ? value.map(Number)
-    : NO_MOODS;
-
-const genresOf = (value: unknown): GenreChoice => {
-  const genres: Partial<Record<FamilyId, FamilyChoice>> = {};
-  if (isRecord(value)) {
-    for (const family of GENRE_FAMILIES) {
-      const choice = value[family.id];
-      const styles = stringsOf(choice).filter(style => isStyleOf(family.id, style));
-      if (choice === 'all') {
-        genres[family.id] = 'all';
-      } else if (styles.length > 0) {
-        genres[family.id] = styles;
-      }
-    }
-  }
-  return genres;
-};
+import { StorageService } from './storage.service';
 
 /**
  * Where a person is on their way through the page: how they use it, their tastes, and the two moods of the playlist.

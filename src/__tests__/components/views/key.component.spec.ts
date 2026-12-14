@@ -22,9 +22,9 @@ import {
   tap,
   textOf,
   useMedia,
-} from '../../helpers/dom';
-import { CLIENT_ID, FakeBrowser, ROOT, storeConnection } from '../../helpers/spotify';
-import { TRANSLATIONS } from '../../helpers/translations';
+} from '../../_dom';
+import { CLIENT_ID, FakeBrowser, ROOT, storeConnection } from '../../_spotify';
+import { TRANSLATIONS } from '../../_translations';
 
 const keyScreen = async (
   setUp: () => void = () => undefined,

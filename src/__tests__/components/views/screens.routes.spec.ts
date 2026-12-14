@@ -6,7 +6,7 @@ import { STORAGE_KEYS } from '@constants';
 import { JourneyService, PlaylistService } from '@services';
 import { SCREEN_ROUTES } from '@views';
 
-import { clearStorage, provideScreenTesting } from '../../helpers/dom';
+import { clearStorage, provideScreenTesting } from '../../_dom';
 
 /** Where the router lands when it is asked for an address, after the guards. */
 const landing = async (url: string, setUp: () => void = () => undefined): Promise<string> => {

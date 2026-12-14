@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { JourneyService } from '@services';
 import { StartComponent } from '@views';
 
-import { clearStorage, showScreen, tap } from '../../helpers/dom';
-import { storeConnection } from '../../helpers/spotify';
+import { clearStorage, showScreen, tap } from '../../_dom';
+import { storeConnection } from '../../_spotify';
 
 describe('Given the choice between Spotify and the list', () => {
   afterEach(() => {

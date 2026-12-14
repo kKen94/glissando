@@ -9,10 +9,10 @@ import { SCREEN_ROUTES, ShellComponent } from '@views';
 
 import { appConfig } from '../app/app.config';
 import { routes } from '../app/app.routes';
-import { useBrowserLanguages } from './helpers/browser';
-import { clearStorage } from './helpers/dom';
-import { CLIENT_ID } from './helpers/spotify';
-import { TRANSLATIONS } from './helpers/translations';
+import { useBrowserLanguages } from './_browser';
+import { clearStorage } from './_dom';
+import { CLIENT_ID } from './_spotify';
+import { TRANSLATIONS } from './_translations';
 
 const startApp = async (language: 'en' | 'fr' = 'en'): Promise<void> => {
   useBrowserLanguages(language);

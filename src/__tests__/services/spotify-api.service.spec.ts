@@ -7,8 +7,8 @@ import { SPOTIFY_API_URL } from '@constants';
 import { SpotifyError } from '@models';
 import { SpotifyApiService } from '@services';
 
-import { clearStorage } from '../helpers/dom';
-import { TOKEN_URL, nextRequest, provideFakeSpotify, storeConnection } from '../helpers/spotify';
+import { clearStorage } from '../_dom';
+import { TOKEN_URL, nextRequest, provideFakeSpotify, storeConnection } from '../_spotify';
 
 const SEARCH = (request: HttpRequest<unknown>): boolean => request.url === `${SPOTIFY_API_URL}/search`;
 

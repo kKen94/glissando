@@ -7,7 +7,7 @@ import { type Mock, vi } from 'vitest';
 
 import { LanguageService } from '@services';
 
-import { provideTestTranslations } from './translations';
+import { provideTestTranslations } from './_translations';
 
 /**
  * The element a test reads or taps, by its `data-automation` name.

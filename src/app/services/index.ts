@@ -1,3 +1,4 @@
+export * from './atlas.service';
 export * from './browser.service';
 export * from './clipboard.service';
 export * from './feedback.service';

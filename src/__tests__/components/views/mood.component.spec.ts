@@ -5,8 +5,8 @@ import { MOODS } from '@constants';
 import { JourneyService, LanguageService, PlaylistService } from '@services';
 import { MoodComponent } from '@views';
 
-import { byAutomation, clearStorage, forgetMedia, showScreen, tap, textOf, useMedia } from '../../helpers/dom';
-import { TRANSLATIONS } from '../../helpers/translations';
+import { byAutomation, clearStorage, forgetMedia, showScreen, tap, textOf, useMedia } from '../../_dom';
+import { TRANSLATIONS } from '../../_translations';
 
 const SADNESS = MOODS.findIndex(mood => mood.id === 'sadness');
 

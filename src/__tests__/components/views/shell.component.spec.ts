@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LanguageService, ToastService } from '@services';
 import { ShellComponent } from '@views';
 
-import { clearStorage, provideScreenTesting } from '../../helpers/dom';
+import { clearStorage, provideScreenTesting } from '../../_dom';
 
 @Component({ selector: 'gls-titled', template: '<main><h1 tabindex="-1">Title</h1></main>' })
 class TitledComponent {}

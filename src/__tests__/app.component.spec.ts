@@ -8,7 +8,7 @@ import { LanguageService } from '@services';
 
 import { AppComponent } from '../app/app.component';
 import { routes } from '../app/app.routes';
-import { provideTestTranslations } from './helpers/translations';
+import { provideTestTranslations } from './_translations';
 
 describe('Given the root of the app', () => {
   it('Then the root address shows the welcome screen inside the frame', async () => {

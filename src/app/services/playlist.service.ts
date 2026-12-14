@@ -1,16 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import {
-  ATLAS,
-  MINUTES_PER_SONG,
-  PLAYLIST_SIZE,
-  SEARCH_CONCURRENCY,
-  SPOTIFY_OPEN_URL,
-  STORAGE_KEYS,
-  isFamilyId,
-  songKey,
-  strongestFaces,
-} from '@constants';
+import { MINUTES_PER_SONG, PLAYLIST_SIZE, SEARCH_CONCURRENCY, SPOTIFY_OPEN_URL, STORAGE_KEYS } from '@constants';
+import { clampSize, isFamilyId, isRecord, songKey, stringsOf, strongestFaces } from '@helpers';
 import {
   type AtlasSong,
   type Change,
@@ -22,17 +13,14 @@ import {
   type SpotifyTrack,
 } from '@models';
 
+import { AtlasService } from './atlas.service';
 import { FeedbackService } from './feedback.service';
 import { JourneyService } from './journey.service';
 import { LanguageService } from './language.service';
 import { PathService } from './path.service';
 import { SpotifyApiService } from './spotify-api.service';
 import { SpotifyAuthService } from './spotify-auth.service';
-import { StorageService, isRecord, stringsOf } from './storage.service';
-
-const songsByKey = new Map(ATLAS.map(song => [songKey(song), song]));
-
-const clampSize = (size: number): number => Math.min(PLAYLIST_SIZE.max, Math.max(PLAYLIST_SIZE.min, Math.round(size)));
+import { StorageService } from './storage.service';
 
 /**
  * The playlist being made: its songs, name and size, the 👍 and 👎 on its songs, and saving it in Spotify. It lasts
@@ -40,6 +28,7 @@ const clampSize = (size: number): number => Math.min(PLAYLIST_SIZE.max, Math.max
  */
 @Injectable({ providedIn: 'root' })
 export class PlaylistService {
+  private readonly atlas = inject(AtlasService);
   private readonly journey = inject(JourneyService);
   private readonly feedback = inject(FeedbackService);
   private readonly path = inject(PathService);
@@ -293,7 +282,7 @@ export class PlaylistService {
       return;
     }
     const { size, name, made, saved } = value;
-    this.list.set(stringsOf(value['songs']).flatMap(key => songsByKey.get(key) ?? []));
+    this.list.set(stringsOf(value['songs']).flatMap(key => this.atlas.songOf(key) ?? []));
     this.size.set(typeof size === 'number' ? clampSize(size) : PLAYLIST_SIZE.standard);
     this.typedName.set(typeof name === 'string' ? name : undefined);
     this.made.set(typeof made === 'number' ? new Date(made) : new Date());

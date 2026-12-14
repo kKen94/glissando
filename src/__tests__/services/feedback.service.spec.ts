@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { STORAGE_KEYS } from '@constants';
 import { FeedbackService } from '@services';
 
-import { clearStorage } from '../helpers/dom';
+import { clearStorage } from '../_dom';
 
 describe('Given the 👍 and 👎 of a person', () => {
   afterEach(() => {

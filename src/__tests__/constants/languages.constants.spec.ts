@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { DEFAULT_LANGUAGE, LANGUAGES, LANGUAGE_NAMES, isLanguage } from '@constants';
+import { DEFAULT_LANGUAGE, LANGUAGES, LANGUAGE_NAMES } from '@constants';
 import type { Language } from '@models';
 
 describe('Given the interface languages', () => {
@@ -15,15 +15,5 @@ describe('Given the interface languages', () => {
 
   it('Then each one has its own name, written in itself', () => {
     expect(Object.keys(LANGUAGE_NAMES).sort()).toEqual([...LANGUAGES].sort());
-  });
-
-  describe('When a value is checked', () => {
-    it.each(['it', 'en', 'de', 'es', 'fr'])('Then %s is a language', value => {
-      expect(isLanguage(value)).toBe(true);
-    });
-
-    it.each(['', 'EN', 'pt', 'en-GB', null, undefined])('Then %s is not', value => {
-      expect(isLanguage(value)).toBe(false);
-    });
   });
 });

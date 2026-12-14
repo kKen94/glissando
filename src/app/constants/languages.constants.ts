@@ -20,12 +20,3 @@ export const LANGUAGE_NAMES: Readonly<Record<Language, string>> = {
 
 /** Where the language a person picked is remembered, in the browser's local storage. */
 export const LANGUAGE_STORAGE_KEY = 'glissando.language';
-
-/**
- * Narrows any string to an interface language.
- *
- * @param value A language code, such as a stored choice or the primary subtag of a browser language.
- * @returns Whether the value is one of {@link LANGUAGES}.
- */
-export const isLanguage = (value: string | null | undefined): value is Language =>
-  LANGUAGES.some(language => language === value);

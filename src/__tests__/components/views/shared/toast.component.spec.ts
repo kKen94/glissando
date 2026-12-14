@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { LanguageService, ToastService } from '@services';
 
 import { ToastComponent } from '../../../../app/components/views/shared/toast/toast.component';
-import { byAutomation, hasAutomation, tap } from '../../../helpers/dom';
-import { provideTestTranslations } from '../../../helpers/translations';
+import { byAutomation, hasAutomation, tap } from '../../../_dom';
+import { provideTestTranslations } from '../../../_translations';
 
 const toastOnScreen = async (): Promise<{
   page: HTMLElement;

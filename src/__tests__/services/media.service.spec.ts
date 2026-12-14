@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { MediaService } from '@services';
 
-import { forgetMedia, useMedia } from '../helpers/dom';
+import { forgetMedia, useMedia } from '../_dom';
 
 describe('Given the screen and the pointer', () => {
   afterEach(() => {

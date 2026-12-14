@@ -1,3 +1,5 @@
+import type { ConnectFailure } from '@models';
+
 /** Where a person creates their key: Spotify's dashboard for developers. */
 export const SPOTIFY_DASHBOARD_URL = 'https://developer.spotify.com/dashboard';
 
@@ -42,3 +44,18 @@ export const TOKEN_MARGIN_MS = 60_000;
 
 /** The longest wait the page accepts from a `Retry-After`, and how many times it waits before giving up. */
 export const RETRY_LIMIT = { waitMs: 5_000, attempts: 2 } as const;
+
+/** The cover is shown at 44 px: 88 px stays sharp on a retina screen. */
+export const COVER_MIN_WIDTH = 88;
+
+/** A playlist takes at most 100 songs per request. */
+export const ADD_BATCH = 100;
+
+/** What each failure tells the person, as a translation key. */
+export const CONNECT_REASONS: Readonly<Record<ConnectFailure, string>> = {
+  denied: 'connect.denied',
+  notAllowed: 'connect.notAllowed',
+  badKey: 'connect.badKey',
+  expired: 'connect.expired',
+  unavailable: 'connect.unavailable',
+};

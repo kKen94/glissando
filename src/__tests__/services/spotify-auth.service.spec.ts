@@ -7,7 +7,7 @@ import { SCREENS, STORAGE_KEYS } from '@constants';
 import { SpotifyError } from '@models';
 import { SpotifyAuthService, SpotifyKeyService } from '@services';
 
-import { clearStorage } from '../helpers/dom';
+import { clearStorage } from '../_dom';
 import {
   CLIENT_ID,
   FakeBrowser,
@@ -17,7 +17,7 @@ import {
   nextRequest,
   provideFakeSpotify,
   storeConnection,
-} from '../helpers/spotify';
+} from '../_spotify';
 
 const base64url = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64url');
 

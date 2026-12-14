@@ -1,9 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { STORAGE_KEYS } from '@constants';
+import { isRecord, stringsOf } from '@helpers';
 import type { Feedback } from '@models';
 
-import { StorageService, isRecord, stringsOf } from './storage.service';
+import { StorageService } from './storage.service';
 
 /**
  * What the person's 👍 and 👎 taught: the next playlists prefer the songs liked and leave out the songs changed.

@@ -1,25 +1,10 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import { ATLAS, MOODS, comparableName, songKey } from '@constants';
+import { MIN_ARTIST_TEXT, MOODS, PATH_WEIGHTS } from '@constants';
+import { comparableName, songKey } from '@helpers';
 import type { AtlasSong, PathPreferences, PathRequest } from '@models';
 
-/**
- * How much each preference brings a song closer: its distance is multiplied by these. A song by the artist of the song
- * before moves away instead, so one artist does not fill the list. The floor keeps preferences working when a song
- * sits exactly on the path. First values, to be tuned on real playlists.
- */
-const WEIGHTS = {
-  family: 0.75,
-  decade: 0.85,
-  lyrics: 0.85,
-  artist: 0.7,
-  liked: 0.85,
-  sameArtistInARow: 1.3,
-  floor: 0.5,
-} as const;
-
-/** A typed artist matches from three characters on, so a single letter does not match everyone. */
-const MIN_ARTIST_TEXT = 3;
+import { AtlasService } from './atlas.service';
 
 /**
  * The first algorithm: a straight line from the mood of the start to the mood of the arrival, one stop per song, and
@@ -28,6 +13,8 @@ const MIN_ARTIST_TEXT = 3;
  */
 @Injectable({ providedIn: 'root' })
 export class PathService {
+  private readonly atlas = inject(AtlasService);
+
   /**
    * Plans a playlist.
    *
@@ -35,7 +22,7 @@ export class PathService {
    * @param songs The songs to choose from.
    * @returns The songs in order; fewer than asked when there are not enough songs.
    */
-  plan(request: PathRequest, songs: readonly AtlasSong[] = ATLAS): AtlasSong[] {
+  plan(request: PathRequest, songs: readonly AtlasSong[] = this.atlas.songs): AtlasSong[] {
     const chosen: AtlasSong[] = [];
     for (let index = 0; index < request.size; index += 1) {
       const next = this.nearest(request, index, songs, chosen);
@@ -60,7 +47,7 @@ export class PathService {
     request: PathRequest,
     list: readonly AtlasSong[],
     index: number,
-    songs: readonly AtlasSong[] = ATLAS,
+    songs: readonly AtlasSong[] = this.atlas.songs,
   ): AtlasSong | undefined {
     return this.nearest(request, index, songs, list, list[index - 1]);
   }
@@ -129,18 +116,18 @@ export class PathService {
     const distance = Math.sqrt(stop.reduce((sum, level, face) => sum + ((song.moods[face] ?? 0) - level) ** 2, 0));
     const artist = comparableName(song.artist);
     const factors = [
-      song.families.some(family => preferences.families.has(family)) ? WEIGHTS.family : 1,
-      song.decade !== null && preferences.decades.has(song.decade) ? WEIGHTS.decade : 1,
-      song.lyrics !== null && preferences.lyrics.has(song.lyrics) ? WEIGHTS.lyrics : 1,
+      song.families.some(family => preferences.families.has(family)) ? PATH_WEIGHTS.family : 1,
+      song.decade !== null && preferences.decades.has(song.decade) ? PATH_WEIGHTS.decade : 1,
+      song.lyrics !== null && preferences.lyrics.has(song.lyrics) ? PATH_WEIGHTS.lyrics : 1,
       preferences.artists.some(typed => {
         const wanted = comparableName(typed);
         return wanted.length >= MIN_ARTIST_TEXT && artist.includes(wanted);
       })
-        ? WEIGHTS.artist
+        ? PATH_WEIGHTS.artist
         : 1,
-      preferences.liked.has(songKey(song)) ? WEIGHTS.liked : 1,
-      previous?.artist === song.artist ? WEIGHTS.sameArtistInARow : 1,
+      preferences.liked.has(songKey(song)) ? PATH_WEIGHTS.liked : 1,
+      previous?.artist === song.artist ? PATH_WEIGHTS.sameArtistInARow : 1,
     ];
-    return factors.reduce((product, factor) => product * factor, distance + WEIGHTS.floor);
+    return factors.reduce((product, factor) => product * factor, distance + PATH_WEIGHTS.floor);
   }
 }

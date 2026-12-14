@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { SCREENS, moodColor } from '@constants';
+import { SCREENS } from '@constants';
+import { moodColor } from '@helpers';
 import { JourneyService, PlaylistService } from '@services';
 
 import { IconComponent } from '../shared/icon/icon.component';

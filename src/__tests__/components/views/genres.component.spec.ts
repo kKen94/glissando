@@ -4,17 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { JourneyService, LanguageService } from '@services';
 import { GenresComponent } from '@views';
 
-import {
-  byAutomation,
-  clearStorage,
-  forgetMedia,
-  hasAutomation,
-  showScreen,
-  tap,
-  textOf,
-  useMedia,
-} from '../../helpers/dom';
-import { TRANSLATIONS, textIn } from '../../helpers/translations';
+import { byAutomation, clearStorage, forgetMedia, hasAutomation, showScreen, tap, textOf, useMedia } from '../../_dom';
+import { TRANSLATIONS, textIn } from '../../_translations';
 
 describe('Given the screen of the genres', () => {
   afterEach(() => {

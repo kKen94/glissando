@@ -1,9 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
+import { TOAST_DURATION_MS } from '@constants';
 import type { Toast } from '@models';
-
-/** How long a message stays: longer when it offers an undo, so there is time to reach the button. */
-const DURATION_MS = { plain: 2_600, undoable: 5_000 } as const;
 
 /** The one message on screen: a new one replaces the one before. */
 @Injectable({ providedIn: 'root' })
@@ -22,7 +20,7 @@ export class ToastService {
   show(toast: Toast): void {
     clearTimeout(this.timer);
     this.shown.set(toast);
-    this.timer = setTimeout(() => this.dismiss(), toast.undo ? DURATION_MS.undoable : DURATION_MS.plain);
+    this.timer = setTimeout(() => this.dismiss(), toast.undo ? TOAST_DURATION_MS.undoable : TOAST_DURATION_MS.plain);
   }
 
   /** Hides the message now. */

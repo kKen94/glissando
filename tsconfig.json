@@ -18,6 +18,8 @@
     "types": ["node"],
     "paths": {
       "@constants": ["./src/app/constants/index.ts"],
+      "@guards": ["./src/app/guards/index.ts"],
+      "@helpers": ["./src/app/helpers/index.ts"],
       "@models": ["./src/app/models/index.ts"],
       "@services": ["./src/app/services/index.ts"],
       "@views": ["./src/app/components/views/index.ts"]

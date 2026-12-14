@@ -7,14 +7,15 @@ import {
 } from '@ngx-translate/core';
 import { type Observable, of } from 'rxjs';
 
-import { DEFAULT_LANGUAGE, isLanguage } from '@constants';
+import { DEFAULT_LANGUAGE } from '@constants';
+import { isLanguage } from '@helpers';
 import type { Language } from '@models';
 
-import de from '../../../public/i18n/de.json';
-import en from '../../../public/i18n/en.json';
-import es from '../../../public/i18n/es.json';
-import fr from '../../../public/i18n/fr.json';
-import it from '../../../public/i18n/it.json';
+import de from '../../public/i18n/de.json';
+import en from '../../public/i18n/en.json';
+import es from '../../public/i18n/es.json';
+import fr from '../../public/i18n/fr.json';
+import it from '../../public/i18n/it.json';
 
 /** The real translation files, so a spec reads the texts a person reads. */
 export const TRANSLATIONS: Readonly<Record<Language, TranslationObject>> = { de, en, es, fr, it };

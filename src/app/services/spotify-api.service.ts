@@ -2,29 +2,11 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, timeout, timer } from 'rxjs';
 
-import { RETRY_LIMIT, SEARCH_RESULTS, SPOTIFY_API_URL, SPOTIFY_TIMEOUT_MS, comparableName } from '@constants';
+import { ADD_BATCH, RETRY_LIMIT, SEARCH_RESULTS, SPOTIFY_API_URL, SPOTIFY_TIMEOUT_MS } from '@constants';
+import { coverOf, isRecord, sameArtist } from '@helpers';
 import { type SavedPlaylist, type SearchResponse, SpotifyError, type SpotifyTrack, type TrackItem } from '@models';
 
 import { SpotifyAuthService } from './spotify-auth.service';
-import { isRecord } from './storage.service';
-
-/** The cover is shown at 44 px: 88 px stays sharp on a retina screen. */
-const COVER_MIN_WIDTH = 88;
-
-/** A playlist takes at most 100 songs per request. */
-const ADD_BATCH = 100;
-
-/** Whether an artist of the atlas and one of Spotify's are the same, written alike or one inside the other. */
-const sameArtist = (wanted: string, found: string): boolean => {
-  const a = comparableName(wanted);
-  const b = comparableName(found);
-  return a.length > 0 && b.length > 0 && (a.includes(b) || b.includes(a));
-};
-
-const coverOf = (track: TrackItem): string | undefined => {
-  const images = [...(track.album?.images ?? [])].sort((a, b) => (a.width ?? 0) - (b.width ?? 0));
-  return (images.find(image => (image.width ?? 0) >= COVER_MIN_WIDTH) ?? images.at(-1))?.url;
-};
 
 /**
  * The calls to Spotify's Web API the page makes: search a song, and save a playlist. Every call carries the

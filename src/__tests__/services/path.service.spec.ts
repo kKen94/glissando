@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
-import { MOODS, NO_MOODS, songKey } from '@constants';
+import { MOODS, NO_MOODS } from '@constants';
+import { songKey } from '@helpers';
 import type { AtlasSong, PathPreferences, PathRequest } from '@models';
 import { PathService } from '@services';
 

@@ -8,6 +8,8 @@ const ROLES = [
   /\.component\.(ts|html|scss)$/,
   /\.service\.ts$/,
   /\.constants\.ts$/,
+  /\.helper\.ts$/,
+  /\.guard\.ts$/,
   /\.(model|enum|type)\.ts$/,
   /^app\.config\.ts$/,
   /\.routes\.ts$/,

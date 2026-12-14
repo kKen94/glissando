@@ -6,8 +6,14 @@ import { importsOf, readSource, requireFiles, resolveRelative } from './_helpers
 const LAYERS = {
   models: { folder: 'src/app/models', alias: '@models', mayImport: [] },
   constants: { folder: 'src/app/constants', alias: '@constants', mayImport: ['@models'] },
-  services: { folder: 'src/app/services', alias: '@services', mayImport: ['@models', '@constants'] },
-  views: { folder: 'src/app/components/views', alias: '@views', mayImport: ['@models', '@constants', '@services'] },
+  helpers: { folder: 'src/app/helpers', alias: '@helpers', mayImport: ['@models', '@constants'] },
+  services: { folder: 'src/app/services', alias: '@services', mayImport: ['@models', '@constants', '@helpers'] },
+  guards: { folder: 'src/app/guards', alias: '@guards', mayImport: ['@models', '@constants', '@helpers', '@services'] },
+  views: {
+    folder: 'src/app/components/views',
+    alias: '@views',
+    mayImport: ['@models', '@constants', '@helpers', '@services', '@guards'],
+  },
 } as const;
 
 const ALIASES: string[] = Object.values(LAYERS).map(layer => layer.alias);

@@ -3,25 +3,11 @@ import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { SCREENS } from '@constants';
-import type { Hero, HeroId } from '@models';
+import { toHero } from '@helpers';
+import type { Hero } from '@models';
 import { SpotifyAuthService, SpotifyKeyService, ToastService } from '@services';
 
 import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.component';
-import { HERO_FACES, HERO_GEOMETRIES } from './welcome-hero.constants';
-
-const toHero = (id: HeroId): Hero => ({
-  id,
-  geometry: HERO_GEOMETRIES[id],
-  // The stroke refers to the gradient by URL. With <base href> some browsers resolve `url(#…)` against the base URL,
-  // which is this screen's own URL only because the welcome screen is the root route: keep the drawing there.
-  gradientId: `glissando-${id}`,
-  faces: HERO_FACES.map(({ emoji, color, at }, order) => ({
-    emoji,
-    color,
-    order,
-    transform: `translate(${at[id].join(' ')})`,
-  })),
-});
 
 /**
  * The first screen: the name, what the app does in one sentence, and the way in. A person who arrives from a friend's

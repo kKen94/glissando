@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { LEVEL_NAMES, MOODS, SCREENS, hasMood } from '@constants';
+import { LEVEL_NAMES, MOODS, SCREENS } from '@constants';
+import { hasMood } from '@helpers';
 import type { MoodLevels, MoodStep } from '@models';
 import { JourneyService, LanguageService, MediaService, PlaylistService } from '@services';
 

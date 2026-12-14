@@ -1,15 +1,10 @@
-import type { AtlasSong, Decade } from '@models';
-
-import { isDecade, isLyrics } from './details.constants';
-import { isFamilyId } from './genres.constants';
-
 /**
  * The first atlas, made by hand for the 2026-12-11 prototype and the first tests on the published page: each song's
  * levels are a person's judgment, not a measure. The real atlas replaces it, built from open data by a script.
  *
  * One song per line: title | artist | the ten levels, from down to tension | families | decade | lyrics.
  */
-const ROWS = [
+export const ATLAS_ROWS = [
   'Hurt|Johnny Cash|3200000000|blues|2000|en',
   'Everybody Hurts|R.E.M.|3201000000|rock|1990|en',
   'Black|Pearl Jam|2300000000|rock|1990|en',
@@ -133,45 +128,3 @@ const ROWS = [
   "Comptine d'un autre été, l'après-midi|Yann Tiersen|0021000000|soundtracks,classical|2000|none",
   'Now We Are Free|Hans Zimmer|0000022000|soundtracks|2000|',
 ] as const;
-
-const toDecade = (text: string): Decade | null => {
-  const year = Number(text);
-  return isDecade(year) ? year : null;
-};
-
-const toSong = (row: string): AtlasSong => {
-  const [title = '', artist = '', levels = '', families = '', decade = '', lyrics = ''] = row.split('|');
-  return {
-    title,
-    artist,
-    moods: [...levels].map(Number),
-    families: families.split(',').filter(isFamilyId),
-    decade: toDecade(decade),
-    lyrics: isLyrics(lyrics) ? lyrics : null,
-  };
-};
-
-/** The songs a playlist is made from, until the real atlas. */
-export const ATLAS: readonly AtlasSong[] = ROWS.map(toSong);
-
-/**
- * The key a song is remembered by, for a like or a change.
- *
- * @param song The song.
- * @returns Its title and artist, which together name one song of the atlas.
- */
-export const songKey = (song: Pick<AtlasSong, 'title' | 'artist'>): string => `${song.title} — ${song.artist}`;
-
-/**
- * A name reduced to its letters and digits, without accents or case, to compare names written in different ways:
- * "Sigur Rós" and "sigur ros" are the same artist.
- *
- * @param name A name.
- * @returns The comparable form.
- */
-export const comparableName = (name: string): string =>
-  name
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '');

@@ -1,13 +1,10 @@
 import type { HeroFace, HeroGeometry, HeroId } from '@models';
 
-const staffLines = (from: number, to: number, ys: readonly number[]): string =>
-  ys.map(y => `M${from} ${y}H${to}`).join('');
-
 /** The phone drawing fits a 360 × 230 box; the desktop staff lines run past both edges of a 1200 × 300 box. */
 export const HERO_GEOMETRIES: Readonly<Record<HeroId, HeroGeometry>> = {
   phone: {
     viewBox: '0 0 360 230',
-    staff: staffLines(0, 360, [70, 95, 120, 145, 170]),
+    staff: 'M0 70H360M0 95H360M0 120H360M0 145H360M0 170H360',
     path: 'M28 194C118 198 150 132 200 106S298 46 332 36',
     strokeWidth: 12,
     faceRadius: 20,
@@ -15,7 +12,7 @@ export const HERO_GEOMETRIES: Readonly<Record<HeroId, HeroGeometry>> = {
   },
   desktop: {
     viewBox: '0 0 1200 300',
-    staff: staffLines(-3000, 4200, [86, 118, 150, 182, 214]),
+    staff: 'M-3000 86H4200M-3000 118H4200M-3000 150H4200M-3000 182H4200M-3000 214H4200',
     path: 'M93 253C393 258 500 172 667 138S993 60 1107 47',
     strokeWidth: 16,
     faceRadius: 34,

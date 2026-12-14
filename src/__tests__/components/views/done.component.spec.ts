@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JourneyService, PlaylistService } from '@services';
 import { DoneComponent } from '@views';
 
-import { byAutomation, clearStorage, hasAutomation, showScreen, tap, textOf } from '../../helpers/dom';
+import { byAutomation, clearStorage, hasAutomation, showScreen, tap, textOf } from '../../_dom';
 
 describe('Given the last screen', () => {
   afterEach(() => {

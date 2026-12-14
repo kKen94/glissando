@@ -1,4 +1,4 @@
-import type { FamilyId, GenreFamily, GenreStyle } from '@models';
+import type { GenreFamily } from '@models';
 
 /**
  * The genres a person can pick, in families: a family first, then its exact genres, or all of them. Each genre is its
@@ -154,21 +154,3 @@ export const GENRE_FAMILIES = [
     styles: ['genres.style.film', 'genres.style.videoGames', 'genres.style.musicals', 'genres.style.tvSeries'],
   },
 ] as const satisfies readonly GenreFamily[];
-
-/**
- * Narrows any string to a family id.
- *
- * @param value A stored value.
- * @returns Whether it is the id of one of {@link GENRE_FAMILIES}.
- */
-export const isFamilyId = (value: unknown): value is FamilyId => GENRE_FAMILIES.some(family => family.id === value);
-
-/**
- * Narrows any string to a genre of a family.
- *
- * @param family The family.
- * @param value A stored value.
- * @returns Whether it is one of the family's genres.
- */
-export const isStyleOf = (family: FamilyId, value: unknown): value is GenreStyle =>
-  GENRE_FAMILIES.some(candidate => candidate.id === family && candidate.styles.some(style => style === value));

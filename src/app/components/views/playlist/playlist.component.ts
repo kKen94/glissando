@@ -3,8 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { MOODS, PLAYLIST_SIZE, SCREENS, moodColor, strongestFaces } from '@constants';
-import { type AtlasSong, type Duration, SpotifyError } from '@models';
+import { MOODS, PLAYLIST_SIZE, SCREENS } from '@constants';
+import { durationOf, moodColor, strongestFaces } from '@helpers';
+import { type AtlasSong, SpotifyError } from '@models';
 import {
   ClipboardService,
   JourneyService,
@@ -16,26 +17,6 @@ import {
 
 import { IconComponent } from '../shared/icon/icon.component';
 import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.component';
-
-const MINUTES_PER_HOUR = 60;
-
-/**
- * How long a playlist lasts, in words.
- *
- * @param minutes Its minutes.
- * @returns The key of "about 20 min", "about 1 h" or "about 1 h 20 min", with its values.
- */
-const durationOf = (minutes: number): Duration => {
-  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
-  const rest = minutes % MINUTES_PER_HOUR;
-  if (hours === 0) {
-    return { key: 'playlist.duration.minutes', params: { minutes: rest } };
-  }
-  if (rest === 0) {
-    return { key: 'playlist.duration.hours', params: { hours } };
-  }
-  return { key: 'playlist.duration.hoursMinutes', params: { hours, minutes: rest } };
-};
 
 /**
  * The playlist: its name and size, the songs from the start to the arrival with 👍 and 👎, and saving it in Spotify,

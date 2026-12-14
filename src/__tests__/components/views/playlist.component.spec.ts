@@ -23,9 +23,9 @@ import {
   tap,
   textOf,
   useMedia,
-} from '../../helpers/dom';
-import { storeConnection } from '../../helpers/spotify';
-import { TRANSLATIONS } from '../../helpers/translations';
+} from '../../_dom';
+import { storeConnection } from '../../_spotify';
+import { TRANSLATIONS } from '../../_translations';
 
 const SADNESS = MOODS.findIndex(mood => mood.id === 'sadness');
 const PEACE = MOODS.findIndex(mood => mood.id === 'peace');

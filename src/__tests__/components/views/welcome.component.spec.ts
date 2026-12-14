@@ -1,14 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { STORAGE_KEYS } from '@constants';
+import { HERO_FACES, STORAGE_KEYS } from '@constants';
 import { BrowserService, SpotifyAuthService, ToastService } from '@services';
 import { WelcomeComponent } from '@views';
 
-import { HERO_FACES } from '../../../app/components/views/welcome/welcome-hero.constants';
-import { byAutomation, clearStorage, hasAutomation, showScreen, tap, textOf } from '../../helpers/dom';
-import { CLIENT_ID, FakeBrowser } from '../../helpers/spotify';
-import { TRANSLATIONS } from '../../helpers/translations';
+import { byAutomation, clearStorage, hasAutomation, showScreen, tap, textOf } from '../../_dom';
+import { CLIENT_ID, FakeBrowser } from '../../_spotify';
+import { TRANSLATIONS } from '../../_translations';
 
 const storeFriendKey = (): void => {
   localStorage.setItem(STORAGE_KEYS.key, JSON.stringify({ clientId: CLIENT_ID, shared: true }));

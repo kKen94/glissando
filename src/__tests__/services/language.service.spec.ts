@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LANGUAGE_STORAGE_KEY } from '@constants';
 import { LanguageService } from '@services';
 
-import { useBrowserLanguages } from '../helpers/browser';
-import { provideTestTranslations } from '../helpers/translations';
+import { useBrowserLanguages } from '../_browser';
+import { provideTestTranslations } from '../_translations';
 
 describe('Given the language service', () => {
   let service: LanguageService;
