@@ -9,62 +9,22 @@ import {
   SPOTIFY_SCOPES,
   SPOTIFY_TIMEOUT_MS,
   STORAGE_KEYS,
-  type Screen,
   TOKEN_MARGIN_MS,
 } from '@constants';
+import {
+  type Callback,
+  type ConnectFailure,
+  type ConnectOutcome,
+  type PendingSignIn,
+  type Screen,
+  type Session,
+  SpotifyError,
+  type TokenResponse,
+} from '@models';
 
 import { BrowserService } from './browser.service';
 import { SpotifyKeyService } from './spotify-key.service';
 import { StorageService, isRecord } from './storage.service';
-
-/** Why a request to Spotify failed, as the screens tell it apart. */
-export type SpotifyFailure = 'notConnected' | 'notAllowed' | 'quota' | 'unavailable';
-
-/** A request to Spotify that failed: the reason says what the person can do. */
-export class SpotifyError extends Error {
-  constructor(readonly reason: SpotifyFailure) {
-    super(`Spotify: ${reason}`);
-  }
-}
-
-/** Why connecting failed: the person said no, Spotify refused the account or the key, or it took too long. */
-export type ConnectFailure = 'denied' | 'notAllowed' | 'badKey' | 'expired' | 'unavailable';
-
-/** How the sign-in ended, and the screen to go on to. */
-export type ConnectOutcome = { readonly returnTo: Screen } & (
-  { readonly ok: true } | { readonly ok: false; readonly reason: ConnectFailure }
-);
-
-/** The tokens of a connected account, for the key they were given to, and the person's name on Spotify. */
-interface Session {
-  readonly clientId: string;
-  readonly accessToken: string;
-  readonly refreshToken: string;
-  /** When the access token expires, in milliseconds since 1970. */
-  readonly expiresAt: number;
-  readonly name: string;
-}
-
-/** What the page keeps while the person is on Spotify's sign-in page. */
-interface PendingSignIn {
-  readonly clientId: string;
-  readonly verifier: string;
-  readonly state: string;
-  readonly returnTo: Screen;
-}
-
-/** What Spotify sends back in the address. */
-interface Callback {
-  readonly code: string | null;
-  readonly error: string | null;
-  readonly state: string | null;
-}
-
-interface TokenResponse {
-  readonly access_token: string;
-  readonly refresh_token?: string;
-  readonly expires_in: number;
-}
 
 const base64url = (bytes: Uint8Array): string =>
   btoa(String.fromCharCode(...bytes))

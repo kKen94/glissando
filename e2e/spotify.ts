@@ -1,5 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 
+import type { SpotifyFake } from './models/spotify-fake.model';
+
 /** A Client ID as Spotify gives them. */
 export const CLIENT_ID = '0123456789abcdef0123456789abcdef';
 
@@ -19,16 +21,6 @@ const json = async (route: Route, body: unknown): Promise<void> =>
 
 /** The artist a search asks for, from `track:"…" artist:"…"` or the plain words after the title. */
 const artistOf = (query: string): string => /artist:"([^"]*)"/.exec(query)?.[1] ?? query;
-
-/** What the fake Spotify was asked, so a test can prove each part of it was used. */
-export interface SpotifyFake {
-  /** The songs each saved playlist received. */
-  readonly saved: string[][];
-  /** How many times each part answered: the sign-in, the token, the person's name, the searches, the new playlists. */
-  readonly hits: Record<'authorize' | 'token' | 'me' | 'search' | 'create', number>;
-  /** The calls it does not know, which it answers with 501. */
-  readonly unexpected: string[];
-}
 
 const ACCOUNTS = 'https://accounts.spotify.com';
 const API = 'https://api.spotify.com';

@@ -1,0 +1,21 @@
+import type { AtlasSong } from './atlas-song.model';
+import type { SpotifyTrack } from './spotify-api.model';
+
+/** A song of the playlist as the list shows it. */
+export interface PlannedSong {
+  readonly song: AtlasSong;
+  readonly key: string;
+  /** The face of its stop on the way. */
+  readonly face: string;
+  readonly liked: boolean;
+  /** The song on Spotify: undefined until it is looked up, null when Spotify does not have it. */
+  readonly track: SpotifyTrack | null | undefined;
+  /** Where it opens: the song on Spotify, or a search for it until it is found. */
+  readonly link: string;
+}
+
+/** The change a person can undo: which stop, and the song it had. */
+export interface Change {
+  readonly index: number;
+  readonly song: AtlasSong;
+}

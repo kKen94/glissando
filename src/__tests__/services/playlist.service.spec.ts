@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MOODS, STORAGE_KEYS, songKey } from '@constants';
+import { SpotifyError, type SpotifyTrack } from '@models';
 import {
   FeedbackService,
   JourneyService,
@@ -11,8 +12,6 @@ import {
   PlaylistService,
   SpotifyApiService,
   SpotifyAuthService,
-  SpotifyError,
-  type SpotifyTrack,
 } from '@services';
 
 import { clearStorage } from '../helpers/dom';

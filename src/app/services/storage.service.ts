@@ -1,7 +1,6 @@
 import { DOCUMENT, Injectable, inject } from '@angular/core';
 
-/** Local storage lasts across visits; session storage until the tab closes. */
-export type StorageArea = 'local' | 'session';
+import type { StorageArea } from '@models';
 
 /**
  * Narrows a value read from storage to an object, before its fields are checked one by one.

@@ -4,9 +4,10 @@ import { importsOf, readSource, requireFiles, resolveRelative } from './_helpers
 
 /** The layers of the app, each in its folder with a barrel and a path alias, and what each may import. */
 const LAYERS = {
-  constants: { folder: 'src/app/constants', alias: '@constants', mayImport: [] },
-  services: { folder: 'src/app/services', alias: '@services', mayImport: ['@constants'] },
-  views: { folder: 'src/app/components/views', alias: '@views', mayImport: ['@constants', '@services'] },
+  models: { folder: 'src/app/models', alias: '@models', mayImport: [] },
+  constants: { folder: 'src/app/constants', alias: '@constants', mayImport: ['@models'] },
+  services: { folder: 'src/app/services', alias: '@services', mayImport: ['@models', '@constants'] },
+  views: { folder: 'src/app/components/views', alias: '@views', mayImport: ['@models', '@constants', '@services'] },
 } as const;
 
 const ALIASES: string[] = Object.values(LAYERS).map(layer => layer.alias);

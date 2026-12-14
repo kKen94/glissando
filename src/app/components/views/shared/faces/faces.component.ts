@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { LEVEL_NAMES, MOODS, type MoodLevels, TOP_LEVEL } from '@constants';
+import { LEVEL_NAMES, MOODS, TOP_LEVEL } from '@constants';
+import type { MoodLevels } from '@models';
 
 /** The ten faces: a tap raises a face by one level, and after the top it goes back to none. */
 @Component({

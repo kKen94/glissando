@@ -1,3 +1,5 @@
+import type { FamilyId, GenreFamily, GenreStyle } from '@models';
+
 /**
  * The genres a person can pick, in families: a family first, then its exact genres, or all of them. Each genre is its
  * own translation key, so a choice is stored as the keys picked.
@@ -151,22 +153,7 @@ export const GENRE_FAMILIES = [
     name: 'genres.family.soundtracks',
     styles: ['genres.style.film', 'genres.style.videoGames', 'genres.style.musicals', 'genres.style.tvSeries'],
   },
-] as const;
-
-/** One family of {@link GENRE_FAMILIES}. */
-type GenreFamily = (typeof GENRE_FAMILIES)[number];
-
-/** The id of a family, such as `rock`. */
-export type FamilyId = GenreFamily['id'];
-
-/** One exact genre, as its translation key. */
-export type GenreStyle = GenreFamily['styles'][number];
-
-/** What a person picked in one family: all of it, or some of its genres. */
-export type FamilyChoice = 'all' | readonly GenreStyle[];
-
-/** What a person picked, by family; a family left out was not picked. */
-export type GenreChoice = Readonly<Partial<Record<FamilyId, FamilyChoice>>>;
+] as const satisfies readonly GenreFamily[];
 
 /**
  * Narrows any string to a family id.

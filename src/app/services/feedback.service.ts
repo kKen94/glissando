@@ -1,14 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { STORAGE_KEYS } from '@constants';
+import type { Feedback } from '@models';
 
 import { StorageService, isRecord, stringsOf } from './storage.service';
-
-/** The songs a person liked and the ones they changed, by song key. */
-interface Feedback {
-  readonly liked: readonly string[];
-  readonly changed: readonly string[];
-}
 
 /**
  * What the person's 👍 and 👎 taught: the next playlists prefer the songs liked and leave out the songs changed.

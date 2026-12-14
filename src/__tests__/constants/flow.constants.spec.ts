@@ -1,8 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { FLOWS, SCREENS, screenOf } from '@constants';
+import type { Screen } from '@models';
 
 describe('Given the screens and the ways through them', () => {
+  it('Then SCREENS names every screen of the model, each with a path of its own', () => {
+    expectTypeOf<(typeof SCREENS)[keyof typeof SCREENS]>().toEqualTypeOf<Screen>();
+    expect(new Set(Object.values(SCREENS)).size).toBe(Object.keys(SCREENS).length);
+  });
+
   it('Then an address names its screen, with or without query, fragment and slashes', () => {
     expect(screenOf('/')).toBe(SCREENS.welcome);
     expect(screenOf('')).toBe(SCREENS.welcome);

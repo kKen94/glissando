@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { SCREENS, SPOTIFY_APP_NAME, SPOTIFY_DASHBOARD_URL } from '@constants';
+import type { FormValue } from '@models';
 import {
   ClipboardService,
   LanguageService,
@@ -15,13 +16,6 @@ import {
 
 import { IconComponent } from '../shared/icon/icon.component';
 import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.component';
-
-/** A value to copy into Spotify's form: its field's name on that form, and the value. */
-interface FormValue {
-  readonly field: string;
-  readonly value: () => string;
-  readonly automation: string;
-}
 
 /** How long a copy button says "Copied". */
 const COPIED_MS = 1_600;

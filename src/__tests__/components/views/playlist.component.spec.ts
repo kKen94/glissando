@@ -1,15 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type AtlasSong, MOODS } from '@constants';
+import { MOODS } from '@constants';
+import { type AtlasSong, SpotifyError, type SpotifyTrack } from '@models';
 import {
   ClipboardService,
   JourneyService,
   PathService,
   PlaylistService,
   SpotifyApiService,
-  SpotifyError,
-  type SpotifyTrack,
   ToastService,
 } from '@services';
 import { PlaylistComponent } from '@views';

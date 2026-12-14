@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-/** The icons of the interface, drawn with strokes in the current text color. */
-export type IconName =
-  'arrow' | 'back' | 'check' | 'close' | 'external' | 'globe' | 'list' | 'settings' | 'thumbDown' | 'thumbUp';
+import type { IconName } from '@models';
 
 /** One icon. It is decorative: the button or link around it carries the name a screen reader reads. */
 @Component({

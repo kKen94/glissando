@@ -1,36 +1,7 @@
 import { Injectable } from '@angular/core';
 
-import {
-  ATLAS,
-  type AtlasSong,
-  type Decade,
-  type FamilyId,
-  type Lyrics,
-  MOODS,
-  type MoodLevels,
-  comparableName,
-  songKey,
-} from '@constants';
-
-/** What a person prefers: each one makes a song closer, none of them rules a song out. */
-export interface PathPreferences {
-  readonly families: ReadonlySet<FamilyId>;
-  readonly decades: ReadonlySet<Decade>;
-  readonly lyrics: ReadonlySet<Lyrics>;
-  readonly artists: readonly string[];
-  /** Songs liked before, by key. */
-  readonly liked: ReadonlySet<string>;
-  /** Songs changed before, by key: these stay out. */
-  readonly avoided: ReadonlySet<string>;
-}
-
-/** A playlist to plan: from one mood to the other, in so many songs. */
-export interface PathRequest {
-  readonly feel: MoodLevels;
-  readonly goal: MoodLevels;
-  readonly size: number;
-  readonly preferences: PathPreferences;
-}
+import { ATLAS, MOODS, comparableName, songKey } from '@constants';
+import type { AtlasSong, PathPreferences, PathRequest } from '@models';
 
 /**
  * How much each preference brings a song closer: its distance is multiplied by these. A song by the artist of the song

@@ -1,8 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { DECADES, LYRICS, isDecade, isFamilyId, isLyrics, isStyleOf } from '@constants';
+import type { Decade, Lyrics } from '@models';
 
 describe('Given the tastes a person can prefer', () => {
+  it('Then DECADES and LYRICS have every decade and every language of the lyrics of the models, each once', () => {
+    expectTypeOf<(typeof DECADES)[number]['id']>().toEqualTypeOf<Decade>();
+    expectTypeOf<(typeof LYRICS)[number]['id']>().toEqualTypeOf<Lyrics>();
+    expect(new Set(DECADES.map(decade => decade.id)).size).toBe(DECADES.length);
+    expect(new Set(LYRICS.map(lyrics => lyrics.id)).size).toBe(LYRICS.length);
+  });
+
   it('Then a stored decade or language is recognized, and anything else is not', () => {
     expect(DECADES.every(decade => isDecade(decade.id))).toBe(true);
     expect(isDecade(1950)).toBe(false);

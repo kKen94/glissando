@@ -1,15 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { CLIENT_ID_PATTERN, SHARED_KEY_PARAMETER, STORAGE_KEYS } from '@constants';
+import type { StoredKey } from '@models';
 
 import { BrowserService } from './browser.service';
 import { StorageService, isRecord } from './storage.service';
-
-/** A Client ID, and whether it came from someone else's link rather than from the person's own app. */
-interface StoredKey {
-  readonly clientId: string;
-  readonly shared: boolean;
-}
 
 /**
  * The person's Spotify key: the Client ID of the app they created in Spotify's dashboard, or of a friend's app that

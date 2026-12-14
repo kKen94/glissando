@@ -1,18 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import {
-  type Decade,
-  type FamilyChoice,
-  type FamilyId,
-  type Flow,
   GENRE_FAMILIES,
-  type GenreChoice,
-  type GenreStyle,
-  type Lyrics,
   MAX_ARTISTS,
   MOODS,
-  type Mode,
-  type MoodLevels,
   NO_MOODS,
   STORAGE_KEYS,
   TOP_LEVEL,
@@ -20,23 +11,22 @@ import {
   isLyrics,
   isStyleOf,
 } from '@constants';
+import type {
+  Decade,
+  FamilyChoice,
+  FamilyId,
+  Flow,
+  GenreChoice,
+  GenreStyle,
+  Lyrics,
+  Mode,
+  MoodLevels,
+  MoodStep,
+  Taste,
+} from '@models';
 
 import { SpotifyKeyService } from './spotify-key.service';
 import { StorageService, isRecord, stringsOf } from './storage.service';
-
-/** The two moods of a playlist: where the person is, and where they want to arrive. */
-export type MoodStep = 'feel' | 'goal';
-
-/** What the page remembers of a person across visits. */
-interface Taste {
-  readonly mode: Mode | undefined;
-  readonly genres: GenreChoice;
-  readonly artists: readonly string[];
-  readonly decades: readonly Decade[];
-  readonly lyrics: readonly Lyrics[];
-  /** Whether they have made a playlist before: the next visit starts from the moods. */
-  readonly returning: boolean;
-}
 
 const NO_TASTE: Taste = { mode: undefined, genres: {}, artists: [], decades: [], lyrics: [], returning: false };
 

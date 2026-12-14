@@ -1,12 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-/** A short message at the bottom of the screen, with an undo when the action it reports can be taken back. */
-export interface Toast {
-  /** The message, as a translation key. */
-  readonly text: string;
-  readonly params?: Readonly<Record<string, string | number>>;
-  readonly undo?: () => void;
-}
+import type { Toast } from '@models';
 
 /** How long a message stays: longer when it offers an undo, so there is time to reach the button. */
 const DURATION_MS = { plain: 2_600, undoable: 5_000 } as const;

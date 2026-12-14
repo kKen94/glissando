@@ -3,25 +3,19 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { type AtlasSong, MOODS, PLAYLIST_SIZE, SCREENS, moodColor, strongestFaces } from '@constants';
+import { MOODS, PLAYLIST_SIZE, SCREENS, moodColor, strongestFaces } from '@constants';
+import { type AtlasSong, type Duration, SpotifyError } from '@models';
 import {
   ClipboardService,
   JourneyService,
   MediaService,
   PlaylistService,
   SpotifyAuthService,
-  SpotifyError,
   ToastService,
 } from '@services';
 
 import { IconComponent } from '../shared/icon/icon.component';
 import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.component';
-
-/** A duration as a translation key and its values: "about 1 h 20 min". */
-interface Duration {
-  readonly key: string;
-  readonly params: Readonly<Record<string, number>>;
-}
 
 const MINUTES_PER_HOUR = 60;
 

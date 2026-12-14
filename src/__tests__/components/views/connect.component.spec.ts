@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type ConnectOutcome, JourneyService, SpotifyAuthService, ToastService } from '@services';
+import type { ConnectOutcome } from '@models';
+import { JourneyService, SpotifyAuthService, ToastService } from '@services';
 import { ConnectComponent } from '@views';
 
 import { type Screen, clearStorage, showScreen, tap, textOf } from '../../helpers/dom';

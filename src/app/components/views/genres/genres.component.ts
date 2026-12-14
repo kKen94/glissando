@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { type FamilyId, GENRE_FAMILIES, type GenreStyle, SCREENS } from '@constants';
+import { GENRE_FAMILIES, SCREENS } from '@constants';
+import type { FamilyId, GenreStyle } from '@models';
 import { JourneyService, LanguageService, MediaService } from '@services';
 
 import { GenreSummaryComponent } from '../shared/genre-summary/genre-summary.component';

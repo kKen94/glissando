@@ -4,7 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SCREENS, STORAGE_KEYS } from '@constants';
-import { SpotifyAuthService, SpotifyError, SpotifyKeyService } from '@services';
+import { SpotifyError } from '@models';
+import { SpotifyAuthService, SpotifyKeyService } from '@services';
 
 import { clearStorage } from '../helpers/dom';
 import {

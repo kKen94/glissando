@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
-import { type AtlasSong, MOODS, NO_MOODS, songKey } from '@constants';
-import { type PathPreferences, type PathRequest, PathService } from '@services';
+import { MOODS, NO_MOODS, songKey } from '@constants';
+import type { AtlasSong, PathPreferences, PathRequest } from '@models';
+import { PathService } from '@services';
 
 const NONE: PathPreferences = {
   families: new Set(),

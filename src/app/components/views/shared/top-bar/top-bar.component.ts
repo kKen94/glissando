@@ -5,14 +5,12 @@ import { NavigationEnd, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { filter, map } from 'rxjs';
 
-import { FLOWS, LANGUAGES, LANGUAGE_NAMES, SCREENS, type Screen, isLanguage, screenOf } from '@constants';
+import { FLOWS, LANGUAGES, LANGUAGE_NAMES, SCREENS, isLanguage, screenOf } from '@constants';
+import type { Dot, Screen } from '@models';
 import { JourneyService, LanguageService, PlaylistService, SpotifyKeyService } from '@services';
 
 import { IconComponent } from '../icon/icon.component';
 import { SettingsComponent } from '../settings/settings.component';
-
-/** Where a dot of the progress stands: a step done, the step on screen, or one to come. */
-type Dot = 'done' | 'on' | 'next';
 
 /**
  * The bar above every screen: back, the dots of the way through the page, and the language picker on the welcome

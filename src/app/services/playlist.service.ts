@@ -2,8 +2,6 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import {
   ATLAS,
-  type AtlasSong,
-  type FamilyId,
   MINUTES_PER_SONG,
   PLAYLIST_SIZE,
   SEARCH_CONCURRENCY,
@@ -13,33 +11,24 @@ import {
   songKey,
   strongestFaces,
 } from '@constants';
+import {
+  type AtlasSong,
+  type Change,
+  type FamilyId,
+  type PathRequest,
+  type PlannedSong,
+  type SavedPlaylist,
+  SpotifyError,
+  type SpotifyTrack,
+} from '@models';
 
 import { FeedbackService } from './feedback.service';
 import { JourneyService } from './journey.service';
 import { LanguageService } from './language.service';
-import { type PathRequest, PathService } from './path.service';
-import { type SavedPlaylist, SpotifyApiService, type SpotifyTrack } from './spotify-api.service';
-import { SpotifyAuthService, SpotifyError } from './spotify-auth.service';
+import { PathService } from './path.service';
+import { SpotifyApiService } from './spotify-api.service';
+import { SpotifyAuthService } from './spotify-auth.service';
 import { StorageService, isRecord, stringsOf } from './storage.service';
-
-/** A song of the playlist as the list shows it. */
-export interface PlannedSong {
-  readonly song: AtlasSong;
-  readonly key: string;
-  /** The face of its stop on the way. */
-  readonly face: string;
-  readonly liked: boolean;
-  /** The song on Spotify: undefined until it is looked up, null when Spotify does not have it. */
-  readonly track: SpotifyTrack | null | undefined;
-  /** Where it opens: the song on Spotify, or a search for it until it is found. */
-  readonly link: string;
-}
-
-/** The change a person can undo: which stop, and the song it had. */
-interface Change {
-  readonly index: number;
-  readonly song: AtlasSong;
-}
 
 const songsByKey = new Map(ATLAS.map(song => [songKey(song), song]));
 

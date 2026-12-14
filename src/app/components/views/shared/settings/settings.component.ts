@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, type ElementRef, computed, inject, 
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { LANGUAGES, LANGUAGE_NAMES, type Language, SCREENS, SPOTIFY_APPS_URL } from '@constants';
+import { LANGUAGES, LANGUAGE_NAMES, SCREENS, SPOTIFY_APPS_URL } from '@constants';
+import type { Language } from '@models';
 import {
   ClipboardService,
   JourneyService,

@@ -4,7 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SPOTIFY_API_URL } from '@constants';
-import { SpotifyApiService, SpotifyError } from '@services';
+import { SpotifyError } from '@models';
+import { SpotifyApiService } from '@services';
 
 import { clearStorage } from '../helpers/dom';
 import { TOKEN_URL, nextRequest, provideFakeSpotify, storeConnection } from '../helpers/spotify';

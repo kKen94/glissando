@@ -1,6 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 
-import { type SpotifyFake, fakeSpotify } from './spotify';
+import type { SpotifyFake } from './models/spotify-fake.model';
+import { fakeSpotify } from './spotify';
 
 /**
  * The tests' own `test`. Every request for another site that no fake answers is stopped, and fails the test with its

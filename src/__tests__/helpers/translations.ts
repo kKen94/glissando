@@ -7,7 +7,8 @@ import {
 } from '@ngx-translate/core';
 import { type Observable, of } from 'rxjs';
 
-import { DEFAULT_LANGUAGE, type Language, isLanguage } from '@constants';
+import { DEFAULT_LANGUAGE, isLanguage } from '@constants';
+import type { Language } from '@models';
 
 import de from '../../../public/i18n/de.json';
 import en from '../../../public/i18n/en.json';

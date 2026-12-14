@@ -1,3 +1,5 @@
+import type { Choice, Decade, Lyrics } from '@models';
+
 /** The decades a person can prefer, each with its name as a translation key. */
 export const DECADES = [
   { id: 1960, name: 'details.decade.1960' },
@@ -7,10 +9,7 @@ export const DECADES = [
   { id: 2000, name: 'details.decade.2000' },
   { id: 2010, name: 'details.decade.2010' },
   { id: 2020, name: 'details.decade.2020' },
-] as const;
-
-/** A decade of {@link DECADES}, as its first year. */
-export type Decade = (typeof DECADES)[number]['id'];
+] as const satisfies readonly Choice<Decade>[];
 
 /** The languages of the lyrics a person can prefer; `none` is instrumental music. */
 export const LYRICS = [
@@ -20,10 +19,7 @@ export const LYRICS = [
   { id: 'fr', name: 'details.lyrics.fr' },
   { id: 'de', name: 'details.lyrics.de' },
   { id: 'none', name: 'details.lyrics.none' },
-] as const;
-
-/** A language of {@link LYRICS}. */
-export type Lyrics = (typeof LYRICS)[number]['id'];
+] as const satisfies readonly Choice<Lyrics>[];
 
 /** How many favorite artists a person can name. */
 export const MAX_ARTISTS = 3;

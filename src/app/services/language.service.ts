@@ -2,7 +2,8 @@ import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 
-import { DEFAULT_LANGUAGE, LANGUAGE_STORAGE_KEY, type Language, isLanguage } from '@constants';
+import { DEFAULT_LANGUAGE, LANGUAGE_STORAGE_KEY, isLanguage } from '@constants';
+import type { Language } from '@models';
 
 /**
  * The interface language: which one to start with, and the switch to another one.

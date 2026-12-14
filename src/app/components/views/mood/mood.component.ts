@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { LEVEL_NAMES, MOODS, type MoodLevels, SCREENS, hasMood } from '@constants';
-import { JourneyService, LanguageService, MediaService, type MoodStep, PlaylistService } from '@services';
+import { LEVEL_NAMES, MOODS, SCREENS, hasMood } from '@constants';
+import type { MoodLevels, MoodStep } from '@models';
+import { JourneyService, LanguageService, MediaService, PlaylistService } from '@services';
 
 import { FacesComponent } from '../shared/faces/faces.component';
 

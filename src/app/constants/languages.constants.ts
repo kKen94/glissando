@@ -1,11 +1,10 @@
+import type { Language } from '@models';
+
 /**
  * The languages the interface speaks. Each one has its translation file in `public/i18n/<code>.json`, and the
  * translation spec fails if a file is missing or if the files do not have the same keys.
  */
-export const LANGUAGES = ['it', 'en', 'de', 'es', 'fr'] as const;
-
-/** One of the interface languages, as its ISO 639-1 code. */
-export type Language = (typeof LANGUAGES)[number];
+export const LANGUAGES = ['it', 'en', 'de', 'es', 'fr'] as const satisfies readonly Language[];
 
 /** The language used when the browser asks for none of {@link LANGUAGES}, and for any key a translation lacks. */
 export const DEFAULT_LANGUAGE: Language = 'en';

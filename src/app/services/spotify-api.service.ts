@@ -3,35 +3,10 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, timeout, timer } from 'rxjs';
 
 import { RETRY_LIMIT, SEARCH_RESULTS, SPOTIFY_API_URL, SPOTIFY_TIMEOUT_MS, comparableName } from '@constants';
+import { type SavedPlaylist, type SearchResponse, SpotifyError, type SpotifyTrack, type TrackItem } from '@models';
 
-import { SpotifyAuthService, SpotifyError } from './spotify-auth.service';
+import { SpotifyAuthService } from './spotify-auth.service';
 import { isRecord } from './storage.service';
-
-/** A song found on Spotify: what to add to a playlist, where it opens, and its cover. */
-export interface SpotifyTrack {
-  readonly uri: string;
-  readonly url: string;
-  /** The smallest album cover that is still sharp at the size the list shows it. */
-  readonly cover: string | undefined;
-}
-
-/** A playlist saved in the person's account. */
-export interface SavedPlaylist {
-  readonly name: string;
-  readonly url: string;
-  readonly count: number;
-}
-
-interface SearchResponse {
-  readonly tracks?: { readonly items?: readonly TrackItem[] };
-}
-
-interface TrackItem {
-  readonly uri: string;
-  readonly external_urls?: { readonly spotify?: string };
-  readonly artists?: readonly { readonly name: string }[];
-  readonly album?: { readonly images?: readonly { readonly url: string; readonly width?: number | null }[] };
-}
 
 /** The cover is shown at 44 px: 88 px stays sharp on a retina screen. */
 const COVER_MIN_WIDTH = 88;

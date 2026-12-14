@@ -3,18 +3,11 @@ import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { SCREENS } from '@constants';
+import type { Hero, HeroId } from '@models';
 import { SpotifyAuthService, SpotifyKeyService, ToastService } from '@services';
 
 import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.component';
-import { HERO_FACES, HERO_GEOMETRIES, type HeroId } from './welcome-hero.constants';
-
-/** One drawing as the template reads it: the geometry, the gradient's id and each face with its place. */
-interface Hero {
-  readonly id: HeroId;
-  readonly geometry: (typeof HERO_GEOMETRIES)[HeroId];
-  readonly gradientId: string;
-  readonly faces: readonly { emoji: string; color: string; order: number; transform: string }[];
-}
+import { HERO_FACES, HERO_GEOMETRIES } from './welcome-hero.constants';
 
 const toHero = (id: HeroId): Hero => ({
   id,

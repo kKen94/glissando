@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { type Mode, SCREENS } from '@constants';
+import { SCREENS } from '@constants';
+import type { Mode } from '@models';
 import { JourneyService, SpotifyAuthService } from '@services';
 
 import { IconComponent } from '../shared/icon/icon.component';

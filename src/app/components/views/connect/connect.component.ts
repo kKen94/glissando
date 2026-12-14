@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { SCREENS, type Screen } from '@constants';
-import { type ConnectFailure, JourneyService, SpotifyAuthService, ToastService } from '@services';
+import { SCREENS } from '@constants';
+import type { ConnectFailure, Screen } from '@models';
+import { JourneyService, SpotifyAuthService, ToastService } from '@services';
 
 /** What each failure tells the person, as a translation key. */
 const REASONS: Readonly<Record<ConnectFailure, string>> = {

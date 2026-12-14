@@ -1,3 +1,5 @@
+import type { MoodLevels } from '@models';
+
 /**
  * The ten faces a person picks moods with: the nine of GEMS, the Geneva Emotional Music Scale, plus "down", the mood
  * people most want to leave. The order is the scale's, from down to tension, and every list of levels follows it.
@@ -14,9 +16,6 @@ export const MOODS = [
   { id: 'power', emoji: '💪', color: '#ff6a2b', name: 'moods.power' },
   { id: 'tension', emoji: '😬', color: '#d8264f', name: 'moods.tension' },
 ] as const;
-
-/** How much of each face, in the order of {@link MOODS}: 0 none, 1 a little, 2 a lot, 3 very much. */
-export type MoodLevels = readonly number[];
 
 /** The highest level of a face. */
 export const TOP_LEVEL = 3;
