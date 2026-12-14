@@ -14,16 +14,20 @@ import { clearStorage } from './_dom';
 import { CLIENT_ID } from './_spotify';
 import { TRANSLATIONS } from './_translations';
 
-const startApp = async (language: 'en' | 'fr' = 'en'): Promise<void> => {
+/** Starts the app in a browser language, answering its requests for the texts, and returns the addresses it asked. */
+const startApp = async (language: 'en' | 'fr' = 'en'): Promise<string[]> => {
   useBrowserLanguages(language);
   TestBed.configureTestingModule({ providers: [...appConfig.providers, provideHttpClientTesting()] });
   const http = TestBed.inject(HttpTestingController);
   const started = TestBed.inject(ApplicationInitStatus).donePromise;
-  if (language !== 'en') {
-    http.expectOne(`./i18n/${language}.json`).flush(TRANSLATIONS[language]);
-  }
-  http.expectOne('./i18n/en.json').flush(TRANSLATIONS.en);
+  const languages: ('en' | 'fr')[] = language === 'en' ? ['en'] : [language, 'en'];
+  const asked = languages.map(texts => {
+    const request = http.expectOne(candidate => candidate.url.startsWith(`./i18n/${texts}.json`));
+    request.flush(TRANSLATIONS[texts]);
+    return request.request.url;
+  });
   await started;
+  return asked;
 };
 
 describe('Given the application configuration', () => {
@@ -39,6 +43,17 @@ describe('Given the application configuration', () => {
       await startApp('fr');
 
       expect(TestBed.inject(LanguageService).current()).toBe('fr');
+    });
+
+    it('Then it asks for the texts fresh at every start, so a new version never meets the texts of an old one', async () => {
+      expect.assertions(1);
+
+      const asked = await startApp('fr');
+
+      expect(asked).toEqual([
+        expect.stringMatching(/^\.\/i18n\/fr\.json\?enforceLoading=\d+$/),
+        expect.stringMatching(/^\.\/i18n\/en\.json\?enforceLoading=\d+$/),
+      ]);
     });
 
     it('Then it takes a key from a friend link before the first screen, and clears it from the address', async () => {
