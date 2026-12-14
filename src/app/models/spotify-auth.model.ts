@@ -16,6 +16,8 @@ export interface Session {
   /** When the access token expires, in milliseconds since 1970. */
   readonly expiresAt: number;
   readonly name: string;
+  /** The permissions the person gave; empty for a session kept before the page remembered them. */
+  readonly scopes: readonly string[];
 }
 
 /** What the page keeps while the person is on Spotify's sign-in page. */
@@ -38,4 +40,6 @@ export interface TokenResponse {
   readonly access_token: string;
   readonly refresh_token?: string;
   readonly expires_in: number;
+  /** The permissions given, separated by spaces. */
+  readonly scope?: string;
 }

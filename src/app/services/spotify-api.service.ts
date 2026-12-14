@@ -2,15 +2,27 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, timeout, timer } from 'rxjs';
 
-import { ADD_BATCH, RETRY_LIMIT, SEARCH_RESULTS, SPOTIFY_API_URL, SPOTIFY_TIMEOUT_MS } from '@constants';
-import { coverOf, isRecord, sameArtist } from '@helpers';
-import { type SavedPlaylist, type SearchResponse, SpotifyError, type SpotifyTrack, type TrackItem } from '@models';
+import { ADD_BATCH, RETRY_LIMIT, SEARCH_RESULTS, SPOTIFY_API_URL, SPOTIFY_TIMEOUT_MS, TOP_LIMIT } from '@constants';
+import { coverOf, isList, isRecord, sameArtist, stringsOf } from '@helpers';
+import {
+  type SavedPlaylist,
+  type SearchResponse,
+  SpotifyError,
+  type SpotifyTrack,
+  type TopArtist,
+  type TopArtistsResponse,
+  type TopRange,
+  type TopTrack,
+  type TopTracksResponse,
+  type TrackItem,
+} from '@models';
 
 import { SpotifyAuthService } from './spotify-auth.service';
 
 /**
- * The calls to Spotify's Web API the page makes: search a song, and save a playlist. Every call carries the
- * person's token, refreshed once if Spotify refuses it, and waits when Spotify asks to slow down.
+ * The calls to Spotify's Web API the page makes: search a song, read the artists and songs a person plays most, and
+ * save a playlist. Every call carries the person's token, refreshed once if Spotify refuses it, and waits when Spotify
+ * asks to slow down.
  */
 @Injectable({ providedIn: 'root' })
 export class SpotifyApiService {
@@ -33,6 +45,40 @@ export class SpotifyApiService {
   }
 
   /**
+   * The artists a person plays most over a period, best first: the first {@link TOP_LIMIT}.
+   *
+   * @param range The period.
+   * @returns The artists; one without a name is left out.
+   * @throws {SpotifyError} When Spotify refuses or does not answer, or answers without a list.
+   */
+  async topArtists(range: TopRange): Promise<readonly TopArtist[]> {
+    const response = await this.call<TopArtistsResponse>('GET', `${SPOTIFY_API_URL}/me/top/artists`, {
+      params: { time_range: range, limit: String(TOP_LIMIT) },
+    });
+    return this.itemsOf(response.items).flatMap(item =>
+      typeof item.name === 'string' && item.name !== '' ? [{ name: item.name, genres: stringsOf(item.genres) }] : [],
+    );
+  }
+
+  /**
+   * The songs a person plays most over a period, best first: the first {@link TOP_LIMIT}.
+   *
+   * @param range The period.
+   * @returns The songs, each with its artists; one without a title is left out.
+   * @throws {SpotifyError} When Spotify refuses or does not answer, or answers without a list.
+   */
+  async topTracks(range: TopRange): Promise<readonly TopTrack[]> {
+    const response = await this.call<TopTracksResponse>('GET', `${SPOTIFY_API_URL}/me/top/tracks`, {
+      params: { time_range: range, limit: String(TOP_LIMIT) },
+    });
+    return this.itemsOf(response.items).flatMap(item =>
+      typeof item.name === 'string' && item.name !== ''
+        ? [{ title: item.name, artists: stringsOf((item.artists ?? []).map(artist => artist.name)) }]
+        : [],
+    );
+  }
+
+  /**
    * Saves a private playlist in the person's account.
    *
    * @param name Its name.
@@ -52,6 +98,14 @@ export class SpotifyApiService {
       });
     }
     return { name, url: playlist.external_urls?.spotify ?? '', count: uris.length };
+  }
+
+  /** The list of an answer: an answer without one is a broken answer, never an empty list. */
+  private itemsOf<T>(items: readonly T[] | undefined): readonly T[] {
+    if (!isList(items)) {
+      throw new SpotifyError('unavailable');
+    }
+    return items;
   }
 
   private async search(query: string): Promise<readonly TrackItem[]> {

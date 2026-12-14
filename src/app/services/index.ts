@@ -4,6 +4,7 @@ export * from './clipboard.service';
 export * from './feedback.service';
 export * from './journey.service';
 export * from './language.service';
+export * from './listening.service';
 export * from './media.service';
 export * from './path.service';
 export * from './playlist.service';

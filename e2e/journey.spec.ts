@@ -23,6 +23,11 @@ const pickTastesAndMoods = async (page: Page): Promise<void> => {
   await expect(page).toHaveURL(/\/genres$/);
   await page.getByTestId('family-rock').click();
   await page.getByTestId('style-all').click();
+  await pickMoods(page);
+};
+
+/** From the genres already picked to the playlist: no details, from sad to calm. */
+const pickMoods = async (page: Page): Promise<void> => {
   await page.getByTestId('next').click();
   await expect(page).toHaveURL(/\/details$/);
   await page.getByTestId('skip').click();
@@ -94,10 +99,16 @@ test.describe('Given a playlist saved in Spotify', () => {
     await expect(page.getByTestId('redirect-uri')).toHaveText(new URL('./', page.url()).href);
     await page.getByTestId('client-id').fill(CLIENT_ID);
     await expect(page.getByTestId('key-saved')).toContainText('cdef');
+    await expect(page.getByTestId('consent')).toHaveText(en['spotify.consent'] ?? '');
     await page.getByTestId('connect').click();
 
-    await pickTastesAndMoods(page);
+    // The listening picks the genres: rock, from Radiohead and Pearl Jam.
+    await expect(page).toHaveURL(/\/genres$/);
+    await expect(page.getByTestId('listening-picked')).toHaveText(en['listening.picked'] ?? '');
+    await expect(page.getByTestId('family-rock')).toHaveClass(/\bhas\b/);
+    await pickMoods(page);
     await expect(page.locator('img.cover')).toHaveCount(20);
+    await expect(page.locator('small.familiar').first()).toBeVisible();
     await page.getByTestId('add').click();
 
     await expect(page).toHaveURL(/\/done$/);
@@ -105,7 +116,8 @@ test.describe('Given a playlist saved in Spotify', () => {
     await expect(page.getByTestId('open')).toHaveAttribute('href', 'https://open.spotify.com/playlist/p1');
     expect(spotify.saved.flat()).toHaveLength(20);
     // One search per song: the look-up started by the playlist and the one before the save do not repeat each other.
-    expect(spotify.hits).toEqual({ authorize: 1, token: 1, me: 1, search: 20, create: 1 });
+    // The listening is read once, three periods for the artists and three for the songs.
+    expect(spotify.hits).toEqual({ authorize: 1, token: 1, me: 1, topArtists: 3, topTracks: 3, search: 20, create: 1 });
     expect(problems).toEqual([]);
   });
 
@@ -117,5 +129,41 @@ test.describe('Given a playlist saved in Spotify', () => {
     await page.getByTestId('connect').click();
     await expect(page).toHaveURL(/\/genres$/);
     expect(spotify.hits.token).toBe(1);
+  });
+
+  test('Then an account connected before the page read listening gives the permission, and gets its genres', async ({
+    page,
+    spotify,
+  }) => {
+    // A session kept before the page remembered permissions: stored once, not again when Spotify sends the person back.
+    await page.addInitScript(clientId => {
+      if (location.hostname !== 'accounts.spotify.com' && sessionStorage.getItem('seeded') === null) {
+        sessionStorage.setItem('seeded', 'yes');
+        localStorage.setItem('glissando.spotify.key', JSON.stringify({ clientId, shared: false }));
+        localStorage.setItem(
+          'glissando.spotify.session',
+          JSON.stringify({
+            clientId,
+            accessToken: 'old',
+            refreshToken: 'old',
+            expiresAt: Date.now() + 3_600_000,
+            name: 'Ada',
+          }),
+        );
+      }
+    }, CLIENT_ID);
+
+    await page.goto('./genres');
+    // Opened at its own address, the screen comes from 404.html, which the browser logs: the problems count from here.
+    const problems = watchProblems(page);
+    await expect(page.getByTestId('listening-permission')).toContainText(en['listening.permission'] ?? '');
+    expect(spotify.hits.topArtists).toBe(0);
+    await page.getByTestId('listening-allow').click();
+
+    await expect(page).toHaveURL(/\/genres$/);
+    await expect(page.getByTestId('listening-picked')).toBeVisible();
+    expect(spotify.hits.authorize).toBe(1);
+    expect(spotify.hits.topArtists).toBe(3);
+    expect(problems).toEqual([]);
   });
 });

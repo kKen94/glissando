@@ -1,0 +1,34 @@
+@switch (listening.state()) {
+  @case ('needsPermission') {
+    <div class="hint listening long" data-automation="listening-permission">
+      <span>{{ 'listening.permission' | translate }}</span>
+      <button
+        type="button"
+        class="outline-button"
+        data-automation="listening-allow"
+        [disabled]="busy()"
+        (click)="allow()"
+      >
+        {{ 'listening.allow' | translate }}
+      </button>
+    </div>
+  }
+  @case ('idle') {
+    <p class="hint listening" role="status" data-automation="listening-reading">
+      <span class="small-spinner" aria-hidden="true"></span><span>{{ 'listening.reading' | translate }}</span>
+    </p>
+  }
+  @case ('loading') {
+    <p class="hint listening" role="status" data-automation="listening-reading">
+      <span class="small-spinner" aria-hidden="true"></span><span>{{ 'listening.reading' | translate }}</span>
+    </p>
+  }
+  @case ('failed') {
+    <div class="hint listening" role="alert" data-automation="listening-failed">
+      <span>{{ 'listening.failed' | translate }}</span>
+      <button type="button" class="outline-button" data-automation="listening-retry" (click)="retry()">
+        {{ 'connect.retry' | translate }}
+      </button>
+    </div>
+  }
+}

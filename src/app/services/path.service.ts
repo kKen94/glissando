@@ -115,6 +115,7 @@ export class PathService {
   private score(song: AtlasSong, stop: readonly number[], preferences: PathPreferences, previous?: AtlasSong): number {
     const distance = Math.sqrt(stop.reduce((sum, level, face) => sum + ((song.moods[face] ?? 0) - level) ** 2, 0));
     const artist = comparableName(song.artist);
+    const key = songKey(song);
     const factors = [
       song.families.some(family => preferences.families.has(family)) ? PATH_WEIGHTS.family : 1,
       song.decade !== null && preferences.decades.has(song.decade) ? PATH_WEIGHTS.decade : 1,
@@ -125,7 +126,9 @@ export class PathService {
       })
         ? PATH_WEIGHTS.artist
         : 1,
-      preferences.liked.has(songKey(song)) ? PATH_WEIGHTS.liked : 1,
+      preferences.liked.has(key) ? PATH_WEIGHTS.liked : 1,
+      preferences.listenedSongs.has(key) ? PATH_WEIGHTS.listenedSong : 1,
+      preferences.listenedArtists.has(artist) ? PATH_WEIGHTS.listenedArtist : 1,
       previous?.artist === song.artist ? PATH_WEIGHTS.sameArtistInARow : 1,
     ];
     return factors.reduce((product, factor) => product * factor, distance + PATH_WEIGHTS.floor);

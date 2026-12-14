@@ -5,6 +5,7 @@ import { JourneyService, LanguageService } from '@services';
 import { GenresComponent } from '@views';
 
 import { byAutomation, clearStorage, forgetMedia, hasAutomation, showScreen, tap, textOf, useMedia } from '../../_dom';
+import { FakeListening, provideListening } from '../../_listening';
 import { TRANSLATIONS, textIn } from '../../_translations';
 
 describe('Given the screen of the genres', () => {
@@ -74,5 +75,118 @@ describe('Given the screen of the genres', () => {
     await fixture.whenStable();
 
     expect(textOf(page, 'genres-summary')).toBe(`${textIn('it', 'genres.chosen')}: Classica`);
+  });
+
+  describe('When Spotify is connected', () => {
+    it('Then the families of the listening are picked when nothing is, and the screen says so', async () => {
+      expect.assertions(3);
+
+      const listening = new FakeListening().ready({ families: ['rock', 'jazz'] });
+      const { page } = await showScreen(GenresComponent, { providers: [provideListening(listening)] });
+
+      expect(TestBed.inject(JourneyService).genres()).toEqual({ rock: 'all', jazz: 'all' });
+      expect(textOf(page, 'listening-picked')).toBe(TRANSLATIONS.en['listening.picked']);
+      expect(byAutomation<HTMLButtonElement>(page, 'next').disabled).toBe(false);
+    });
+
+    it('Then genres picked before stay, and the families of the listening wait for "Use these"', async () => {
+      expect.assertions(4);
+
+      const listening = new FakeListening().ready({ families: ['rock', 'jazz'] });
+      const { fixture, page } = await showScreen(GenresComponent, {
+        providers: [provideListening(listening)],
+        setUp: () => TestBed.inject(JourneyService).toggleFamily('classical'),
+      });
+
+      expect(TestBed.inject(JourneyService).genres()).toEqual({ classical: 'all' });
+      expect(textOf(page, 'listening-suggested')).toContain(
+        textIn('en', 'listening.suggested').replace('{{families}}', 'Rock · Jazz'),
+      );
+      await tap(fixture, 'listening-use');
+      expect(TestBed.inject(JourneyService).genres()).toEqual({ rock: 'all', jazz: 'all' });
+      expect(hasAutomation(page, 'listening-picked')).toBe(true);
+    });
+
+    it('Then a listening read while the screen is open is used when it ends, and dropping it keeps it dropped', async () => {
+      expect.assertions(3);
+
+      const listening = new FakeListening().loading();
+      const { fixture, page } = await showScreen(GenresComponent, { providers: [provideListening(listening)] });
+      expect(textOf(page, 'listening-reading')).toBe(TRANSLATIONS.en['listening.reading']);
+
+      listening.ready({ families: ['rock'] });
+      await fixture.whenStable();
+      expect(TestBed.inject(JourneyService).genres()).toEqual({ rock: 'all' });
+
+      TestBed.inject(JourneyService).toggleFamily('rock');
+      listening.ready({ families: ['rock'] });
+      await fixture.whenStable();
+      expect(TestBed.inject(JourneyService).genres()).toEqual({});
+    });
+
+    it('Then genres the person emptied stay empty, on the screen opened again or after a late reading', async () => {
+      expect.assertions(3);
+
+      const listening = new FakeListening().ready({ families: ['rock'] });
+      await showScreen(GenresComponent, { providers: [provideListening(listening)] });
+      expect(TestBed.inject(JourneyService).genres()).toEqual({ rock: 'all' });
+      TestBed.inject(JourneyService).toggleFamily('rock');
+      const again = TestBed.createComponent(GenresComponent);
+      await again.whenStable();
+      expect(TestBed.inject(JourneyService).genres()).toEqual({});
+
+      TestBed.resetTestingModule();
+      clearStorage();
+      const late = new FakeListening().loading();
+      const { fixture } = await showScreen(GenresComponent, { providers: [provideListening(late)] });
+      TestBed.inject(JourneyService).toggleFamily('rock');
+      TestBed.inject(JourneyService).toggleFamily('rock');
+      late.ready({ families: ['rock'] });
+      await fixture.whenStable();
+      expect(TestBed.inject(JourneyService).genres()).toEqual({});
+    });
+
+    it('Then a reading that ends after the person picked, or that fails, picks nothing', async () => {
+      expect.assertions(2);
+
+      const picking = new FakeListening().loading();
+      const first = await showScreen(GenresComponent, { providers: [provideListening(picking)] });
+      TestBed.inject(JourneyService).toggleFamily('jazz');
+      picking.ready({ families: ['rock'] });
+      await first.fixture.whenStable();
+      expect(TestBed.inject(JourneyService).genres()).toEqual({ jazz: 'all' });
+
+      TestBed.resetTestingModule();
+      clearStorage();
+      const failing = new FakeListening().loading();
+      const second = await showScreen(GenresComponent, { providers: [provideListening(failing)] });
+      failing.fail();
+      await second.fixture.whenStable();
+      expect(TestBed.inject(JourneyService).genres()).toEqual({});
+    });
+
+    it('Then a listening the page knows nothing of leaves the choice to the person', async () => {
+      expect.assertions(2);
+
+      const listening = new FakeListening().ready();
+      const { page } = await showScreen(GenresComponent, { providers: [provideListening(listening)] });
+
+      expect(textOf(page, 'listening-unknown')).toBe(TRANSLATIONS.en['listening.unknown']);
+      expect(TestBed.inject(JourneyService).genres()).toEqual({});
+    });
+
+    it('Then the families of the listening are named again in a new language', async () => {
+      expect.assertions(1);
+
+      const listening = new FakeListening().ready({ families: ['songwriters'] });
+      const { fixture, page } = await showScreen(GenresComponent, {
+        providers: [provideListening(listening)],
+        setUp: () => TestBed.inject(JourneyService).toggleFamily('classical'),
+      });
+      await TestBed.inject(LanguageService).choose('it');
+      await fixture.whenStable();
+
+      expect(textOf(page, 'listening-suggested')).toContain(textIn('it', 'genres.family.songwriters'));
+    });
   });
 });

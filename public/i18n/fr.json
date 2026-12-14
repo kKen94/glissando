@@ -237,5 +237,19 @@
   "settings.revoke": "Pour retirer Glissando de ton compte Spotify aussi, ouvre tes applis connectées sur Spotify.",
   "settings.revokeLink": "Applis connectées",
   "settings.privacy": "Confidentialité",
-  "settings.privacyText": "Glissando n'a pas de serveur : ta clé, ta connexion et tes choix restent dans ce navigateur. La page ne parle qu'à Spotify, pour trouver les morceaux et enregistrer la playlist."
+  "settings.privacyText": "Glissando n'a pas de serveur : ta clé, ta connexion et tes choix restent dans ce navigateur. La page ne parle qu'à Spotify, pour trouver les morceaux, lire les artistes et les morceaux que tu écoutes le plus, et enregistrer la playlist. Ce que tu écoutes reste en mémoire tant que la page est ouverte et ne va nulle part ailleurs.",
+  "listening.reading": "Je lis ce que tu écoutes sur Spotify…",
+  "listening.permission": "Glissando peut choisir la musique d'après ce que tu écoutes sur Spotify, avec une autorisation de plus. Ce que tu écoutes reste dans ce navigateur et ne va nulle part ailleurs.",
+  "listening.allow": "Donner l'autorisation",
+  "listening.failed": "Ce que tu écoutes sur Spotify n'est pas arrivé.",
+  "listening.picked": "Je les ai choisis d'après ce que tu écoutes sur Spotify : change ce que tu veux.",
+  "listening.suggested": "D'après ce que tu écoutes : {{families}}.",
+  "listening.use": "Utiliser ceux-ci",
+  "listening.unknown": "Je n'ai reconnu aucun genre que je connais dans ce que tu écoutes : choisis toi-même.",
+  "listening.rebuild": "Je sais maintenant ce que tu écoutes : je peux refaire la playlist avec ta musique.",
+  "listening.rebuildButton": "La refaire",
+  "spotify.consent": "En connectant Spotify, Glissando lit aussi les artistes et les morceaux que tu écoutes le plus, seulement pour choisir ta musique : ils restent dans ce navigateur et ne vont nulle part ailleurs.",
+  "playlist.topSong": "Parmi tes plus écoutés",
+  "playlist.topArtist": "Un artiste que tu écoutes",
+  "playlist.rebuilt": "Playlist refaite avec ta musique."
 }

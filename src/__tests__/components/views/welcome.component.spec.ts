@@ -55,18 +55,19 @@ describe('Given the welcome screen', () => {
   });
 
   it('Then the way in leads to the choice between Spotify and the list', async () => {
-    expect.assertions(2);
+    expect.assertions(3);
 
     const { fixture, page, navigate } = await showScreen(WelcomeComponent);
     await tap(fixture, 'start');
 
     expect(navigate).toHaveBeenCalledWith(['start']);
     expect(hasAutomation(page, 'connect')).toBe(false);
+    expect(hasAutomation(page, 'consent')).toBe(false);
   });
 
   describe('When the person arrives from a friend link', () => {
     it('Then the screen says so, and connecting leaves for Spotify', async () => {
-      expect.assertions(3);
+      expect.assertions(4);
 
       const browser = new FakeBrowser();
       const { fixture, page } = await showScreen(WelcomeComponent, {
@@ -75,6 +76,7 @@ describe('Given the welcome screen', () => {
       });
 
       expect(textOf(page, 'lead')).toBe(TRANSLATIONS.en['welcome.friend']);
+      expect(textOf(page, 'consent')).toBe(TRANSLATIONS.en['spotify.consent']);
       await tap(fixture, 'connect');
       await vi.waitFor(() => {
         if (browser.leave.mock.calls.length === 0) {

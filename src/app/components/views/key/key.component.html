@@ -107,6 +107,10 @@
     </li>
   </ol>
 
+  @if (!auth.connected()) {
+    <p class="consent" data-automation="consent">{{ 'spotify.consent' | translate }}</p>
+  }
+
   <details class="more">
     <summary>{{ 'key.noPremium.title' | translate }}</summary>
     <p>{{ 'key.noPremium.text' | translate }}</p>

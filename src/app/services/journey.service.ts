@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { MAX_ARTISTS, NO_MOODS, NO_TASTE, STORAGE_KEYS, TOP_LEVEL } from '@constants';
-import { genresOf, isDecade, isLyrics, isRecord, levelsOf, stringsOf, toggled } from '@helpers';
+import { choiceOfFamilies, genresOf, isDecade, isLyrics, isRecord, levelsOf, stringsOf, toggled } from '@helpers';
 import type { Decade, FamilyId, Flow, GenreStyle, Lyrics, Mode, MoodLevels, MoodStep, Taste } from '@models';
 
 import { SpotifyKeyService } from './spotify-key.service';
@@ -22,6 +22,8 @@ export class JourneyService {
 
   readonly mode = computed(() => this.taste().mode);
   readonly genres = computed(() => this.taste().genres);
+  /** Whether the genres were ever set: see {@link Taste.genresSet}. */
+  readonly genresSet = computed(() => this.taste().genresSet);
   readonly artists = computed(() => this.taste().artists);
   readonly decades = computed(() => this.taste().decades);
   readonly lyrics = computed(() => this.taste().lyrics);
@@ -62,7 +64,16 @@ export class JourneyService {
     } else {
       genres[family] = 'all';
     }
-    this.updateTaste({ genres });
+    this.updateTaste({ genres, genresSet: true });
+  }
+
+  /**
+   * Picks these families whole, in place of the genres picked before, as the person's listening suggests them.
+   *
+   * @param families The families.
+   */
+  useFamilies(families: readonly FamilyId[]): void {
+    this.updateTaste({ genres: choiceOfFamilies(families), genresSet: true });
   }
 
   /**
@@ -80,7 +91,7 @@ export class JourneyService {
     } else {
       genres[family] = styles;
     }
-    this.updateTaste({ genres });
+    this.updateTaste({ genres, genresSet: true });
   }
 
   /**
@@ -179,9 +190,12 @@ export class JourneyService {
     }
     const mode = value['mode'];
     const decades: unknown[] = Array.isArray(value['decades']) ? value['decades'] : [];
+    const genres = genresOf(value['genres']);
     return {
       mode: mode === 'spotify' || mode === 'atlas' ? mode : undefined,
-      genres: genresOf(value['genres']),
+      genres,
+      // A taste stored before the mark existed counts as set when it has genres.
+      genresSet: value['genresSet'] === true || Object.keys(genres).length > 0,
       artists: stringsOf(value['artists']).slice(0, MAX_ARTISTS),
       decades: decades.filter(isDecade),
       lyrics: stringsOf(value['lyrics']).filter(isLyrics),

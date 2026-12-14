@@ -5,7 +5,7 @@ import type { EnvironmentProviders, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type Mock, vi } from 'vitest';
 
-import { SPOTIFY_ACCOUNTS_URL, SPOTIFY_API_URL, STORAGE_KEYS } from '@constants';
+import { SPOTIFY_ACCOUNTS_URL, SPOTIFY_API_URL, SPOTIFY_SCOPES, STORAGE_KEYS } from '@constants';
 import { BrowserService } from '@services';
 
 /** A Client ID as Spotify gives them: 32 hexadecimal characters. */
@@ -64,12 +64,25 @@ export const provideFakeSpotify = (browser = new FakeBrowser()): (Provider | Env
  * @param session What to change in the account.
  * @param session.expiresAt When its token expires; in an hour by default.
  * @param session.clientId The key it was given to; the stored key by default.
+ * @param session.scopes The permissions it was given: all the page asks for by default; null for a session stored
+ *   before the page remembered them, which has no such field.
  */
-export const storeConnection = ({ expiresAt = Date.now() + 3_600_000, clientId = CLIENT_ID } = {}): void => {
+export const storeConnection = ({
+  expiresAt = Date.now() + 3_600_000,
+  clientId = CLIENT_ID,
+  scopes = [...SPOTIFY_SCOPES] as readonly string[] | null,
+} = {}): void => {
   localStorage.setItem(STORAGE_KEYS.key, JSON.stringify({ clientId: CLIENT_ID, shared: false }));
   localStorage.setItem(
     STORAGE_KEYS.session,
-    JSON.stringify({ clientId, accessToken: 'access', refreshToken: 'refresh', expiresAt, name: 'Ada' }),
+    JSON.stringify({
+      clientId,
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      expiresAt,
+      name: 'Ada',
+      ...(scopes === null ? {} : { scopes }),
+    }),
   );
 };
 

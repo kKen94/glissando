@@ -10,7 +10,7 @@ import {
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 
-import { ToastService } from '@services';
+import { ListeningService, ToastService } from '@services';
 
 import { ToastComponent } from '../shared/toast/toast.component';
 import { TopBarComponent } from '../shared/top-bar/top-bar.component';
@@ -18,7 +18,9 @@ import { TopBarComponent } from '../shared/top-bar/top-bar.component';
 /**
  * The frame of every screen: the top bar, the screen, and the message at the bottom. After a change of screen the
  * page goes back to the top and the focus moves to the new title, so a screen reader reads where the person is. A
- * message with an undo goes away with its screen: what it would undo is no longer there.
+ * message with an undo goes away with its screen: what it would undo is no longer there. The person's listening on
+ * Spotify is read as the page opens, when a connection allows it, so the screens that use it find it ready; a new
+ * connection reads it from the connect screen.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,8 +33,10 @@ export class ShellComponent {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly toasts = inject(ToastService);
+  private readonly listening = inject(ListeningService);
 
   constructor() {
+    void this.listening.ensure();
     let first = true;
     const subscription = inject(Router)
       .events.pipe(filter(event => event instanceof NavigationEnd))

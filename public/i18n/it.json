@@ -237,5 +237,19 @@
   "settings.revoke": "Per togliere Glissando anche dal tuo account Spotify, apri le app collegate su Spotify.",
   "settings.revokeLink": "App collegate",
   "settings.privacy": "Privacy",
-  "settings.privacyText": "Glissando non ha un server: la chiave, il collegamento e le tue scelte restano in questo browser. La pagina parla solo con Spotify, per cercare i brani e salvare la playlist."
+  "settings.privacyText": "Glissando non ha un server: la chiave, il collegamento e le tue scelte restano in questo browser. La pagina parla solo con Spotify, per cercare i brani, leggere gli artisti e i brani che ascolti di più e salvare la playlist. I tuoi ascolti restano in memoria finché la pagina è aperta e non vanno da nessun'altra parte.",
+  "listening.reading": "Leggo i tuoi ascolti su Spotify…",
+  "listening.permission": "Glissando può scegliere la musica dai tuoi ascolti su Spotify, con un permesso in più. I tuoi ascolti restano in questo browser e non vanno da nessun'altra parte.",
+  "listening.allow": "Dai il permesso",
+  "listening.failed": "I tuoi ascolti su Spotify non sono arrivati.",
+  "listening.picked": "Li ho scelti dai tuoi ascolti su Spotify: cambia quello che vuoi.",
+  "listening.suggested": "Dai tuoi ascolti: {{families}}.",
+  "listening.use": "Usa questi",
+  "listening.unknown": "Nei tuoi ascolti non ho riconosciuto generi che conosco: scegli tu.",
+  "listening.rebuild": "Ho letto i tuoi ascolti: posso rifare la playlist con la tua musica.",
+  "listening.rebuildButton": "Rifalla",
+  "spotify.consent": "Collegando Spotify, Glissando legge anche gli artisti e i brani che ascolti di più, solo per scegliere la tua musica: restano in questo browser e non vanno da nessun'altra parte.",
+  "playlist.topSong": "Tra i tuoi più ascoltati",
+  "playlist.topArtist": "Un artista che ascolti",
+  "playlist.rebuilt": "Playlist rifatta con la tua musica."
 }

@@ -60,6 +60,29 @@ describe('Given the way of a person through the page', () => {
       journey().toggleStyle('rock', 'genres.style.punkRock');
       expect(journey().genres()).toEqual({});
     });
+
+    it('Then any pick marks the genres as set, also once emptied, and the mark lasts across visits', () => {
+      expect(journey().genresSet()).toBe(false);
+      journey().toggleFamily('rock');
+      journey().toggleFamily('rock');
+      expect(journey().genres()).toEqual({});
+      expect(journey().genresSet()).toBe(true);
+      expect(storedTaste()['genresSet']).toBe(true);
+
+      TestBed.resetTestingModule();
+      expect(journey().genresSet()).toBe(true);
+
+      TestBed.resetTestingModule();
+      clearStorage();
+      journey().toggleStyle('rock', 'genres.style.grunge');
+      expect(journey().genresSet()).toBe(true);
+
+      TestBed.resetTestingModule();
+      clearStorage();
+      journey().useFamilies(['rock', 'jazz']);
+      expect(journey().genres()).toEqual({ rock: 'all', jazz: 'all' });
+      expect(journey().genresSet()).toBe(true);
+    });
   });
 
   describe('When details are given', () => {
@@ -150,6 +173,8 @@ describe('Given the way of a person through the page', () => {
 
     expect(journey().mode()).toBeUndefined();
     expect(journey().genres()).toEqual({ rock: ['genres.style.grunge'], jazz: 'all' });
+    // Stored before the mark existed: genres count as set.
+    expect(journey().genresSet()).toBe(true);
     expect(journey().artists()).toEqual(['A', 'B', 'C']);
     expect(journey().decades()).toEqual([1990]);
     expect(journey().lyrics()).toEqual(['it']);
@@ -165,6 +190,7 @@ describe('Given the way of a person through the page', () => {
 
     expect(journey().mode()).toBe('spotify');
     expect(journey().genres()).toEqual({});
+    expect(journey().genresSet()).toBe(false);
     expect(journey().decades()).toEqual([]);
     expect(journey().feel()).toEqual(NO_MOODS);
     TestBed.resetTestingModule();

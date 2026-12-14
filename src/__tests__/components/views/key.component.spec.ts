@@ -181,6 +181,15 @@ describe('Given the guide to the Spotify key', () => {
     });
   });
 
+  it('Then before connecting the person reads what connecting lets the page read, and after it no more', async () => {
+    expect.assertions(2);
+
+    expect(textOf((await keyScreen()).page, 'consent')).toBe(TRANSLATIONS.en['spotify.consent']);
+    TestBed.resetTestingModule();
+    clearStorage();
+    expect(hasAutomation((await keyScreen(() => storeConnection())).page, 'consent')).toBe(false);
+  });
+
   it('Then a saved key can be changed: the account is disconnected and the key forgotten', async () => {
     expect.assertions(3);
 

@@ -11,7 +11,7 @@ import {
   STORAGE_KEYS,
   TOKEN_MARGIN_MS,
 } from '@constants';
-import { base64url, isRecord, isScreen } from '@helpers';
+import { base64url, isRecord, isScreen, scopesOf, stringsOf } from '@helpers';
 import {
   type Callback,
   type ConnectFailure,
@@ -38,6 +38,7 @@ export class SpotifyAuthService {
   private readonly storage = inject(StorageService);
   private readonly key = inject(SpotifyKeyService);
   private readonly session = signal<Session | undefined>(this.load());
+  private readonly connections = signal(0);
   private callback: Callback | undefined;
   private refreshing: Promise<string> | undefined;
 
@@ -49,6 +50,25 @@ export class SpotifyAuthService {
 
   /** The connected person's name on Spotify. */
   readonly userName = computed(() => (this.connected() ? this.session()?.name : undefined));
+
+  /** The permissions the connected person gave; none when no account is connected. */
+  readonly scopes = computed<readonly string[]>(() => (this.connected() ? this.session()?.scopes : undefined) ?? []);
+
+  /**
+   * A number that changes at every sign-in and sign-out, so what the page read for one connection is never taken for
+   * another's.
+   */
+  readonly connection = this.connections.asReadonly();
+
+  /**
+   * Whether the connected person gave a permission.
+   *
+   * @param scope The permission, such as `user-top-read`.
+   * @returns Whether they gave it; false when no account is connected.
+   */
+  granted(scope: string): boolean {
+    return this.scopes().includes(scope);
+  }
 
   /**
    * Leaves for Spotify's sign-in page, which comes back to the page's root with a one-time code.
@@ -129,7 +149,9 @@ export class SpotifyAuthService {
         refreshToken: tokens.refresh_token ?? '',
         expiresAt: Date.now() + tokens.expires_in * 1000,
         name,
+        scopes: scopesOf(tokens.scope, SPOTIFY_SCOPES),
       });
+      this.connections.update(count => count + 1);
       return { ok: true, returnTo };
     } catch (error) {
       return fail(this.connectFailureOf(error));
@@ -160,6 +182,7 @@ export class SpotifyAuthService {
   /** Disconnects the account: the tokens are forgotten. The key stays, to connect again with one tap. */
   signOut(): void {
     this.session.set(undefined);
+    this.connections.update(count => count + 1);
     this.storage.remove('local', STORAGE_KEYS.session);
   }
 
@@ -175,6 +198,7 @@ export class SpotifyAuthService {
         accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token ?? session.refreshToken,
         expiresAt: Date.now() + tokens.expires_in * 1000,
+        scopes: scopesOf(tokens.scope, session.scopes),
       });
       return tokens.access_token;
     } catch (error) {
@@ -234,12 +258,13 @@ export class SpotifyAuthService {
       return undefined;
     }
     const { clientId, accessToken, refreshToken, expiresAt, name } = value;
+    // A session kept before the page remembered the permissions has none: the page asks again for the ones it needs.
     return typeof clientId === 'string' &&
       typeof accessToken === 'string' &&
       typeof refreshToken === 'string' &&
       typeof expiresAt === 'number' &&
       typeof name === 'string'
-      ? { clientId, accessToken, refreshToken, expiresAt, name }
+      ? { clientId, accessToken, refreshToken, expiresAt, name, scopes: stringsOf(value['scopes']) }
       : undefined;
   }
 

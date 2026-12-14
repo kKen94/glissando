@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+
+import { comparableTitle, familiesOfGenre, listeningOf, rankWeight } from '@helpers';
+import type { AtlasSong, FamilyId, TopArtist } from '@models';
+
+const song = (title: string, artist: string, families: FamilyId[]): AtlasSong => ({
+  title,
+  artist,
+  moods: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  families,
+  decade: null,
+  lyrics: null,
+});
+
+const ATLAS = [
+  song('Caruso', 'Lucio Dalla', ['songwriters']),
+  song('Creep', 'Radiohead', ['rock']),
+  song('Exit Music (For a Film)', 'Radiohead', ['rock']),
+  song('One More Time', 'Daft Punk', ['electronic']),
+];
+
+/** Artists known only by the genres Spotify gives them. */
+const artists = (...genres: string[][]): TopArtist[] =>
+  genres.map((list, index) => ({ name: `A${index}`, genres: list }));
+
+describe('Given the genres Spotify gives an artist', () => {
+  it.each([
+    ['classic rock', ['rock']],
+    ['Hip-Hop', ['hiphop']],
+    ['rap italiano', ['hiphop']],
+    ['R&B', ['soul']],
+    ['contemporary r&b', ['soul']],
+    ['cantautori', ['songwriters']],
+    ['chanson française', ['songwriters']],
+    ['électro', ['electronic']],
+    ['trip hop', ['electronic']],
+    ['dubstep', ['electronic']],
+    ['k-pop', ['pop']],
+    ['pop rock', ['pop', 'rock']],
+    ['southern rock', ['rock', 'blues']],
+    ['emo rap', ['rock', 'hiphop']],
+    ['video game music', ['soundtracks']],
+    ['popular', []],
+    ['indie italiano', []],
+    ['', []],
+  ])('Then "%s" names %j', (genre, families) => {
+    expect(familiesOfGenre(genre)).toEqual(families);
+  });
+});
+
+describe('Given the place of an artist or a song among the most played', () => {
+  it.each([
+    [0, 1],
+    [1, 0.98],
+    [49, 0.02],
+    [120, 0.02],
+    [-3, 1],
+  ])('Then place %i counts %d', (rank, weight) => {
+    expect(rankWeight(rank)).toBeCloseTo(weight);
+  });
+});
+
+describe('Given the title of a song', () => {
+  it.each([
+    ['Creep - Remastered 2009', 'creep'],
+    ['Caruso – Live', 'caruso'],
+    ['Exit Music (For a Film)', 'exitmusic'],
+    ['Exit Music (For A Film) - Remastered', 'exitmusic'],
+    ['One More Time [Radio Edit]', 'onemoretime'],
+    ['Anti-Hero', 'antihero'],
+    ['Song 2', 'song2'],
+    ['(Untitled)', 'untitled'],
+  ])('Then "%s" compares as "%s"', (title, comparable) => {
+    expect(comparableTitle(title)).toBe(comparable);
+  });
+});
+
+describe('Given the artists and songs a person plays most', () => {
+  it('Then the families come from the genres and the songs of each artist, counted by place over the periods', () => {
+    const taste = listeningOf(
+      [[{ name: 'Radiohead', genres: ['alternative rock', 'art rock'] }], [{ name: 'Daft Punk', genres: ['electro'] }]],
+      [],
+      ATLAS,
+    );
+
+    expect(taste.families).toEqual(['rock', 'electronic']);
+    expect(taste.artists).toEqual(new Set(['radiohead', 'daftpunk']));
+    expect(taste.songs).toEqual(new Set());
+  });
+
+  it('Then an artist without genres gets the families of their songs in the atlas', () => {
+    expect(listeningOf([[{ name: 'Lucio Dalla', genres: [] }]], [], ATLAS).families).toEqual(['songwriters']);
+  });
+
+  it('Then a song played matches the atlas without the words of its version, and only by its own artist', () => {
+    const taste = listeningOf(
+      [],
+      [
+        [
+          { title: 'Creep - Remastered 2009', artists: ['Radiohead'] },
+          { title: 'Caruso', artists: ['Andrea Bocelli'] },
+          { title: 'One More Time', artists: ['Romanthony', 'Daft Punk'] },
+        ],
+      ],
+      ATLAS,
+    );
+
+    expect(taste.songs).toEqual(new Set(['Creep — Radiohead', 'One More Time — Daft Punk']));
+    expect(taste.artists).toEqual(new Set(['radiohead', 'andreabocelli', 'romanthony', 'daftpunk']));
+    expect(taste.families).toEqual(['rock', 'electronic']);
+  });
+
+  it('Then at most three families are kept, the strongest, with ties in the order of the families', () => {
+    expect(listeningOf([artists(['jazz'], ['metal'], ['rock'], ['pop'], ['blues'])], [], []).families).toEqual([
+      'jazz',
+      'metal',
+      'rock',
+    ]);
+    expect(listeningOf([artists(['jazz']), artists(['rock'])], [], []).families).toEqual(['rock', 'jazz']);
+  });
+
+  it('Then a family with too small a share of the listening is left out', () => {
+    const many = artists(...Array.from({ length: 9 }, () => ['rock']), ['jazz']);
+
+    expect(listeningOf([many], [], []).families).toEqual(['rock']);
+  });
+
+  it('Then listening the page knows nothing of gives no families, and a name of no letters is no artist', () => {
+    const taste = listeningOf(
+      [[{ name: '!!!', genres: ['indie italiano'] }]],
+      [[{ title: 'X', artists: ['', 'Mina'] }]],
+      ATLAS,
+    );
+
+    expect(taste).toEqual({ artists: new Set(['mina']), songs: new Set(), families: [] });
+  });
+});

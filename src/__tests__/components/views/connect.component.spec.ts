@@ -6,10 +6,15 @@ import { JourneyService, SpotifyAuthService, ToastService } from '@services';
 import { ConnectComponent } from '@views';
 
 import { type Screen, clearStorage, showScreen, tap, textOf } from '../../_dom';
+import { FakeListening, provideListening } from '../../_listening';
 import { TRANSLATIONS } from '../../_translations';
 
-const comeBackWith = async (outcome: ConnectOutcome | undefined): Promise<Screen<ConnectComponent>> =>
+const comeBackWith = async (
+  outcome: ConnectOutcome | undefined,
+  listening = new FakeListening(),
+): Promise<Screen<ConnectComponent>> =>
   showScreen(ConnectComponent, {
+    providers: [provideListening(listening)],
     setUp: () => {
       vi.spyOn(TestBed.inject(SpotifyAuthService), 'finishSignIn').mockResolvedValue(outcome);
     },
@@ -28,13 +33,15 @@ describe('Given the screen Spotify comes back to', () => {
     expect(navigate).toHaveBeenCalledWith([''], { replaceUrl: true });
   });
 
-  it('Then a sign-in that went well says so, and goes on where the person was going', async () => {
-    expect.assertions(2);
+  it('Then a sign-in that went well says so, reads the listening, and goes on where the person was going', async () => {
+    expect.assertions(3);
 
-    const { navigate } = await comeBackWith({ ok: true, returnTo: 'playlist' });
+    const listening = new FakeListening();
+    const { navigate } = await comeBackWith({ ok: true, returnTo: 'playlist' }, listening);
 
     expect(TestBed.inject(ToastService).current()?.text).toBe('spotify.connected');
     expect(navigate).toHaveBeenCalledWith(['playlist'], { replaceUrl: true });
+    expect(listening.ensure).toHaveBeenCalledOnce();
   });
 
   describe('When the key or the account is refused', () => {

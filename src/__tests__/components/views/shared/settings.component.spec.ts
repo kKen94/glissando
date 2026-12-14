@@ -16,11 +16,15 @@ import {
   textOf,
   useMedia,
 } from '../../../_dom';
+import { FakeListening, provideListening } from '../../../_listening';
 import { CLIENT_ID, storeConnection } from '../../../_spotify';
 import { TRANSLATIONS } from '../../../_translations';
 
-const openSettings = async (setUp: () => void = () => undefined): Promise<Screen<SettingsComponent>> => {
-  const screen = await showScreen(SettingsComponent, { setUp });
+const openSettings = async (
+  setUp: () => void = () => undefined,
+  listening = new FakeListening(),
+): Promise<Screen<SettingsComponent>> => {
+  const screen = await showScreen(SettingsComponent, { setUp, providers: [provideListening(listening)] });
   screen.fixture.componentInstance.open();
   await screen.fixture.whenStable();
   return screen;
@@ -91,15 +95,17 @@ describe('Given the settings', () => {
   });
 
   describe('When a Spotify account is connected', () => {
-    it('Then it says whose, and disconnecting forgets it', async () => {
-      expect.assertions(3);
+    it('Then it says whose, and disconnecting forgets it and what was read of the listening', async () => {
+      expect.assertions(4);
 
-      const screen = await openSettings(() => storeConnection());
+      const listening = new FakeListening().ready();
+      const screen = await openSettings(() => storeConnection(), listening);
 
       expect(textOf(screen.page, 'spotify-status')).toBe('Connected as Ada');
       await tap(screen.fixture, 'disconnect');
       expect(TestBed.inject(SpotifyAuthService).connected()).toBe(false);
       expect(textOf(screen.page, 'spotify-status')).toBe(TRANSLATIONS.en['settings.off']);
+      expect(listening.clear).toHaveBeenCalledOnce();
     });
 
     it('Then an account without a name is just connected', async () => {

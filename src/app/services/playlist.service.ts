@@ -1,10 +1,11 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { MINUTES_PER_SONG, PLAYLIST_SIZE, SEARCH_CONCURRENCY, SPOTIFY_OPEN_URL, STORAGE_KEYS } from '@constants';
-import { clampSize, isFamilyId, isRecord, songKey, stringsOf, strongestFaces } from '@helpers';
+import { clampSize, comparableName, isFamilyId, isRecord, songKey, stringsOf, strongestFaces } from '@helpers';
 import {
   type AtlasSong,
   type Change,
+  type Familiarity,
   type FamilyId,
   type PathRequest,
   type PlannedSong,
@@ -17,6 +18,7 @@ import { AtlasService } from './atlas.service';
 import { FeedbackService } from './feedback.service';
 import { JourneyService } from './journey.service';
 import { LanguageService } from './language.service';
+import { ListeningService } from './listening.service';
 import { PathService } from './path.service';
 import { SpotifyApiService } from './spotify-api.service';
 import { SpotifyAuthService } from './spotify-auth.service';
@@ -35,8 +37,10 @@ export class PlaylistService {
   private readonly api = inject(SpotifyApiService);
   private readonly auth = inject(SpotifyAuthService);
   private readonly language = inject(LanguageService);
+  private readonly listening = inject(ListeningService);
   private readonly storage = inject(StorageService);
   private readonly list = signal<readonly AtlasSong[]>([]);
+  private readonly madeWithListening = signal(false);
   private readonly tracks = signal<ReadonlyMap<string, SpotifyTrack | null>>(new Map());
   private readonly typedName = signal<string | undefined>(undefined);
   /** The look-up in progress: the next one waits for it, so a save never misses a song still being looked up. */
@@ -51,14 +55,24 @@ export class PlaylistService {
   /** The playlist saved in Spotify, once it is. */
   readonly saved = this.savedPlaylist.asReadonly();
 
+  /** Whether the songs were chosen knowing the person's listening on Spotify. */
+  readonly withListening = this.madeWithListening.asReadonly();
+
   /** The songs, in order. */
   readonly songs = computed<readonly PlannedSong[]>(() => {
     const request = this.request();
     const liked = this.feedback.liked();
     const tracks = this.tracks();
+    const taste = this.listening.taste();
     return this.list().map((song, index) => {
       const key = songKey(song);
       const track = tracks.get(key);
+      let familiar: Familiarity | undefined;
+      if (taste?.songs.has(key)) {
+        familiar = 'song';
+      } else if (taste?.artists.has(comparableName(song.artist))) {
+        familiar = 'artist';
+      }
       return {
         song,
         key,
@@ -66,6 +80,7 @@ export class PlaylistService {
         liked: liked.has(key),
         track,
         link: track?.url ?? `${SPOTIFY_OPEN_URL}/search/${encodeURIComponent(`${song.title} ${song.artist}`)}`,
+        familiar,
       };
     });
   });
@@ -80,9 +95,10 @@ export class PlaylistService {
     this.restore();
   }
 
-  /** Plans the playlist from the moods and the tastes. */
+  /** Plans the playlist from the moods, the tastes, and the person's listening when the page has read it. */
   build(): void {
     this.list.set(this.path.plan(this.request()));
+    this.madeWithListening.set(this.listening.taste() !== undefined);
     this.made.set(new Date());
     this.savedPlaylist.set(undefined);
     this.lastChange = undefined;
@@ -241,6 +257,7 @@ export class PlaylistService {
 
   private request(): PathRequest {
     const families = Object.keys(this.journey.genres()).filter(isFamilyId);
+    const taste = this.listening.taste();
     return {
       feel: this.journey.feel(),
       goal: this.journey.goal(),
@@ -252,6 +269,8 @@ export class PlaylistService {
         artists: this.journey.artists(),
         liked: this.feedback.liked(),
         avoided: this.feedback.changed(),
+        listenedSongs: taste?.songs ?? new Set(),
+        listenedArtists: taste?.artists ?? new Set(),
       },
     };
   }
@@ -273,6 +292,7 @@ export class PlaylistService {
       name: this.typedName() ?? null,
       made: this.made().getTime(),
       saved: this.savedPlaylist(),
+      listening: this.madeWithListening(),
     });
   }
 
@@ -283,6 +303,7 @@ export class PlaylistService {
     }
     const { size, name, made, saved } = value;
     this.list.set(stringsOf(value['songs']).flatMap(key => this.atlas.songOf(key) ?? []));
+    this.madeWithListening.set(value['listening'] === true);
     this.size.set(typeof size === 'number' ? clampSize(size) : PLAYLIST_SIZE.standard);
     this.typedName.set(typeof name === 'string' ? name : undefined);
     this.made.set(typeof made === 'number' ? new Date(made) : new Date());

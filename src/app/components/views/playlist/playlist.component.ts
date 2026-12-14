@@ -3,12 +3,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { MOODS, PLAYLIST_SIZE, SCREENS } from '@constants';
+import { FAMILIARITY_TEXTS, MOODS, PLAYLIST_SIZE, SCREENS } from '@constants';
 import { durationOf, moodColor, strongestFaces } from '@helpers';
 import { type AtlasSong, SpotifyError } from '@models';
 import {
   ClipboardService,
   JourneyService,
+  LanguageService,
+  ListeningService,
   MediaService,
   PlaylistService,
   SpotifyAuthService,
@@ -16,16 +18,18 @@ import {
 } from '@services';
 
 import { IconComponent } from '../shared/icon/icon.component';
+import { ListeningNoteComponent } from '../shared/listening-note/listening-note.component';
 import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.component';
 
 /**
  * The playlist: its name and size, the songs from the start to the arrival with 👍 and 👎, and saving it in Spotify,
- * or copying it without Spotify.
+ * or copying it without Spotify. The songs the person plays most, or by artists they play, say so; a playlist made
+ * before their listening was read can be made again with it.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'screen' },
-  imports: [IconComponent, NgTemplateOutlet, SpotifyLogoComponent, TranslatePipe],
+  imports: [IconComponent, ListeningNoteComponent, NgTemplateOutlet, SpotifyLogoComponent, TranslatePipe],
   selector: 'gls-playlist',
   templateUrl: './playlist.component.html',
 })
@@ -33,12 +37,15 @@ export class PlaylistComponent {
   protected readonly playlist = inject(PlaylistService);
   protected readonly auth = inject(SpotifyAuthService);
   protected readonly media = inject(MediaService);
+  private readonly listening = inject(ListeningService);
+  private readonly language = inject(LanguageService);
   private readonly journey = inject(JourneyService);
   private readonly clipboard = inject(ClipboardService);
   private readonly toasts = inject(ToastService);
   private readonly router = inject(Router);
 
   protected readonly sizes = PLAYLIST_SIZE;
+  protected readonly returnTo = SCREENS.playlist;
   protected readonly busy = signal(false);
   private likedBefore = false;
 
@@ -51,6 +58,36 @@ export class PlaylistComponent {
   }));
 
   protected readonly duration = computed(() => durationOf(this.playlist.minutes()));
+
+  /** The line under each song: whether the person plays it or its artist, and whether Spotify lacks it. */
+  protected readonly notes = computed(() => {
+    // Read here so the lines are written again in a new language.
+    this.language.current();
+    return this.playlist
+      .songs()
+      .map(planned =>
+        [
+          planned.familiar === undefined ? undefined : this.language.text(FAMILIARITY_TEXTS[planned.familiar]),
+          planned.track === null ? this.language.text('playlist.missing') : undefined,
+        ]
+          .filter(part => part !== undefined)
+          .join(' · '),
+      );
+  });
+
+  /** What a screen reader says for each song: its title, artist, line, and where it opens. */
+  protected readonly labels = computed(() => {
+    const notes = this.notes();
+    const open = this.language.text('playlist.open');
+    return this.playlist
+      .songs()
+      .map(({ song }, index) => `${[song.title, song.artist, notes[index]].filter(Boolean).join(', ')}. ${open}`);
+  });
+
+  /** Whether to offer the playlist again with the person's listening: read now, and not known when it was made. */
+  protected readonly offerRebuild = computed(
+    () => this.listening.taste() !== undefined && !this.playlist.withListening() && this.playlist.saved() === undefined,
+  );
 
   constructor() {
     void this.playlist.lookUp();
@@ -126,5 +163,11 @@ export class PlaylistComponent {
   protected connect(): void {
     this.journey.chooseMode('spotify');
     void this.router.navigate([SCREENS.key]);
+  }
+
+  protected rebuild(): void {
+    this.playlist.build();
+    this.toasts.show({ text: 'playlist.rebuilt' });
+    void this.playlist.lookUp();
   }
 }

@@ -13,6 +13,8 @@ const NONE: PathPreferences = {
   artists: [],
   liked: new Set(),
   avoided: new Set(),
+  listenedSongs: new Set(),
+  listenedArtists: new Set(),
 };
 
 const levels = (picked: Readonly<Record<string, number>>): number[] => MOODS.map(mood => picked[mood.id] ?? 0);
@@ -94,6 +96,8 @@ describe('Given the path from one mood to the other', () => {
       ['a preferred language', { lyrics: 'it' }, { lyrics: new Set(['it']) }],
       ['a favorite artist, typed in part', { artist: 'The Beatles' }, { artists: ['beatl'] }],
       ['a song liked before', {}, { liked: new Set(['Second — B']) }],
+      ['a song the person plays most on Spotify', {}, { listenedSongs: new Set(['Second — B']) }],
+      ['an artist the person plays on Spotify', {}, { listenedArtists: new Set(['b']) }],
     ])('Then %s wins between two songs as near', (_, second, preferences) => {
       const first = song('First', 'A', { sadness: 2 });
       const other = song('Second', 'B', { sadness: 2 }, second);

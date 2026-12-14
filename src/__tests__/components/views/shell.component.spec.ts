@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,14 +7,16 @@ import { LanguageService, ToastService } from '@services';
 import { ShellComponent } from '@views';
 
 import { clearStorage, provideScreenTesting } from '../../_dom';
+import { FakeListening, provideListening } from '../../_listening';
 
 @Component({ selector: 'gls-titled', template: '<main><h1 tabindex="-1">Title</h1></main>' })
 class TitledComponent {}
 
-const shell = async (): Promise<{ router: Router; scrollTo: ReturnType<typeof vi.fn> }> => {
+const shell = async (providers: Provider[] = []): Promise<{ router: Router; scrollTo: ReturnType<typeof vi.fn> }> => {
   TestBed.configureTestingModule({
     providers: [
       ...provideScreenTesting(),
+      ...providers,
       provideRouter([
         { path: 'one', component: TitledComponent },
         { path: 'two', component: TitledComponent },
@@ -74,5 +76,14 @@ describe('Given the frame of the screens', () => {
     toasts.show({ text: 'spotify.connected' });
     await router.navigateByUrl('/one');
     expect(toasts.current()?.text).toBe('spotify.connected');
+  });
+
+  it('Then the listening is read as the page opens', async () => {
+    expect.assertions(1);
+
+    const listening = new FakeListening();
+    await shell([provideListening(listening)]);
+
+    expect(listening.ensure).toHaveBeenCalledOnce();
   });
 });

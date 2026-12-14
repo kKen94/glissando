@@ -4,11 +4,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { CONNECT_REASONS, SCREENS } from '@constants';
 import type { ConnectFailure, Screen } from '@models';
-import { JourneyService, SpotifyAuthService, ToastService } from '@services';
+import { JourneyService, ListeningService, SpotifyAuthService, ToastService } from '@services';
 
 /**
- * Where Spotify's sign-in comes back: the page finishes connecting and goes on, or says what went wrong and what the
- * person can do.
+ * Where Spotify's sign-in comes back: the page finishes connecting, starts reading the person's listening, and goes
+ * on, or says what went wrong and what the person can do.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,6 +45,7 @@ import { JourneyService, SpotifyAuthService, ToastService } from '@services';
 })
 export class ConnectComponent {
   private readonly auth = inject(SpotifyAuthService);
+  private readonly listening = inject(ListeningService);
   private readonly journey = inject(JourneyService);
   private readonly toasts = inject(ToastService);
   private readonly router = inject(Router);
@@ -83,6 +84,7 @@ export class ConnectComponent {
     }
     this.returnTo = outcome.returnTo;
     if (outcome.ok) {
+      void this.listening.ensure();
       this.toasts.show({ text: 'spotify.connected' });
       await this.router.navigate([outcome.returnTo], { replaceUrl: true });
     } else {

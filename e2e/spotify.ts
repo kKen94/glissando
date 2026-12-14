@@ -32,8 +32,9 @@ const at =
     url.origin === origin && url.pathname === path;
 
 /**
- * Stands in for Spotify: the sign-in page sends the person back at once with a code, and the Web API knows every
- * song, saves every playlist and counts what it was sent. Nothing reaches the real Spotify.
+ * Stands in for Spotify: the sign-in page sends the person back at once with a code and every permission, and the Web
+ * API knows every song, says the person plays Radiohead and Pearl Jam most, saves every playlist and counts what it was
+ * sent. Nothing reaches the real Spotify.
  *
  * @param page The page.
  * @returns What it was asked.
@@ -41,7 +42,7 @@ const at =
 export const fakeSpotify = async (page: Page): Promise<SpotifyFake> => {
   const fake = {
     saved: [] as string[][],
-    hits: { authorize: 0, token: 0, me: 0, search: 0, create: 0 },
+    hits: { authorize: 0, token: 0, me: 0, topArtists: 0, topTracks: 0, search: 0, create: 0 },
     unexpected: [] as string[],
   };
   await page.route(at(ACCOUNTS, '/authorize'), async route => {
@@ -57,7 +58,12 @@ export const fakeSpotify = async (page: Page): Promise<SpotifyFake> => {
   });
   await page.route(at(ACCOUNTS, '/api/token'), async route => {
     fake.hits.token += 1;
-    await json(route, { access_token: 'access', refresh_token: 'refresh', expires_in: 3600 });
+    await json(route, {
+      access_token: 'access',
+      refresh_token: 'refresh',
+      expires_in: 3600,
+      scope: 'playlist-modify-private user-top-read',
+    });
   });
   await page.route(
     url => url.origin === API,
@@ -70,6 +76,17 @@ export const fakeSpotify = async (page: Page): Promise<SpotifyFake> => {
       } else if (call === 'GET /v1/me') {
         fake.hits.me += 1;
         await json(route, { display_name: 'Ada' });
+      } else if (call === 'GET /v1/me/top/artists') {
+        fake.hits.topArtists += 1;
+        await json(route, {
+          items: [
+            { name: 'Radiohead', genres: ['art rock', 'alternative rock'] },
+            { name: 'Pearl Jam', genres: ['grunge'] },
+          ],
+        });
+      } else if (call === 'GET /v1/me/top/tracks') {
+        fake.hits.topTracks += 1;
+        await json(route, { items: [{ name: 'Creep', artists: [{ name: 'Radiohead' }] }] });
       } else if (call === 'GET /v1/search') {
         fake.hits.search += 1;
         const artist = artistOf(url.searchParams.get('q') ?? '');

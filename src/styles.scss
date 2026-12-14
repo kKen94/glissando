@@ -832,6 +832,11 @@ input[type='range'] {
   small {
     font-size: 12px;
   }
+
+  small.familiar {
+    color: var(--ink);
+    font-weight: 600;
+  }
 }
 
 .stage {
@@ -878,6 +883,32 @@ input[type='range'] {
   span {
     flex: 1 1 180px;
   }
+
+  // A long text keeps the whole width on a phone, with its button under it; on a wide screen the button stays beside.
+  &.long span {
+    flex-basis: 320px;
+  }
+}
+
+.hint .small-spinner {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--line);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+// Above the genres, the note about the listening leads to them.
+.listening-top .hint {
+  margin: 0 0 20px;
+}
+
+.consent {
+  margin: 18px 0 0;
+  color: var(--mute);
+  font-size: 14px;
 }
 
 .action {

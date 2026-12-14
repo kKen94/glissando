@@ -237,5 +237,19 @@
   "settings.revoke": "To remove Glissando from your Spotify account too, open your connected apps on Spotify.",
   "settings.revokeLink": "Connected apps",
   "settings.privacy": "Privacy",
-  "settings.privacyText": "Glissando has no server: your key, your connection and your choices stay in this browser. The page talks only to Spotify, to find the songs and save the playlist."
+  "settings.privacyText": "Glissando has no server: your key, your connection and your choices stay in this browser. The page talks only to Spotify, to find the songs, read the artists and songs you play most, and save the playlist. Your listening stays in memory while the page is open and goes nowhere else.",
+  "listening.reading": "Reading what you listen to on Spotify…",
+  "listening.permission": "Glissando can pick the music from what you listen to on Spotify, with one more permission. Your listening stays in this browser and goes nowhere else.",
+  "listening.allow": "Give permission",
+  "listening.failed": "Your listening on Spotify didn't come through.",
+  "listening.picked": "I picked these from what you listen to on Spotify: change anything you like.",
+  "listening.suggested": "From your listening: {{families}}.",
+  "listening.use": "Use these",
+  "listening.unknown": "I didn't recognize any genre I know in your listening: pick your own.",
+  "listening.rebuild": "I've read your listening: I can make the playlist again with your music.",
+  "listening.rebuildButton": "Make it again",
+  "spotify.consent": "When you connect Spotify, Glissando also reads the artists and songs you play most, only to pick your music: they stay in this browser and go nowhere else.",
+  "playlist.topSong": "Among your most played",
+  "playlist.topArtist": "An artist you listen to",
+  "playlist.rebuilt": "Playlist made again with your music."
 }

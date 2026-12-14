@@ -59,7 +59,7 @@
               target="_blank"
               rel="noopener"
               [href]="planned.link"
-              [attr.aria-label]="planned.song.title + ', ' + planned.song.artist + '. ' + ('playlist.open' | translate)"
+              [attr.aria-label]="labels()[index]"
             >
               @if (planned.track?.cover; as cover) {
                 <img class="cover" alt="" width="44" height="44" loading="lazy" [src]="cover" />
@@ -69,8 +69,10 @@
               <span class="track-text">
                 <b>{{ planned.song.title }}</b>
                 <span>{{ planned.song.artist }}</span>
-                @if (planned.track === null) {
-                  <small>{{ 'playlist.missing' | translate }}</small>
+                @if (notes()[index]; as note) {
+                  <small [class.familiar]="planned.familiar !== undefined" data-automation="track-note">{{
+                    note
+                  }}</small>
                 }
               </span>
             </a>
@@ -132,5 +134,15 @@
         {{ 'spotify.connect' | translate }}
       </button>
     </div>
+  } @else {
+    <gls-listening-note [returnTo]="returnTo" />
+    @if (offerRebuild()) {
+      <div class="hint listening" data-automation="listening-rebuild">
+        <span>{{ 'listening.rebuild' | translate }}</span>
+        <button type="button" class="outline-button" data-automation="rebuild" (click)="rebuild()">
+          {{ 'listening.rebuildButton' | translate }}
+        </button>
+      </div>
+    }
   }
 </ng-template>

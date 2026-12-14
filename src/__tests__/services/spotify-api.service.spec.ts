@@ -229,4 +229,66 @@ describe('Given the calls to Spotify', () => {
       );
     });
   });
+  describe('When the most played are read', () => {
+    const top =
+      (kind: 'artists' | 'tracks') =>
+      (request: HttpRequest<unknown>): boolean =>
+        request.url === `${SPOTIFY_API_URL}/me/top/${kind}`;
+
+    it('Then the artists of a period come with their genres, and one without a name is left out', async () => {
+      expect.assertions(4);
+
+      const read = connectedApi().topArtists('short_term');
+      const request = await nextRequest(top('artists'));
+      expect(request.request.params.get('time_range')).toBe('short_term');
+      expect(request.request.params.get('limit')).toBe('50');
+      expect(request.request.headers.get('Authorization')).toBe('Bearer access');
+      request.flush({
+        items: [
+          { name: 'Lucio Dalla', genres: ['cantautori', 7] },
+          { name: 'Radiohead' },
+          { name: '' },
+          { genres: ['rock'] },
+        ],
+      });
+
+      expect(await read).toEqual([
+        { name: 'Lucio Dalla', genres: ['cantautori'] },
+        { name: 'Radiohead', genres: [] },
+      ]);
+    });
+
+    it('Then the songs of a period come with their artists, and one without a title is left out', async () => {
+      expect.assertions(2);
+
+      const read = connectedApi().topTracks('long_term');
+      const request = await nextRequest(top('tracks'));
+      expect(request.request.params.get('time_range')).toBe('long_term');
+      request.flush({
+        items: [
+          { name: 'Caruso', artists: [{ name: 'Lucio Dalla' }, { name: 5 }] },
+          { name: 'Alone' },
+          { artists: [{ name: 'Nobody' }] },
+        ],
+      });
+
+      expect(await read).toEqual([
+        { title: 'Caruso', artists: ['Lucio Dalla'] },
+        { title: 'Alone', artists: [] },
+      ]);
+    });
+
+    it('Then an answer without a list is a broken answer, not an empty one, and a refusal keeps its reason', async () => {
+      expect.assertions(2);
+
+      const api = connectedApi();
+      const empty = api.topArtists('medium_term');
+      (await nextRequest(top('artists'))).flush({});
+      await expect(empty).rejects.toEqual(new SpotifyError('unavailable'));
+
+      const refused = api.topTracks('medium_term');
+      (await nextRequest(top('tracks'))).flush({ error: { status: 403 } }, { status: 403, statusText: 'Forbidden' });
+      await expect(refused).rejects.toEqual(new SpotifyError('notAllowed'));
+    });
+  });
 });

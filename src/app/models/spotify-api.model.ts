@@ -18,6 +18,32 @@ export interface SearchResponse {
   readonly tracks?: { readonly items?: readonly TrackItem[] };
 }
 
+/** An artist among a person's most played. */
+export interface TopArtist {
+  readonly name: string;
+  /**
+   * Spotify's genres for the artist. Its documentation no longer lists the field (checked on 2026-12-14): a missing
+   * field and an empty list both mean that Spotify gave none.
+   */
+  readonly genres: readonly string[];
+}
+
+/** A song among a person's most played. */
+export interface TopTrack {
+  readonly title: string;
+  readonly artists: readonly string[];
+}
+
+/** What Spotify answers for a person's most played artists, as far as the page reads it. */
+export interface TopArtistsResponse {
+  readonly items?: readonly { readonly name?: unknown; readonly genres?: unknown }[];
+}
+
+/** What Spotify answers for a person's most played songs, as far as the page reads it. */
+export interface TopTracksResponse {
+  readonly items?: readonly { readonly name?: unknown; readonly artists?: readonly { readonly name?: unknown }[] }[];
+}
+
 /** A song of Spotify's search answer, as far as the page reads it. */
 export interface TrackItem {
   readonly uri: string;

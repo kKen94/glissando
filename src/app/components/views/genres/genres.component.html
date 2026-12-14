@@ -2,6 +2,24 @@
   <h1 tabindex="-1">{{ 'genres.title' | translate }}</h1>
   <p class="sub">{{ (media.finePointer() ? 'genres.textMouse' : 'genres.textTouch') | translate }}</p>
 
+  <div class="listening-top">
+    <gls-listening-note [returnTo]="returnTo" />
+    @if (suggested(); as families) {
+      @if (families.length === 0) {
+        <p class="hint listening" data-automation="listening-unknown">{{ 'listening.unknown' | translate }}</p>
+      } @else if (inUse(families)) {
+        <p class="hint listening" data-automation="listening-picked">{{ 'listening.picked' | translate }}</p>
+      } @else {
+        <div class="hint listening" data-automation="listening-suggested">
+          <span>{{ 'listening.suggested' | translate: { families: namesOf(families) } }}</span>
+          <button type="button" class="outline-button" data-automation="listening-use" (click)="use(families)">
+            {{ 'listening.use' | translate }}
+          </button>
+        </div>
+      }
+    }
+  </div>
+
   <div class="genre-layout">
     <div class="chips">
       @for (family of families; track family.id) {

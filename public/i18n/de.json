@@ -237,5 +237,19 @@
   "settings.revoke": "Um Glissando auch aus deinem Spotify-Konto zu entfernen, öffne deine verbundenen Apps bei Spotify.",
   "settings.revokeLink": "Verbundene Apps",
   "settings.privacy": "Datenschutz",
-  "settings.privacyText": "Glissando hat keinen Server: Dein Schlüssel, deine Verbindung und deine Auswahl bleiben in diesem Browser. Die Seite spricht nur mit Spotify, um die Songs zu finden und die Playlist zu speichern."
+  "settings.privacyText": "Glissando hat keinen Server: Dein Schlüssel, deine Verbindung und deine Auswahl bleiben in diesem Browser. Die Seite spricht nur mit Spotify, um die Songs zu finden, die Künstler und Songs zu lesen, die du am meisten hörst, und die Playlist zu speichern. Was du hörst, bleibt im Speicher, solange die Seite offen ist, und geht nirgendwo anders hin.",
+  "listening.reading": "Ich lese, was du auf Spotify hörst…",
+  "listening.permission": "Glissando kann die Musik danach auswählen, was du auf Spotify hörst, mit einer weiteren Berechtigung. Was du hörst, bleibt in diesem Browser und geht nirgendwo anders hin.",
+  "listening.allow": "Berechtigung geben",
+  "listening.failed": "Was du auf Spotify hörst, ist nicht angekommen.",
+  "listening.picked": "Die habe ich danach ausgewählt, was du auf Spotify hörst: Ändere, was du willst.",
+  "listening.suggested": "Nach dem, was du hörst: {{families}}.",
+  "listening.use": "Diese nehmen",
+  "listening.unknown": "In dem, was du hörst, habe ich kein Genre erkannt, das ich kenne: Wähl selbst.",
+  "listening.rebuild": "Ich weiß jetzt, was du hörst: Ich kann die Playlist mit deiner Musik neu machen.",
+  "listening.rebuildButton": "Neu machen",
+  "spotify.consent": "Wenn du Spotify verbindest, liest Glissando auch die Künstler und Songs, die du am meisten hörst, nur um deine Musik auszuwählen: Sie bleiben in diesem Browser und gehen nirgendwo anders hin.",
+  "playlist.topSong": "Unter deinen meistgehörten",
+  "playlist.topArtist": "Ein Künstler, den du hörst",
+  "playlist.rebuilt": "Playlist mit deiner Musik neu gemacht."
 }

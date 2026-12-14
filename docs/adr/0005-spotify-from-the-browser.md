@@ -28,12 +28,14 @@ Option 1: the only one that works for everyone today without a server.
 ## Consequences
 
 - The page asks for one permission, `playlist-modify-private`: creating a private playlist and adding its songs.
+  **Changed by ADR 0006:** a second one, `user-top-read`, for what the person plays most.
 - The key and the session stay in the browser's local storage, the sign-in in progress in its session storage. A session
   belongs to the key it was made with: with another key, the person signs in again.
 - A key that arrives in a link (`#key=…`) is taken, and removed from the address at once.
 - The songs come from the atlas, with or without Spotify: with Spotify, the page looks each one up and saves the
   playlist. A song Spotify did not answer for stops the save, with a message, rather than being left out. A person's own
   songs are not read: their sound would come from ReccoBeats, and sending Spotify data there waits for a decision on the
-  Developer Terms.
+  Developer Terms. **Changed by ADR 0006:** what the person plays most is read in the browser and matched to the atlas;
+  nothing goes to ReccoBeats.
 - The end-to-end tests stand in for Spotify (`e2e/spotify.ts`), and fail on any other request for another site
   (`e2e/fixtures.ts`): nothing in the CI reaches Spotify.

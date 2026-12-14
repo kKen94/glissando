@@ -50,7 +50,7 @@ describe('Given the connection to Spotify', () => {
   });
 
   describe('When the person connects', () => {
-    it('Then the page leaves for Spotify with the key, the Redirect URI, the one permission and a PKCE challenge', async () => {
+    it('Then the page leaves for Spotify with the key, the Redirect URI, the two permissions and a PKCE challenge', async () => {
       expect.assertions(9);
 
       localStorage.setItem(STORAGE_KEYS.key, JSON.stringify({ clientId: CLIENT_ID, shared: false }));
@@ -67,7 +67,7 @@ describe('Given the connection to Spotify', () => {
       expect(target.searchParams.get('client_id')).toBe(CLIENT_ID);
       expect(target.searchParams.get('response_type')).toBe('code');
       expect(target.searchParams.get('redirect_uri')).toBe(ROOT);
-      expect(target.searchParams.get('scope')).toBe('playlist-modify-private');
+      expect(target.searchParams.get('scope')).toBe('playlist-modify-private user-top-read');
       expect(target.searchParams.get('code_challenge_method')).toBe('S256');
       expect(target.searchParams.get('code_challenge')).toBe(challenge);
       expect(target.searchParams.get('state')).toBe(pending['state']);
@@ -83,7 +83,7 @@ describe('Given the connection to Spotify', () => {
 
   describe('When Spotify sends the person back', () => {
     it('Then the code leaves the address for the connect screen, and is exchanged for tokens', async () => {
-      expect.assertions(7);
+      expect.assertions(10);
 
       const auth = comeBack('code=one-time&state=state');
       const outcome = auth.finishSignIn();
@@ -97,7 +97,12 @@ describe('Given the connection to Spotify', () => {
         client_id: CLIENT_ID,
         code_verifier: 'verifier',
       });
-      token.flush({ access_token: 'access', refresh_token: 'refresh', expires_in: 3600 });
+      token.flush({
+        access_token: 'access',
+        refresh_token: 'refresh',
+        expires_in: 3600,
+        scope: 'playlist-modify-private user-top-read',
+      });
       const profile = await nextRequest(PROFILE_URL);
       expect(profile.request.headers.get('Authorization')).toBe('Bearer access');
       profile.flush({ display_name: 'Ada' });
@@ -106,10 +111,13 @@ describe('Given the connection to Spotify', () => {
       expect(auth.connected()).toBe(true);
       expect(auth.userName()).toBe('Ada');
       expect(sessionStorage.getItem(STORAGE_KEYS.signIn)).toBeNull();
+      expect(auth.scopes()).toEqual(['playlist-modify-private', 'user-top-read']);
+      expect(auth.granted('user-top-read')).toBe(true);
+      expect(auth.connection()).toBe(1);
     });
 
-    it('Then a profile without a name and tokens without a refresh token still connect', async () => {
-      expect.assertions(2);
+    it('Then a profile without a name and tokens without a refresh token or permissions still connect', async () => {
+      expect.assertions(3);
 
       const auth = comeBack('code=one-time&state=state');
       const outcome = auth.finishSignIn();
@@ -118,6 +126,25 @@ describe('Given the connection to Spotify', () => {
 
       expect((await outcome)?.ok).toBe(true);
       expect(auth.userName()).toBe('');
+      // Spotify's consent gives all the permissions asked or none: an answer that does not list them gave them all.
+      expect(auth.scopes()).toEqual(['playlist-modify-private', 'user-top-read']);
+    });
+
+    it('Then a permission Spotify did not give is not taken for given', async () => {
+      expect.assertions(2);
+
+      const auth = comeBack('code=one-time&state=state');
+      const outcome = auth.finishSignIn();
+      (await nextRequest(TOKEN_URL)).flush({
+        access_token: 'access',
+        expires_in: 3600,
+        scope: 'playlist-modify-private',
+      });
+      (await nextRequest(PROFILE_URL)).flush({ display_name: 'Ada' });
+      await outcome;
+
+      expect(auth.granted('playlist-modify-private')).toBe(true);
+      expect(auth.granted('user-top-read')).toBe(false);
     });
 
     it('Then the address moves to the connect screen', () => {
@@ -239,6 +266,22 @@ describe('Given the connection to Spotify', () => {
       expect(stored['accessToken']).toBe('fresh');
     });
 
+    it('Then a refresh keeps the permissions, unless Spotify lists others', async () => {
+      expect.assertions(2);
+
+      storeConnection({ expiresAt: 0 });
+      const { auth } = authAt();
+      const kept = auth.accessToken();
+      (await nextRequest(TOKEN_URL)).flush({ access_token: 'fresh', expires_in: 0 });
+      await kept;
+      expect(auth.scopes()).toEqual(['playlist-modify-private', 'user-top-read']);
+
+      const changed = auth.accessToken();
+      (await nextRequest(TOKEN_URL)).flush({ access_token: 'fresher', expires_in: 3600, scope: '' });
+      await changed;
+      expect(auth.scopes()).toEqual([]);
+    });
+
     it('Then a token Spotify refused is refreshed even before its expiry, keeping a new refresh token', async () => {
       expect.assertions(2);
 
@@ -290,12 +333,24 @@ describe('Given the connection to Spotify', () => {
   it('Then disconnecting forgets the tokens and keeps the key', () => {
     storeConnection();
     const { auth } = authAt();
+    expect(auth.granted('user-top-read')).toBe(true);
 
     auth.signOut();
 
     expect(auth.connected()).toBe(false);
+    expect(auth.scopes()).toEqual([]);
+    expect(auth.connection()).toBe(1);
     expect(localStorage.getItem(STORAGE_KEYS.session)).toBeNull();
     expect(TestBed.inject(SpotifyKeyService).clientId()).toBe(CLIENT_ID);
+  });
+
+  it('Then an account kept before the page remembered permissions stays connected, with none of them', () => {
+    storeConnection({ scopes: null });
+    const { auth } = authAt();
+
+    expect(auth.connected()).toBe(true);
+    expect(auth.scopes()).toEqual([]);
+    expect(auth.granted('user-top-read')).toBe(false);
   });
 
   it.each([

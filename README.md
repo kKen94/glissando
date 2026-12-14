@@ -55,7 +55,9 @@ The first `npm run e2e` on a machine needs the browsers: `npx playwright install
   own with `404.html`, which the build copies from `index.html`: a reload or a shared address opens the page, with the
   status 404.
 - **Spotify** is reached from the browser, with each person's own key: see
-  [ADR 0005](docs/adr/0005-spotify-from-the-browser.md).
+  [ADR 0005](docs/adr/0005-spotify-from-the-browser.md). With Spotify connected, the page reads the artists and songs
+  the person plays most, in the browser and in memory only, to pick the genres and favour known songs: see
+  [ADR 0006](docs/adr/0006-taste-from-listening.md).
 - **Decisions** are in [docs/adr](docs/adr/README.md), one page each.
 
 ## Contributing

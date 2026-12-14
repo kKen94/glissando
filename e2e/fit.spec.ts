@@ -62,9 +62,10 @@ for (const language of ['it', 'en', 'de', 'es', 'fr']) {
       await measure('key saved');
       await page.getByTestId('connect').click();
       await expect(page).toHaveURL(/\/genres$/);
+      // The listening picks rock, and says so above the genres; the family opens on its styles.
+      await expect(page.getByTestId('listening-picked')).toBeVisible();
       await page.getByTestId('family-rock').click();
       await measure('genres');
-      await page.getByTestId('style-all').click();
       await page.getByTestId('next').click();
       await expect(page).toHaveURL(/\/details$/);
       await measure('details');

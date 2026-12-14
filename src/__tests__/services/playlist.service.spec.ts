@@ -1,14 +1,15 @@
-import { signal } from '@angular/core';
+import { type WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MOODS, STORAGE_KEYS } from '@constants';
-import { songKey } from '@helpers';
-import { SpotifyError, type SpotifyTrack } from '@models';
+import { comparableName, songKey } from '@helpers';
+import { type ListeningTaste, SpotifyError, type SpotifyTrack } from '@models';
 import {
   FeedbackService,
   JourneyService,
   LanguageService,
+  ListeningService,
   PathService,
   PlaylistService,
   SpotifyApiService,
@@ -21,13 +22,18 @@ import { provideTestTranslations } from '../_translations';
 const SADNESS = MOODS.findIndex(mood => mood.id === 'sadness');
 const PEACE = MOODS.findIndex(mood => mood.id === 'peace');
 
-/** A fake Spotify: an account connected or not, and searches and saves the test answers. */
+/**
+ * A fake Spotify: an account connected or not, searches and saves the test answers, and the person's listening as the
+ * test sets it, unknown at first.
+ */
 const fakeSpotify = (
   connected = true,
 ): {
   findTrack: ReturnType<typeof vi.fn<SpotifyApiService['findTrack']>>;
   savePlaylist: ReturnType<typeof vi.fn<SpotifyApiService['savePlaylist']>>;
+  taste: WritableSignal<ListeningTaste | undefined>;
 } => {
+  const taste = signal<ListeningTaste | undefined>(undefined);
   const findTrack = vi.fn<SpotifyApiService['findTrack']>((title: string): Promise<SpotifyTrack> =>
     Promise.resolve({ uri: `spotify:track:${title}`, url: `https://t/${title}`, cover: 'c' }),
   );
@@ -39,9 +45,10 @@ const fakeSpotify = (
       provideTestTranslations(),
       { provide: SpotifyApiService, useValue: { findTrack, savePlaylist } },
       { provide: SpotifyAuthService, useValue: { connected: signal(connected) } },
+      { provide: ListeningService, useValue: { taste } },
     ],
   });
-  return { findTrack, savePlaylist };
+  return { findTrack, savePlaylist, taste };
 };
 
 /** A playlist from sad to calm, made on 9 December 2026. */
@@ -301,6 +308,60 @@ describe('Given the playlist being made', () => {
 
     expect(lines.slice(0, 3)).toEqual(['😢 → 😌 · 9 Dec', '', `1. ${first?.song.title} — ${first?.song.artist}`]);
     expect(lines[3]).toBe(first?.link);
+  });
+
+  describe('When the listening of the person on Spotify is known', () => {
+    it('Then the songs they play most, and the songs by artists they play, say so', async () => {
+      expect.assertions(4);
+
+      const { taste } = fakeSpotify();
+      const playlist = await sadToCalm();
+      const [first, second] = playlist.songs();
+      expect(playlist.songs().every(planned => planned.familiar === undefined)).toBe(true);
+
+      taste.set({
+        songs: new Set([first?.key ?? '']),
+        artists: new Set([comparableName(second?.song.artist ?? '')]),
+        families: [],
+      });
+
+      expect(playlist.songs()[0]?.familiar).toBe('song');
+      expect(playlist.songs()[1]?.familiar).toBe('artist');
+      expect(playlist.songs().filter(planned => planned.familiar === undefined).length).toBeGreaterThan(0);
+    });
+
+    it('Then the playlist says whether it was made knowing it, also after the page opens again', async () => {
+      expect.assertions(4);
+
+      const { taste } = fakeSpotify();
+      const playlist = await sadToCalm();
+      expect(playlist.withListening()).toBe(false);
+
+      taste.set({ songs: new Set(), artists: new Set(['lucio dalla']), families: ['songwriters'] });
+      playlist.build();
+      expect(playlist.withListening()).toBe(true);
+
+      TestBed.resetTestingModule();
+      fakeSpotify();
+      expect(TestBed.inject(PlaylistService).withListening()).toBe(true);
+      TestBed.resetTestingModule();
+      sessionStorage.setItem(STORAGE_KEYS.playlist, JSON.stringify({ songs: [], listening: 'yes' }));
+      fakeSpotify();
+      expect(TestBed.inject(PlaylistService).withListening()).toBe(false);
+    });
+
+    it('Then the songs they play most come before others as near the path', async () => {
+      expect.assertions(2);
+
+      const { taste } = fakeSpotify();
+      const plan = vi.spyOn(PathService.prototype, 'plan');
+      taste.set({ songs: new Set(['Caruso — Lucio Dalla']), artists: new Set(['lucio dalla']), families: [] });
+      await sadToCalm();
+
+      const preferences = plan.mock.calls.at(-1)?.[0].preferences;
+      expect(preferences?.listenedSongs).toEqual(new Set(['Caruso — Lucio Dalla']));
+      expect(preferences?.listenedArtists).toEqual(new Set(['lucio dalla']));
+    });
   });
 
   describe('When the page opens again in the same tab', () => {

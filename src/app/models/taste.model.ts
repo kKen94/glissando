@@ -7,6 +7,11 @@ import type { Mode } from './mode.type';
 export interface Taste {
   readonly mode: Mode | undefined;
   readonly genres: GenreChoice;
+  /**
+   * Whether the genres were ever set, by the person or with the families of their listening. Only before that does the
+   * listening pick them: once set, even emptied, they are the person's.
+   */
+  readonly genresSet: boolean;
   readonly artists: readonly string[];
   readonly decades: readonly Decade[];
   readonly lyrics: readonly Lyrics[];

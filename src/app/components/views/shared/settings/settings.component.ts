@@ -8,6 +8,7 @@ import {
   ClipboardService,
   JourneyService,
   LanguageService,
+  ListeningService,
   MediaService,
   SpotifyAuthService,
   SpotifyKeyService,
@@ -30,6 +31,7 @@ export class SettingsComponent {
   protected readonly auth = inject(SpotifyAuthService);
   protected readonly key = inject(SpotifyKeyService);
   protected readonly journey = inject(JourneyService);
+  private readonly listening = inject(ListeningService);
   private readonly media = inject(MediaService);
   private readonly clipboard = inject(ClipboardService);
   private readonly toasts = inject(ToastService);
@@ -81,6 +83,7 @@ export class SettingsComponent {
 
   protected disconnect(): void {
     this.auth.signOut();
+    this.listening.clear();
   }
 
   protected async copyLink(link: string): Promise<void> {

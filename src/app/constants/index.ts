@@ -4,6 +4,7 @@ export * from './flow.constants';
 export * from './genres.constants';
 export * from './hero.constants';
 export * from './languages.constants';
+export * from './listening.constants';
 export * from './moods.constants';
 export * from './path.constants';
 export * from './spotify.constants';
