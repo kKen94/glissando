@@ -16,6 +16,9 @@ const CLASS_FILES = /\.(component|directive|pipe|service)\.ts$/;
 /** The files that may hold functions: the helpers, and the guards of the routes. */
 const FUNCTION_FILES = /\.(helper|guard)\.ts$/;
 
+/** The files of the guards of the routes: they hold their imports and their one function, nothing else. */
+const GUARD_FILES = /\.guard\.ts$/;
+
 /**
  * Parses a file of the app, so a declaration written in a comment or in a string is not one.
  *
@@ -100,6 +103,19 @@ const isFunction = (node: ts.Expression | undefined): boolean => {
 };
 
 /**
+ * Whether a statement at the top of a file declares one function and nothing else: a function declaration, or a
+ * variable statement whose only variable holds a function.
+ *
+ * @param statement The statement.
+ * @returns True for `function guard(…) { … }` and for `const needsStartGuard: CanActivateFn = () => …`.
+ */
+const declaresOneFunction = (statement: ts.Statement): boolean =>
+  ts.isFunctionDeclaration(statement) ||
+  (ts.isVariableStatement(statement) &&
+    statement.declarationList.declarations.length === 1 &&
+    isFunction(statement.declarationList.declarations[0]?.initializer));
+
+/**
  * The functions declared at the top of a file: function declarations, and variables that hold a function.
  *
  * @param file The file, relative to the repository root.
@@ -153,6 +169,22 @@ describe('Given the TypeScript files of the app', () => {
       crowded,
       'Move functions into src/app/helpers, values into src/app/constants and types into src/app/models',
     ).toEqual([]);
+  });
+
+  it('Then a guard file holds only its imports and its function', () => {
+    const guardFiles = files.filter(file => GUARD_FILES.test(basename(file)));
+    const crowded = guardFiles.flatMap(file => {
+      const source = parse(file);
+      const statements = source.statements.filter(statement => !ts.isImportDeclaration(statement));
+      const others = statements
+        .filter(statement => !declaresOneFunction(statement))
+        .map(statement => `${file}: ${nameOf(statement, source)}`);
+      const functions = statements.length - others.length;
+      return functions === 1 ? others : [...others, `${file}: ${functions} functions`];
+    });
+
+    expect(guardFiles.length, 'The rule must see the guards, or it checks nothing').toBeGreaterThan(0);
+    expect(crowded, 'Move functions into src/app/helpers and values into src/app/constants').toEqual([]);
   });
 
   it('Then a function lives in a helper, or in the guard of a route', () => {

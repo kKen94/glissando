@@ -43,8 +43,9 @@ The first `npm run e2e` on a machine needs the browsers: `npx playwright install
 - **One folder per role** in `src/app`, each with a barrel and a path alias: `@models` (every type, interface and class
   that is not a component or a service), `@constants` (values only), `@helpers` (every function), `@services`, `@guards`
   (one per route rule), `@views` (`components/views`, one screen each). A component or a service file holds its imports
-  and its class, nothing else. A layer imports only the layers before it; the architecture specs in
-  `src/__tests__/architecture` check it, with the file names, the declarations and the translation keys.
+  and its class, nothing else, and a guard file its imports and its function. A layer imports only the layers before it;
+  the architecture specs in `src/__tests__/architecture` check it, with the file names, the declarations and the
+  translation keys.
 - **Five languages:** `public/i18n/{it,en,de,es,fr}.json`, flat keys such as `welcome.text`. Every file has the same
   keys; a new text goes into all five in the same change. The page starts in the language picked before, else the
   browser's, else English.
