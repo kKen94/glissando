@@ -1,0 +1,66 @@
+# Glissando
+
+A playlist that glides from how you feel to how you want to feel, one song at a time.
+
+You pick your mood now and the mood you want to reach, with ten faces; Glissando builds a playlist that moves between
+the two, song after song, and saves it to your Spotify. It runs entirely in your browser: there is no server of ours,
+and nothing about you leaves the page except what goes to Spotify.
+
+**Status:** early development. The published page shows the welcome screen, in five languages.
+
+**Try it:** <https://kken94.github.io/glissando/>
+
+## Development
+
+Requirements: Node.js 26 (the exact version is in `.nvmrc`) and npm.
+
+```sh
+npm ci              # install the exact versions of package-lock.json
+npm start           # development server at http://localhost:4200
+npm run verify      # every check the CI runs, in the same order
+```
+
+| Command                  | What it does                                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| `npm run typecheck`      | TypeScript on the app (without Node's types) and on every other file                     |
+| `npm run lint`           | ESLint (with angular-eslint and rxjs-x) and Stylelint                                    |
+| `npm run format:check`   | Prettier; `npm run format` rewrites the files                                            |
+| `npm run secrets`        | secretlint: no keys or tokens in the files                                               |
+| `npm run check:circular` | madge: no circular imports                                                               |
+| `npm run knip`           | Knip: no unused files, exports or dependencies                                           |
+| `npm run audit:deps`     | npm audit on the packages that ship                                                      |
+| `npm test`               | Vitest, with the coverage thresholds; `npm run test:watch` while working                 |
+| `npm run build`          | the production build in `dist/glissando/browser`, for `/glissando/`                      |
+| `npm run e2e`            | Playwright on the production build, served as GitHub Pages serves it (run `build` first) |
+| `npm run smoke`          | only the `@smoke` tests; with `BASE_URL=https://…` they run against that address instead |
+
+The first `npm run e2e` on a machine needs the browsers: `npx playwright install` (about 300 MB).
+
+## How it is built
+
+- **Angular 22**, without zone.js: standalone components with `OnPush`, signals and `inject()`.
+- **One folder per role** in `src/app`, each with a barrel and a path alias: `@constants`, `@services`, `@views`
+  (`components/views`, one screen each). A layer imports only the layers before it; the architecture specs in
+  `src/__tests__/architecture` check it, with the file names and the translation keys.
+- **Five languages:** `public/i18n/{it,en,de,es,fr}.json`, flat keys such as `welcome.text`. Every file has the same
+  keys; a new text goes into all five in the same change. The page starts in the language picked before, else the
+  browser's, else English.
+- **Tests:** unit and architecture tests in `src/__tests__` (Vitest, mirroring `src/app`); end-to-end tests in `e2e`
+  (Playwright). Elements are found by their `data-automation` attribute.
+- **Decisions** are in [docs/adr](docs/adr/README.md), one page each.
+
+## Contributing
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), such as
+`feat(welcome): Add the language picker`. The hooks check the staged files and the message before each commit; the CI
+runs `npm run verify` and the end-to-end tests on every push and pull request.
+
+## Deploy and rollback
+
+Every push to `main` that passes the checks and the end-to-end tests is published to GitHub Pages by the CI, and the
+`@smoke` tests then run against the published page. To roll back, revert the commit (`git revert <sha>`) and push: the
+CI publishes the previous version.
+
+## License
+
+[MIT](LICENSE)
