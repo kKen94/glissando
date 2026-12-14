@@ -1,0 +1,10 @@
+/* The app's build: only the code that ships, without Node's types, so a Node API in the app does not compile. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/app",
+    "types": []
+  },
+  "files": ["src/main.ts"],
+  "include": ["src/**/*.d.ts"]
+}

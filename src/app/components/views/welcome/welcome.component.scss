@@ -1,0 +1,177 @@
+// The welcome screen of the 2026-12-11 prototype: one column on phones, the glissando across the window from 960 px.
+
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.top {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 20px;
+}
+
+.language {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line, #e5e3eb);
+  border-radius: 999px;
+  background: var(--bg, #fff);
+  font-size: 15px;
+  font-weight: 600;
+
+  &:focus-within {
+    outline: 2px solid var(--focus, #1f6feb);
+    outline-offset: 2px;
+  }
+}
+
+.language-icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+}
+
+// The native menu covers the whole pill: a tap anywhere on it opens the phone's own picker.
+.language-menu {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.welcome {
+  flex: 1;
+  width: 100%;
+  max-width: var(--column, 560px);
+  margin: 0 auto;
+  padding: 8px 20px 40px;
+}
+
+.hero {
+  display: block;
+  width: calc(100% + 40px);
+  height: auto;
+  margin: 0 -20px;
+  overflow: visible;
+
+  &[data-hero='desktop'] {
+    display: none;
+  }
+}
+
+.staff {
+  fill: none;
+  stroke: var(--ink, #17161c);
+  stroke-opacity: 0.13;
+  stroke-width: 1.5;
+}
+
+.glissando {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 1.5s 0.15s cubic-bezier(0.3, 0.7, 0.3, 1) forwards;
+}
+
+.face {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) forwards;
+  animation-delay: calc(0.35s + var(--order, 0) * 0.17s);
+
+  circle {
+    stroke: var(--bg, #fff);
+    stroke-width: 4;
+  }
+}
+
+.word {
+  margin: 10px 0 12px;
+  font-size: clamp(46px, 14vw, 58px);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.lead {
+  margin: 0;
+  font-size: 18px;
+}
+
+@media (width >= 960px) {
+  .top {
+    padding: 20px 40px;
+  }
+
+  .welcome {
+    max-width: 1100px;
+    padding: 10px 40px 56px;
+  }
+
+  .hero {
+    &[data-hero='phone'] {
+      display: none;
+    }
+
+    &[data-hero='desktop'] {
+      display: block;
+      width: min(100vw, 1500px);
+      margin: 4px 0 0 calc(50% - min(50vw, 750px));
+    }
+  }
+
+  .face circle {
+    stroke-width: 6;
+  }
+
+  .word {
+    margin: 14px 0 16px;
+    font-size: 104px;
+  }
+
+  .lead {
+    max-width: 620px;
+    font-size: 21px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glissando {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+
+  .face {
+    opacity: 1;
+    animation: none;
+  }
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

@@ -1,0 +1,24 @@
+# Dependencies and build output
+node_modules/
+dist/
+out-tsc/
+.angular/
+coverage/
+*.tsbuildinfo
+
+# Test reports
+playwright-report/
+test-results/
+blob-report/
+
+# Local environment: a secret or personal value goes in .env, which stays out of git
+.env
+.env.*
+
+# Editors and operating system
+.idea/
+.vscode/
+.DS_Store
+
+# Logs
+*.log

@@ -1,0 +1,8 @@
+/* The unit tests: the app and its specs, as Vitest compiles them through the Angular plugin. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/spec"
+  },
+  "include": ["src/**/*.ts"]
+}

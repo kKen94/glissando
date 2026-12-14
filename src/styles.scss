@@ -1,0 +1,49 @@
+// The palette of the 2026-12-11 prototype: light and dark follow the system, through light-dark().
+:root {
+  --bg: light-dark(#fff, #121117);
+  --ink: light-dark(#17161c, #f3f2f7);
+  --mute: light-dark(#605e6c, #aba8ba);
+  --line: light-dark(#e5e3eb, #2d2b36);
+  --card: light-dark(#f4f3f7, #1c1b23);
+  --focus: light-dark(#1f6feb, #8ab4ff);
+  --column: 560px;
+
+  color-scheme: light dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+body {
+  margin: 0;
+  background: var(--bg, #fff);
+  color: var(--ink, #17161c);
+  font:
+    16px/1.5 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+// Hidden on screen, still read by screen readers.
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus, #1f6feb);
+  outline-offset: 2px;
+}
