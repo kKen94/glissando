@@ -361,7 +361,7 @@ code {
 // The steps of the key.
 .steps {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -370,14 +370,14 @@ code {
 .step {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
-  gap: 12px;
-  padding: 16px 16px 16px 14px;
+  gap: 14px;
+  padding: 18px 18px 20px 16px;
   border-radius: 20px;
   background: var(--card);
+}
 
-  p {
-    margin: 4px 0 12px;
-  }
+.step-text {
+  margin: 4px 0 14px;
 }
 
 .step-number {
@@ -403,7 +403,7 @@ code {
 }
 
 .step .step-note {
-  margin: 10px 0 0;
+  margin: 14px 0 0;
   color: var(--mute);
 }
 
@@ -413,9 +413,9 @@ code {
     'field button'
     'value value';
   grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 10px;
+  gap: 6px 12px;
   align-items: center;
-  padding: 8px 0 12px;
+  padding: 12px 0 14px;
   border-top: 1px solid var(--line);
 
   small {
@@ -472,7 +472,7 @@ code {
 // Fields.
 .label {
   display: block;
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-size: 15px;
   font-weight: 600;
 }
@@ -495,7 +495,7 @@ code {
 .add-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
 
   // A Client ID needs the whole width, even in a narrow column: its button goes below it.
@@ -1144,8 +1144,45 @@ input[type='range'] {
   }
 
   .steps {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
+  }
+
+  .step {
+    gap: 22px;
+    padding: 26px 30px 28px 26px;
+    border-radius: 24px;
+  }
+
+  // A step on one row: its words on the left, what to click or copy on the right.
+  .step-body {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 40px;
+    align-items: start;
+  }
+
+  .step-text {
+    margin: 3px 0 0;
+    font-size: 17px;
+  }
+
+  .step-controls > .copy-row:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  // The button beside its value, the field's name above it.
+  .copy-row {
+    grid-template-areas:
+      'field button'
+      'value button';
+    row-gap: 4px;
+    padding: 14px 0;
+  }
+
+  .step .add-row.stacked .outline-button {
+    justify-self: start;
+    padding: 0 22px;
   }
 
   .genre-layout {
