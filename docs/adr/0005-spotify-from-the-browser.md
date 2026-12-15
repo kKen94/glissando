@@ -28,7 +28,8 @@ Option 1: the only one that works for everyone today without a server.
 ## Consequences
 
 - The page asks for one permission, `playlist-modify-private`: creating a private playlist and adding its songs.
-  **Changed by ADR 0006:** a second one, `user-top-read`, for what the person plays most.
+  **Changed by ADR 0006:** two more, `user-top-read` and `user-library-read`, for what the person plays most and the
+  songs they like.
 - The key and the session stay in the browser's local storage, the sign-in in progress in its session storage. A session
   belongs to the key it was made with: with another key, the person signs in again.
 - A key that arrives in a link (`#key=…`) is taken, and removed from the address at once.

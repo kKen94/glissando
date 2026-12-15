@@ -8,9 +8,11 @@
 
 A person who connects Spotify was still asked which music they like, though Spotify knows. The Web API gives the artists
 and the songs a person plays most (`/me/top/artists`, `/me/top/tracks`), over the last weeks, months and year, up to 50
-for each, with the permission `user-top-read`. An artist may come with its genres, but the documented artist object no
-longer lists them, so the page cannot count on them. The sound of a person's own songs would come from ReccoBeats, and
-the Developer Terms forbid transferring Spotify Content to third parties (IV.2.5).
+for each, with the permission `user-top-read`; and the songs a person saved with the heart, their Liked Songs
+(`/me/tracks`, 50 to a request, with the permission `user-library-read`; still available after Spotify's February 2026
+changes, checked on 2026-12-15). An artist may come with its genres, but the documented artist object no longer lists
+them, so the page cannot count on them. The sound of a person's own songs would come from ReccoBeats, and the Developer
+Terms forbid transferring Spotify Content to third parties (IV.2.5).
 
 ## Options
 
@@ -27,12 +29,16 @@ Option 1: it uses what Spotify knows without sending it anywhere.
 
 ## Consequences
 
-- The page asks for two permissions, `playlist-modify-private` and `user-top-read`. Before connecting, the key screen
-  and a friend's welcome say what is read and that it stays in the browser (Developer Terms V.4, consent).
-- A session made before this change lacks `user-top-read`: the genres and the playlist ask for it with one button, which
-  signs in again. The permissions a token was given are kept from Spotify's `scope`.
-- The listening is read once per connection: six calls, three periods for the artists and three for the songs, within 20
-  seconds. Past that, or on any failure, the page goes on without it and offers to try again.
+- The page asks for three permissions, `playlist-modify-private`, `user-top-read` and `user-library-read` (the last one
+  added on 2026-12-15). Before connecting, the key screen and a friend's welcome say what is read and that it stays in
+  the browser (Developer Terms V.4, consent).
+- A session made before this change lacks `user-top-read` or `user-library-read`: the genres and the playlist ask for
+  them with one button, which signs in again. The permissions a token was given are kept from Spotify's `scope`.
+- The listening is read once per connection, within 20 seconds: six calls, three periods for the artists and three for
+  the songs, and the Liked Songs, four requests at a time, at most the first 2,000 Spotify lists (40 calls). Each liked
+  song counts toward the families as much as the last of the most played (`LIKED_WEIGHT`): a person likes many songs,
+  and together they must not drown what the person plays most. Past that, or on any failure, the page goes on without it
+  and offers to try again.
 - What is read stays in memory, never in storage (Developer Terms IV.3.1): a reload reads it again, and disconnecting
   forgets it at once.
 - The families read are applied only while the person has picked nothing; once they pick, the families wait for "Use

@@ -1,3 +1,4 @@
+export * from './async.helper';
 export * from './atlas.helper';
 export * from './details.helper';
 export * from './duration.helper';

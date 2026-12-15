@@ -117,7 +117,16 @@ test.describe('Given a playlist saved in Spotify', () => {
     expect(spotify.saved.flat()).toHaveLength(20);
     // One search per song: the look-up started by the playlist and the one before the save do not repeat each other.
     // The listening is read once, three periods for the artists and three for the songs.
-    expect(spotify.hits).toEqual({ authorize: 1, token: 1, me: 1, topArtists: 3, topTracks: 3, search: 20, create: 1 });
+    expect(spotify.hits).toEqual({
+      authorize: 1,
+      token: 1,
+      me: 1,
+      topArtists: 3,
+      topTracks: 3,
+      liked: 1,
+      search: 20,
+      create: 1,
+    });
     expect(problems).toEqual([]);
   });
 
@@ -164,6 +173,7 @@ test.describe('Given a playlist saved in Spotify', () => {
     await expect(page.getByTestId('listening-picked')).toBeVisible();
     expect(spotify.hits.authorize).toBe(1);
     expect(spotify.hits.topArtists).toBe(3);
+    expect(spotify.hits.liked).toBe(1);
     expect(problems).toEqual([]);
   });
 });

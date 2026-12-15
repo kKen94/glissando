@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { comparableTitle, familiesOfGenre, listeningOf, rankWeight } from '@helpers';
-import type { AtlasSong, FamilyId, TopArtist } from '@models';
+import type { AtlasSong, FamilyId, ListenedTrack, ListeningTaste, TopArtist } from '@models';
 
 const song = (title: string, artist: string, families: FamilyId[]): AtlasSong => ({
   title,
@@ -22,6 +22,14 @@ const ATLAS = [
 /** Artists known only by the genres Spotify gives them. */
 const artists = (...genres: string[][]): TopArtist[] =>
   genres.map((list, index) => ({ name: `A${index}`, genres: list }));
+
+/** The taste of a listening, from the most played of each period and the liked songs. */
+const tasteOf = (
+  artists: readonly (readonly TopArtist[])[],
+  tracks: readonly (readonly ListenedTrack[])[],
+  songs: readonly AtlasSong[],
+  liked: readonly ListenedTrack[] = [],
+): ListeningTaste => listeningOf({ artists, tracks, liked }, songs);
 
 describe('Given the genres Spotify gives an artist', () => {
   it.each([
@@ -77,7 +85,7 @@ describe('Given the title of a song', () => {
 
 describe('Given the artists and songs a person plays most', () => {
   it('Then the families come from the genres and the songs of each artist, counted by place over the periods', () => {
-    const taste = listeningOf(
+    const taste = tasteOf(
       [[{ name: 'Radiohead', genres: ['alternative rock', 'art rock'] }], [{ name: 'Daft Punk', genres: ['electro'] }]],
       [],
       ATLAS,
@@ -89,11 +97,11 @@ describe('Given the artists and songs a person plays most', () => {
   });
 
   it('Then an artist without genres gets the families of their songs in the atlas', () => {
-    expect(listeningOf([[{ name: 'Lucio Dalla', genres: [] }]], [], ATLAS).families).toEqual(['songwriters']);
+    expect(tasteOf([[{ name: 'Lucio Dalla', genres: [] }]], [], ATLAS).families).toEqual(['songwriters']);
   });
 
   it('Then a song played matches the atlas without the words of its version, and only by its own artist', () => {
-    const taste = listeningOf(
+    const taste = tasteOf(
       [],
       [
         [
@@ -111,22 +119,47 @@ describe('Given the artists and songs a person plays most', () => {
   });
 
   it('Then at most three families are kept, the strongest, with ties in the order of the families', () => {
-    expect(listeningOf([artists(['jazz'], ['metal'], ['rock'], ['pop'], ['blues'])], [], []).families).toEqual([
+    expect(tasteOf([artists(['jazz'], ['metal'], ['rock'], ['pop'], ['blues'])], [], []).families).toEqual([
       'jazz',
       'metal',
       'rock',
     ]);
-    expect(listeningOf([artists(['jazz']), artists(['rock'])], [], []).families).toEqual(['rock', 'jazz']);
+    expect(tasteOf([artists(['jazz']), artists(['rock'])], [], []).families).toEqual(['rock', 'jazz']);
   });
 
   it('Then a family with too small a share of the listening is left out', () => {
     const many = artists(...Array.from({ length: 9 }, () => ['rock']), ['jazz']);
 
-    expect(listeningOf([many], [], []).families).toEqual(['rock']);
+    expect(tasteOf([many], [], []).families).toEqual(['rock']);
+  });
+
+  it('Then a liked song counts too: its artists, and its song of the atlas with its families', () => {
+    const taste = tasteOf([], [], ATLAS, [
+      { title: 'Caruso', artists: ['Lucio Dalla'] },
+      { title: 'Grande grande grande', artists: ['Mina'] },
+    ]);
+
+    expect(taste.songs).toEqual(new Set(['Caruso — Lucio Dalla']));
+    expect(taste.artists).toEqual(new Set(['luciodalla', 'mina']));
+    expect(taste.families).toEqual(['songwriters']);
+  });
+
+  it('Then a liked song weighs as little as the last of the most played', () => {
+    const taste = tasteOf([[{ name: 'Radiohead', genres: ['art rock'] }]], [], ATLAS, [
+      { title: 'One More Time', artists: ['Daft Punk'] },
+    ]);
+
+    expect(taste.songs).toEqual(new Set(['One More Time — Daft Punk']));
+    expect(taste.families).toEqual(['rock']);
+    const nine = Array.from({ length: 9 }, () => ({ title: 'One More Time', artists: ['Daft Punk'] }));
+    expect(tasteOf([[{ name: 'Radiohead', genres: ['art rock'] }]], [], ATLAS, nine).families).toEqual([
+      'rock',
+      'electronic',
+    ]);
   });
 
   it('Then listening the page knows nothing of gives no families, and a name of no letters is no artist', () => {
-    const taste = listeningOf(
+    const taste = tasteOf(
       [[{ name: '!!!', genres: ['indie italiano'] }]],
       [[{ title: 'X', artists: ['', 'Mina'] }]],
       ATLAS,

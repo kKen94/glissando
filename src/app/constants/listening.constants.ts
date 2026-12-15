@@ -9,6 +9,19 @@ export const TOP_RANGES = ['short_term', 'medium_term', 'long_term'] as const sa
  */
 export const TOP_LIMIT = 50;
 
+/**
+ * How a person's Liked Songs are read: 50 to a request, the most Spotify gives, four requests at a time, and at most the
+ * first 2,000 Spotify lists, in 40 requests. They say which artists a person likes and which songs they know already;
+ * past 2,000 each song says little more, and every request counts against the key's quota.
+ */
+export const LIKED_READ = { page: 50, max: 2_000, concurrency: 4 } as const;
+
+/**
+ * How much a liked song counts toward the families: as much as the last of the most played. A person likes many songs,
+ * so each one alone says little, and together they do not drown what the person plays most.
+ */
+export const LIKED_WEIGHT = 1 / TOP_LIMIT;
+
 /** The longest the whole reading of a person's listening may take: past it, the page goes on without it. */
 export const LISTENING_BUDGET_MS = 20_000;
 

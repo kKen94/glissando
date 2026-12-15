@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, from, timeout } from 'rxjs';
 
-import { LISTENING_BUDGET_MS, TOP_RANGES, TOP_SCOPE } from '@constants';
+import { LISTENING_BUDGET_MS, LISTENING_SCOPES, TOP_RANGES } from '@constants';
 import { listeningOf } from '@helpers';
 import type { ListeningRead, ListeningState, ListeningTaste } from '@models';
 
@@ -10,8 +10,8 @@ import { SpotifyApiService } from './spotify-api.service';
 import { SpotifyAuthService } from './spotify-auth.service';
 
 /**
- * The artists and songs a person plays most on Spotify, read once per connection, and what the page understands from
- * them: the genres to pick for them and the songs to prefer. Nothing of it is stored or sent anywhere: it lives in
+ * The artists and songs a person plays most on Spotify and the songs they like, read once per connection, and what the
+ * page understands from them: the genres to pick for them and the songs to prefer. Nothing of it is stored or sent anywhere: it lives in
  * memory while the page is open (ADR 0006).
  */
 @Injectable({ providedIn: 'root' })
@@ -27,7 +27,7 @@ export class ListeningService {
     if (!this.auth.connected()) {
       return 'off';
     }
-    if (!this.auth.granted(TOP_SCOPE)) {
+    if (!LISTENING_SCOPES.every(scope => this.auth.granted(scope))) {
       return 'needsPermission';
     }
     const read = this.read();
@@ -76,9 +76,11 @@ export class ListeningService {
       const reading = Promise.all([
         Promise.all(TOP_RANGES.map(range => this.api.topArtists(range))),
         Promise.all(TOP_RANGES.map(range => this.api.topTracks(range))),
+        this.api.likedTracks(),
       ]);
-      const [artists, tracks] = await firstValueFrom(from(reading).pipe(timeout(LISTENING_BUDGET_MS)));
-      this.settle(connection, { connection, status: 'ready', taste: listeningOf(artists, tracks, this.atlas.songs) });
+      const [artists, tracks, liked] = await firstValueFrom(from(reading).pipe(timeout(LISTENING_BUDGET_MS)));
+      const taste = listeningOf({ artists, tracks, liked }, this.atlas.songs);
+      this.settle(connection, { connection, status: 'ready', taste });
     } catch {
       // Any failure fails the whole reading: half of a person's listening would pick their genres wrong.
       this.settle(connection, { connection, status: 'failed' });

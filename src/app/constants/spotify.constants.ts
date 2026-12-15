@@ -15,14 +15,18 @@ export const SPOTIFY_API_URL = 'https://api.spotify.com/v1';
 /** Where a song or a playlist opens: the Spotify web player, which hands over to the app when it is installed. */
 export const SPOTIFY_OPEN_URL = 'https://open.spotify.com';
 
-/** The permission to read the artists and songs a person plays most. */
-export const TOP_SCOPE = 'user-top-read';
+/**
+ * The permissions the reading of a person's listening needs: to read the artists and songs they play most, and the songs
+ * they saved with the heart, their Liked Songs. Without all of them, the page asks again.
+ */
+export const LISTENING_SCOPES = ['user-top-read', 'user-library-read'] as const;
 
 /**
  * The permissions the page asks for: to create private playlists, and to read the artists and songs a person plays
- * most, which choose genres and songs for them in this browser only (ADR 0006). Searching the catalog needs none.
+ * most and the songs they like, which choose genres and songs for them in this browser only (ADR 0006). Searching the
+ * catalog needs none.
  */
-export const SPOTIFY_SCOPES = ['playlist-modify-private', TOP_SCOPE] as const;
+export const SPOTIFY_SCOPES = ['playlist-modify-private', ...LISTENING_SCOPES] as const;
 
 /** The values a person copies into Spotify's "Create app" form; the description is translated. */
 export const SPOTIFY_APP_NAME = 'Glissando';

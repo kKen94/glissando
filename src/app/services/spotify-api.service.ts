@@ -2,17 +2,27 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, timeout, timer } from 'rxjs';
 
-import { ADD_BATCH, RETRY_LIMIT, SEARCH_RESULTS, SPOTIFY_API_URL, SPOTIFY_TIMEOUT_MS, TOP_LIMIT } from '@constants';
-import { coverOf, isList, isRecord, sameArtist, stringsOf } from '@helpers';
 import {
+  ADD_BATCH,
+  LIKED_READ,
+  RETRY_LIMIT,
+  SEARCH_RESULTS,
+  SPOTIFY_API_URL,
+  SPOTIFY_TIMEOUT_MS,
+  TOP_LIMIT,
+} from '@constants';
+import { coverOf, isList, isRecord, mapLimited, sameArtist, stringsOf } from '@helpers';
+import {
+  type ListenedTrack,
+  type ListenedTrackItem,
   type SavedPlaylist,
+  type SavedTracksResponse,
   type SearchResponse,
   SpotifyError,
   type SpotifyTrack,
   type TopArtist,
   type TopArtistsResponse,
   type TopRange,
-  type TopTrack,
   type TopTracksResponse,
   type TrackItem,
 } from '@models';
@@ -20,8 +30,8 @@ import {
 import { SpotifyAuthService } from './spotify-auth.service';
 
 /**
- * The calls to Spotify's Web API the page makes: search a song, read the artists and songs a person plays most, and
- * save a playlist. Every call carries the person's token, refreshed once if Spotify refuses it, and waits when Spotify
+ * The calls to Spotify's Web API the page makes: search a song, read the artists and songs a person plays most and the
+ * songs they like, and save a playlist. Every call carries the person's token, refreshed once if Spotify refuses it, and waits when Spotify
  * asks to slow down.
  */
 @Injectable({ providedIn: 'root' })
@@ -67,15 +77,29 @@ export class SpotifyApiService {
    * @returns The songs, each with its artists; one without a title is left out.
    * @throws {SpotifyError} When Spotify refuses or does not answer, or answers without a list.
    */
-  async topTracks(range: TopRange): Promise<readonly TopTrack[]> {
+  async topTracks(range: TopRange): Promise<readonly ListenedTrack[]> {
     const response = await this.call<TopTracksResponse>('GET', `${SPOTIFY_API_URL}/me/top/tracks`, {
       params: { time_range: range, limit: String(TOP_LIMIT) },
     });
-    return this.itemsOf(response.items).flatMap(item =>
-      typeof item.name === 'string' && item.name !== ''
-        ? [{ title: item.name, artists: stringsOf((item.artists ?? []).map(artist => artist.name)) }]
-        : [],
-    );
+    return this.itemsOf(response.items).flatMap(item => this.listened(item));
+  }
+
+  /**
+   * The songs a person likes, their Liked Songs, as Spotify lists them: the first page says how many there are, and
+   * the pages after it are read a few at a time, up to {@link LIKED_READ}'s limit.
+   *
+   * @returns The songs, each with its artists; one without a title, or an item without its song, is left out.
+   * @throws {SpotifyError} When Spotify refuses or does not answer, or answers a page without a list.
+   */
+  async likedTracks(): Promise<readonly ListenedTrack[]> {
+    const first = await this.likedPage(0);
+    const total = Math.min(first.total, LIKED_READ.max);
+    const offsets: number[] = [];
+    for (let offset = LIKED_READ.page; offset < total; offset += LIKED_READ.page) {
+      offsets.push(offset);
+    }
+    const pages = await mapLimited(offsets, LIKED_READ.concurrency, offset => this.likedPage(offset));
+    return [first, ...pages].flatMap(page => page.tracks);
   }
 
   /**
@@ -98,6 +122,23 @@ export class SpotifyApiService {
       });
     }
     return { name, url: playlist.external_urls?.spotify ?? '', count: uris.length };
+  }
+
+  /** One page of the Liked Songs, with how many there are in all: none when Spotify does not say. */
+  private async likedPage(offset: number): Promise<{ total: number; tracks: readonly ListenedTrack[] }> {
+    const response = await this.call<SavedTracksResponse>('GET', `${SPOTIFY_API_URL}/me/tracks`, {
+      params: { limit: String(LIKED_READ.page), offset: String(offset) },
+    });
+    const tracks = this.itemsOf(response.items).flatMap(item => (item.track ? this.listened(item.track) : []));
+    const total = typeof response.total === 'number' && Number.isFinite(response.total) ? response.total : 0;
+    return { total, tracks };
+  }
+
+  /** A song of an answer about the person's listening, with its artists; none when it has no title. */
+  private listened(item: ListenedTrackItem): ListenedTrack[] {
+    return typeof item.name === 'string' && item.name !== ''
+      ? [{ title: item.name, artists: stringsOf((item.artists ?? []).map(artist => artist.name)) }]
+      : [];
   }
 
   /** The list of an answer: an answer without one is a broken answer, never an empty list. */

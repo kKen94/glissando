@@ -1,13 +1,24 @@
 import type { FamilyId } from './genre.model';
+import type { ListenedTrack, TopArtist } from './spotify-api.model';
+
+/** What Spotify said of a person's listening: the most played of each period, and the songs they like. */
+export interface SpotifyListening {
+  /** The most played artists of each period, best first. */
+  readonly artists: readonly (readonly TopArtist[])[];
+  /** The most played songs of each period, best first. */
+  readonly tracks: readonly (readonly ListenedTrack[])[];
+  /** The songs they like, as Spotify lists them. */
+  readonly liked: readonly ListenedTrack[];
+}
 
 /**
  * What the page understood from the artists and songs a person plays most on Spotify. It is kept in memory only, while
  * the page is open, and never leaves the browser.
  */
 export interface ListeningTaste {
-  /** The comparable names of the artists they play most, and of the artists of the songs they play most. */
+  /** The comparable names of the artists they play most, and of the artists of the songs they play most or like. */
   readonly artists: ReadonlySet<string>;
-  /** The keys of the songs of the atlas among the ones they play most. */
+  /** The keys of the songs of the atlas among the ones they play most or like. */
   readonly songs: ReadonlySet<string>;
   /** The families their listening points to, strongest first; empty when none of it is known to the page. */
   readonly families: readonly FamilyId[];

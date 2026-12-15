@@ -3,7 +3,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SPOTIFY_API_URL } from '@constants';
+import { LIKED_READ, SPOTIFY_API_URL } from '@constants';
 import { SpotifyError } from '@models';
 import { SpotifyApiService } from '@services';
 
@@ -289,6 +289,93 @@ describe('Given the calls to Spotify', () => {
       const refused = api.topTracks('medium_term');
       (await nextRequest(top('tracks'))).flush({ error: { status: 403 } }, { status: 403, statusText: 'Forbidden' });
       await expect(refused).rejects.toEqual(new SpotifyError('notAllowed'));
+    });
+  });
+
+  describe('When the liked songs are read', () => {
+    const LIKED = (request: HttpRequest<unknown>): boolean => request.url === `${SPOTIFY_API_URL}/me/tracks`;
+    const page =
+      (offset: number) =>
+      (request: HttpRequest<unknown>): boolean =>
+        LIKED(request) && request.params.get('offset') === String(offset);
+    const song = (title: string, artist: string): object => ({ track: { name: title, artists: [{ name: artist }] } });
+
+    /** Answers the pages after the first as they are asked, and returns the offsets asked and the most at once. */
+    const answerPages = async (pages: number, total: number): Promise<{ offsets: number[]; most: number }> => {
+      const http = TestBed.inject(HttpTestingController);
+      const offsets: number[] = [];
+      let most = 0;
+      while (offsets.length < pages) {
+        await vi.waitFor(() => {
+          const asked = http.match(LIKED);
+          if (asked.length === 0) {
+            throw new Error('Not sent yet');
+          }
+          most = Math.max(most, asked.length);
+          for (const request of asked) {
+            offsets.push(Number(request.request.params.get('offset')));
+            request.flush({ total, items: [] });
+          }
+        });
+      }
+      return { offsets, most };
+    };
+
+    it('Then the first page says how many there are, and the pages after it are read too', async () => {
+      expect.assertions(3);
+
+      const read = connectedApi().likedTracks();
+      const first = await nextRequest(page(0));
+      expect(first.request.params.get('limit')).toBe('50');
+      first.flush({ total: 120, items: [song('Caruso', 'Lucio Dalla'), { track: null }, {}, { track: { name: '' } }] });
+      (await nextRequest(page(50))).flush({ total: 120, items: [song('Creep', 'Radiohead')] });
+      const last = await nextRequest(page(100));
+      expect(last.request.headers.get('Authorization')).toBe('Bearer access');
+      last.flush({ total: 120, items: [{ track: { name: 'Alone' } }] });
+
+      expect(await read).toEqual([
+        { title: 'Caruso', artists: ['Lucio Dalla'] },
+        { title: 'Creep', artists: ['Radiohead'] },
+        { title: 'Alone', artists: [] },
+      ]);
+    });
+
+    it('Then a long library is read only up to the limit, a few pages at a time', async () => {
+      expect.assertions(2);
+
+      const read = connectedApi().likedTracks();
+      (await nextRequest(page(0))).flush({ total: 5_000, items: [song('Caruso', 'Lucio Dalla')] });
+      const pages = LIKED_READ.max / LIKED_READ.page - 1;
+      const { offsets, most } = await answerPages(pages, 5_000);
+      await read;
+
+      expect(offsets.sort((a, b) => a - b)).toEqual(
+        Array.from({ length: pages }, (_, index) => (index + 1) * LIKED_READ.page),
+      );
+      expect(most).toBeLessThanOrEqual(LIKED_READ.concurrency);
+    });
+
+    it('Then an answer that does not say how many there are is read as one page', async () => {
+      expect.assertions(1);
+
+      const read = connectedApi().likedTracks();
+      (await nextRequest(page(0))).flush({ total: 'many', items: [song('Caruso', 'Lucio Dalla')] });
+
+      expect(await read).toEqual([{ title: 'Caruso', artists: ['Lucio Dalla'] }]);
+    });
+
+    it('Then a page refused or without a list fails the reading, with its reason', async () => {
+      expect.assertions(2);
+
+      const api = connectedApi();
+      const refused = api.likedTracks();
+      (await nextRequest(page(0))).flush({ total: 60, items: [] });
+      (await nextRequest(page(50))).flush({ error: { status: 403 } }, { status: 403, statusText: 'Forbidden' });
+      await expect(refused).rejects.toEqual(new SpotifyError('notAllowed'));
+
+      const broken = api.likedTracks();
+      (await nextRequest(page(0))).flush({ total: 10 });
+      await expect(broken).rejects.toEqual(new SpotifyError('unavailable'));
     });
   });
 });

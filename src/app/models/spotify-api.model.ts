@@ -28,10 +28,16 @@ export interface TopArtist {
   readonly genres: readonly string[];
 }
 
-/** A song among a person's most played. */
-export interface TopTrack {
+/** A song of a person's listening: among the ones they play most, or among the ones they like. */
+export interface ListenedTrack {
   readonly title: string;
   readonly artists: readonly string[];
+}
+
+/** A song in Spotify's answers about a person's listening, as far as the page reads it. */
+export interface ListenedTrackItem {
+  readonly name?: unknown;
+  readonly artists?: readonly { readonly name?: unknown }[];
 }
 
 /** What Spotify answers for a person's most played artists, as far as the page reads it. */
@@ -41,7 +47,16 @@ export interface TopArtistsResponse {
 
 /** What Spotify answers for a person's most played songs, as far as the page reads it. */
 export interface TopTracksResponse {
-  readonly items?: readonly { readonly name?: unknown; readonly artists?: readonly { readonly name?: unknown }[] }[];
+  readonly items?: readonly ListenedTrackItem[];
+}
+
+/**
+ * What Spotify answers for a page of a person's Liked Songs, as far as the page reads it: how many they have in all,
+ * and the songs of the page. An item may come without its song, when Spotify no longer has it.
+ */
+export interface SavedTracksResponse {
+  readonly total?: unknown;
+  readonly items?: readonly { readonly track?: ListenedTrackItem | null }[];
 }
 
 /** A song of Spotify's search answer, as far as the page reads it. */

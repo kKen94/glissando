@@ -50,7 +50,7 @@ describe('Given the connection to Spotify', () => {
   });
 
   describe('When the person connects', () => {
-    it('Then the page leaves for Spotify with the key, the Redirect URI, the two permissions and a PKCE challenge', async () => {
+    it('Then the page leaves for Spotify with the key, the Redirect URI, the permissions and a PKCE challenge', async () => {
       expect.assertions(9);
 
       localStorage.setItem(STORAGE_KEYS.key, JSON.stringify({ clientId: CLIENT_ID, shared: false }));
@@ -67,7 +67,7 @@ describe('Given the connection to Spotify', () => {
       expect(target.searchParams.get('client_id')).toBe(CLIENT_ID);
       expect(target.searchParams.get('response_type')).toBe('code');
       expect(target.searchParams.get('redirect_uri')).toBe(ROOT);
-      expect(target.searchParams.get('scope')).toBe('playlist-modify-private user-top-read');
+      expect(target.searchParams.get('scope')).toBe('playlist-modify-private user-top-read user-library-read');
       expect(target.searchParams.get('code_challenge_method')).toBe('S256');
       expect(target.searchParams.get('code_challenge')).toBe(challenge);
       expect(target.searchParams.get('state')).toBe(pending['state']);
@@ -127,7 +127,7 @@ describe('Given the connection to Spotify', () => {
       expect((await outcome)?.ok).toBe(true);
       expect(auth.userName()).toBe('');
       // Spotify's consent gives all the permissions asked or none: an answer that does not list them gave them all.
-      expect(auth.scopes()).toEqual(['playlist-modify-private', 'user-top-read']);
+      expect(auth.scopes()).toEqual(['playlist-modify-private', 'user-top-read', 'user-library-read']);
     });
 
     it('Then a permission Spotify did not give is not taken for given', async () => {
@@ -274,7 +274,7 @@ describe('Given the connection to Spotify', () => {
       const kept = auth.accessToken();
       (await nextRequest(TOKEN_URL)).flush({ access_token: 'fresh', expires_in: 0 });
       await kept;
-      expect(auth.scopes()).toEqual(['playlist-modify-private', 'user-top-read']);
+      expect(auth.scopes()).toEqual(['playlist-modify-private', 'user-top-read', 'user-library-read']);
 
       const changed = auth.accessToken();
       (await nextRequest(TOKEN_URL)).flush({ access_token: 'fresher', expires_in: 3600, scope: '' });

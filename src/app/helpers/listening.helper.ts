@@ -1,5 +1,5 @@
-import { FAMILY_HINT, GENRE_FAMILIES, GENRE_WORDS, TOP_LIMIT } from '@constants';
-import type { AtlasSong, FamilyId, ListeningTaste, TopArtist, TopTrack } from '@models';
+import { FAMILY_HINT, GENRE_FAMILIES, GENRE_WORDS, LIKED_WEIGHT, TOP_LIMIT } from '@constants';
+import type { AtlasSong, FamilyId, ListenedTrack, ListeningTaste, SpotifyListening } from '@models';
 
 import { comparableName, songKey } from './atlas.helper';
 import { sameArtist } from './spotify.helper';
@@ -50,21 +50,16 @@ export const comparableTitle = (title: string): string => {
 };
 
 /**
- * What a person's most played artists and songs say, for the atlas: the artists they play, the songs of the atlas
- * among the ones they play, and the families all of it points to. Each artist or song counts by its place and adds up
- * over the periods; an artist's families come from Spotify's genres when it gives any, and from the artist's songs in
- * the atlas, each family once.
+ * What a person's listening says, for the atlas: the artists they play or like, the songs of the atlas among the ones
+ * they play or like, and the families all of it points to. Each of the most played counts by its place and adds up over
+ * the periods, and each liked song counts {@link LIKED_WEIGHT}; an artist's families come from Spotify's genres when it
+ * gives any, and from the artist's songs in the atlas, each family once.
  *
- * @param artists The most played artists of each period, best first.
- * @param tracks The most played songs of each period, best first.
+ * @param listening What Spotify said: the most played of each period and the liked songs.
  * @param songs The songs of the atlas.
  * @returns The taste; its families are empty when none of the listening is known to the page.
  */
-export const listeningOf = (
-  artists: readonly (readonly TopArtist[])[],
-  tracks: readonly (readonly TopTrack[])[],
-  songs: readonly AtlasSong[],
-): ListeningTaste => {
+export const listeningOf = (listening: SpotifyListening, songs: readonly AtlasSong[]): ListeningTaste => {
   const weights = new Map<FamilyId, number>();
   const add = (families: readonly FamilyId[], weight: number): void => {
     for (const family of new Set(families)) {
@@ -76,10 +71,14 @@ export const listeningOf = (
     const name = comparableName(song.artist);
     familiesOfArtist.set(name, [...(familiesOfArtist.get(name) ?? []), ...song.families]);
   }
-  const titles = songs.map(song => ({ song, title: comparableTitle(song.title) }));
+  const byTitle = new Map<string, AtlasSong[]>();
+  for (const song of songs) {
+    const title = comparableTitle(song.title);
+    byTitle.set(title, [...(byTitle.get(title) ?? []), song]);
+  }
 
   const names = new Set<string>();
-  for (const period of artists) {
+  for (const period of listening.artists) {
     period.forEach((artist, rank) => {
       const name = comparableName(artist.name);
       names.add(name);
@@ -87,18 +86,19 @@ export const listeningOf = (
     });
   }
   const listened = new Set<string>();
-  for (const period of tracks) {
-    period.forEach((track, rank) => {
-      track.artists.forEach(artist => names.add(comparableName(artist)));
-      const title = comparableTitle(track.title);
-      for (const candidate of titles) {
-        if (candidate.title === title && track.artists.some(artist => sameArtist(candidate.song.artist, artist))) {
-          listened.add(songKey(candidate.song));
-          add(candidate.song.families, rankWeight(rank));
-        }
+  const meet = (track: ListenedTrack, weight: number): void => {
+    track.artists.forEach(artist => names.add(comparableName(artist)));
+    for (const song of byTitle.get(comparableTitle(track.title)) ?? []) {
+      if (track.artists.some(artist => sameArtist(song.artist, artist))) {
+        listened.add(songKey(song));
+        add(song.families, weight);
       }
-    });
+    }
+  };
+  for (const period of listening.tracks) {
+    period.forEach((track, rank) => meet(track, rankWeight(rank)));
   }
+  listening.liked.forEach(track => meet(track, LIKED_WEIGHT));
   names.delete('');
 
   const total = [...weights.values()].reduce((sum, weight) => sum + weight, 0);
