@@ -4,6 +4,7 @@
   class="sheet"
   data-automation="settings-sheet"
   aria-labelledby="settings-title"
+  (pointerdown)="press($event)"
   (click)="closeOnBackdrop($event)"
 >
   <div class="sheet-body">
@@ -96,6 +97,9 @@
     <section class="section">
       <h3>{{ 'settings.privacy' | translate }}</h3>
       <p>{{ 'settings.privacyText' | translate }}</p>
+      <button type="button" class="link-button" data-automation="legal-open" (click)="legal.open()">
+        {{ 'legal.title' | translate }}
+      </button>
     </section>
 
     <section class="section">
@@ -105,3 +109,5 @@
     </section>
   </div>
 </dialog>
+
+<gls-legal #legal />

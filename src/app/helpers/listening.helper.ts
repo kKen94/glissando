@@ -1,7 +1,7 @@
 import { FAMILY_HINT, GENRE_FAMILIES, GENRE_WORDS, LIKED_WEIGHT, TOP_LIMIT } from '@constants';
 import type { AtlasSong, FamilyId, ListenedTrack, ListeningTaste, SpotifyListening } from '@models';
 
-import { comparableName, songKey } from './atlas.helper';
+import { comparableName } from './atlas.helper';
 import { sameArtist } from './spotify.helper';
 
 /** A text in lower case, without accents, any sign but `&` written as a space, with a space at each end. */
@@ -50,8 +50,19 @@ export const comparableTitle = (title: string): string => {
 };
 
 /**
- * What a person's listening says, for the atlas: the artists they play or like, the songs of the atlas among the ones
- * they play or like, and the families all of it points to. Each of the most played counts by its place and adds up over
+ * A song as the page compares it across sources: its comparable title and one artist, so the same song from Spotify
+ * and from the open data meet even when they write it differently.
+ *
+ * @param title The title.
+ * @param artist One artist.
+ * @returns The pair, such as `creep|radiohead`.
+ */
+export const trackPair = (title: string, artist: string): string =>
+  `${comparableTitle(title)}|${comparableName(artist)}`;
+
+/**
+ * What a person's listening says, for the atlas: the artists they play or like, the songs they play or like, and the
+ * families all of it points to. Each of the most played counts by its place and adds up over
  * the periods, and each liked song counts {@link LIKED_WEIGHT}; an artist's families come from Spotify's genres when it
  * gives any, and from the artist's songs in the atlas, each family once.
  *
@@ -87,10 +98,14 @@ export const listeningOf = (listening: SpotifyListening, songs: readonly AtlasSo
   }
   const listened = new Set<string>();
   const meet = (track: ListenedTrack, weight: number): void => {
-    track.artists.forEach(artist => names.add(comparableName(artist)));
+    track.artists.forEach(artist => {
+      names.add(comparableName(artist));
+      if (comparableName(artist) !== '') {
+        listened.add(trackPair(track.title, artist));
+      }
+    });
     for (const song of byTitle.get(comparableTitle(track.title)) ?? []) {
       if (track.artists.some(artist => sameArtist(song.artist, artist))) {
-        listened.add(songKey(song));
         add(song.families, weight);
       }
     }

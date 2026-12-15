@@ -14,6 +14,7 @@ import {
   ToastService,
 } from '@services';
 
+import { ConsentComponent } from '../shared/consent/consent.component';
 import { IconComponent } from '../shared/icon/icon.component';
 import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.component';
 
@@ -24,7 +25,7 @@ import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.compon
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'screen' },
-  imports: [IconComponent, SpotifyLogoComponent, TranslatePipe],
+  imports: [ConsentComponent, IconComponent, SpotifyLogoComponent, TranslatePipe],
   selector: 'gls-key',
   templateUrl: './key.component.html',
 })

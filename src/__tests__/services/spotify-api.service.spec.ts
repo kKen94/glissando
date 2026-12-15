@@ -1,5 +1,5 @@
 import type { HttpRequest } from '@angular/common/http';
-import { HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, type TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -83,6 +83,36 @@ describe('Given the calls to Spotify', () => {
       (await nextRequest(SEARCH)).flush({ tracks: { items: [item('Sevdaliza'), { uri: 'x' }] } });
 
       expect(await found).toBeNull();
+    });
+
+    it('Then a song with its international code is searched by the code first, and its first result taken', async () => {
+      expect.assertions(2);
+
+      const found = connectedApi().findTrack('Albachiara', 'Vasco Rossi', 'ITB008470507');
+      const byCode = await nextRequest(SEARCH);
+      expect(byCode.request.params.get('q')).toBe('isrc:ITB008470507');
+      // The code names one recording: its artist may be written another way, as here.
+      byCode.flush({ tracks: { items: [item('Vasco')] } });
+
+      expect((await found)?.uri).toBe('spotify:track:Vasco');
+    });
+
+    it('Then a code Spotify does not know falls back to the title, and a malformed code is not sent', async () => {
+      expect.assertions(3);
+
+      const api = connectedApi();
+      const unknown = api.findTrack('Albachiara', 'Vasco Rossi', 'ITB008470507');
+      (await nextRequest(SEARCH)).flush({ tracks: { items: [] } });
+      const byTitle = await nextRequest(SEARCH);
+      expect(byTitle.request.params.get('q')).toBe('track:"Albachiara" artist:"Vasco Rossi"');
+      byTitle.flush({ tracks: { items: [item('Vasco Rossi')] } });
+      expect((await unknown)?.uri).toBe('spotify:track:Vasco Rossi');
+
+      const malformed = api.findTrack('Albachiara', 'Vasco Rossi', 'not a code');
+      const first = await nextRequest(SEARCH);
+      expect(first.request.params.get('q')).toBe('track:"Albachiara" artist:"Vasco Rossi"');
+      first.flush({ tracks: { items: [item('Vasco Rossi')] } });
+      await malformed;
     });
 
     it('Then a result without a link or a cover still counts', async () => {
@@ -376,6 +406,38 @@ describe('Given the calls to Spotify', () => {
       const broken = api.likedTracks();
       (await nextRequest(page(0))).flush({ total: 10 });
       await expect(broken).rejects.toEqual(new SpotifyError('unavailable'));
+    });
+
+    it('Then a reading ended stops its pages: the ones on their way are cancelled, and no other is asked', async () => {
+      expect.assertions(3);
+
+      const stop = new AbortController();
+      const failed = connectedApi()
+        .likedTracks(stop.signal)
+        .catch((error: unknown) => error);
+      const http = TestBed.inject(HttpTestingController);
+      (await nextRequest(page(0))).flush({ total: 500, items: [] });
+      let running: TestRequest[] = [];
+      await vi.waitFor(() => {
+        running = [...running, ...http.match(LIKED)];
+        if (running.length < LIKED_READ.concurrency) {
+          throw new Error('Not sent yet');
+        }
+      });
+
+      stop.abort();
+
+      expect(await failed).toEqual(new SpotifyError('unavailable'));
+      expect(running.map(request => request.cancelled)).toEqual([true, true, true, true]);
+      expect(http.match(LIKED)).toEqual([]);
+    });
+
+    it('Then a reading ended before a call sends nothing', async () => {
+      expect.assertions(1);
+
+      await expect(connectedApi().topTracks('short_term', AbortSignal.abort())).rejects.toEqual(
+        new SpotifyError('unavailable'),
+      );
     });
   });
 });

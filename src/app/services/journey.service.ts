@@ -1,9 +1,21 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { MAX_ARTISTS, NO_MOODS, NO_TASTE, STORAGE_KEYS, TOP_LEVEL } from '@constants';
-import { choiceOfFamilies, genresOf, isDecade, isLyrics, isRecord, levelsOf, stringsOf, toggled } from '@helpers';
+import {
+  choiceOfFamilies,
+  familiesFromListeningOf,
+  genresOf,
+  isDecade,
+  isLyrics,
+  isRecord,
+  levelsOf,
+  stringsOf,
+  toggled,
+  withoutFamilies,
+} from '@helpers';
 import type { Decade, FamilyId, Flow, GenreStyle, Lyrics, Mode, MoodLevels, MoodStep, Taste } from '@models';
 
+import { SpotifyAuthService } from './spotify-auth.service';
 import { SpotifyKeyService } from './spotify-key.service';
 import { StorageService } from './storage.service';
 
@@ -15,6 +27,7 @@ import { StorageService } from './storage.service';
 export class JourneyService {
   private readonly storage = inject(StorageService);
   private readonly key = inject(SpotifyKeyService);
+  private readonly auth = inject(SpotifyAuthService);
   private readonly taste = signal<Taste>(this.loadTaste());
   private readonly moods = signal<Readonly<Record<MoodStep, MoodLevels>>>(this.loadMoods());
   // Read once per visit: a person who makes their first playlist keeps the dots of their first visit until it ends.
@@ -24,6 +37,11 @@ export class JourneyService {
   readonly genres = computed(() => this.taste().genres);
   /** Whether the genres were ever set: see {@link Taste.genresSet}. */
   readonly genresSet = computed(() => this.taste().genresSet);
+  /**
+   * The genres the person picked by hand: the families their listening picked are left out, as they start no radio of
+   * the open services. See {@link Taste.familiesFromListening}.
+   */
+  readonly handPickedGenres = computed(() => withoutFamilies(this.taste().genres, this.taste().familiesFromListening));
   readonly artists = computed(() => this.taste().artists);
   readonly decades = computed(() => this.taste().decades);
   readonly lyrics = computed(() => this.taste().lyrics);
@@ -43,6 +61,15 @@ export class JourneyService {
     return this.mode() === 'atlas' ? 'atlas' : 'spotify';
   });
 
+  constructor() {
+    // What the listening picked goes with the connection: the genres picked by hand stay.
+    effect(() => {
+      if (!this.auth.connected()) {
+        untracked(() => this.forgetListening());
+      }
+    });
+  }
+
   /**
    * Remembers how the person uses the page.
    *
@@ -53,7 +80,7 @@ export class JourneyService {
   }
 
   /**
-   * Picks or drops a whole family of genres.
+   * Picks or drops a whole family of genres, by hand.
    *
    * @param family The family.
    */
@@ -64,7 +91,7 @@ export class JourneyService {
     } else {
       genres[family] = 'all';
     }
-    this.updateTaste({ genres, genresSet: true });
+    this.updateTaste({ genres, genresSet: true, familiesFromListening: this.listenedBut(family) });
   }
 
   /**
@@ -73,11 +100,15 @@ export class JourneyService {
    * @param families The families.
    */
   useFamilies(families: readonly FamilyId[]): void {
-    this.updateTaste({ genres: choiceOfFamilies(families), genresSet: true });
+    this.updateTaste({
+      genres: choiceOfFamilies(families),
+      genresSet: true,
+      familiesFromListening: [...new Set(families)],
+    });
   }
 
   /**
-   * Picks or drops one genre. Picking one in a family taken whole keeps only that genre.
+   * Picks or drops one genre, by hand. Picking one in a family taken whole keeps only that genre.
    *
    * @param family The genre's family.
    * @param style The genre.
@@ -91,7 +122,7 @@ export class JourneyService {
     } else {
       genres[family] = styles;
     }
-    this.updateTaste({ genres, genresSet: true });
+    this.updateTaste({ genres, genresSet: true, familiesFromListening: this.listenedBut(family) });
   }
 
   /**
@@ -178,6 +209,28 @@ export class JourneyService {
     this.storage.remove('session', STORAGE_KEYS.moods);
   }
 
+  /**
+   * Forgets the families the listening picked, as when the person disconnects Spotify. Without the genres picked by
+   * hand, nothing was set: the genres are the person's to pick again, or for the next listening to pick.
+   */
+  private forgetListening(): void {
+    const listened = this.taste().familiesFromListening;
+    if (listened.length > 0) {
+      const genres = withoutFamilies(this.genres(), listened);
+      this.updateTaste({ genres, genresSet: Object.keys(genres).length > 0, familiesFromListening: [] });
+    }
+  }
+
+  /**
+   * The families the listening picked, but one the person just changed by hand.
+   *
+   * @param family The family changed.
+   * @returns The others.
+   */
+  private listenedBut(family: FamilyId): FamilyId[] {
+    return this.taste().familiesFromListening.filter(other => other !== family);
+  }
+
   private updateTaste(change: Partial<Taste>): void {
     this.taste.update(taste => ({ ...taste, ...change }));
     this.storage.write('local', STORAGE_KEYS.taste, this.taste());
@@ -196,6 +249,7 @@ export class JourneyService {
       genres,
       // A taste stored before the mark existed counts as set when it has genres.
       genresSet: value['genresSet'] === true || Object.keys(genres).length > 0,
+      familiesFromListening: familiesFromListeningOf(value['familiesFromListening'], genres),
       artists: stringsOf(value['artists']).slice(0, MAX_ARTISTS),
       decades: decades.filter(isDecade),
       lyrics: stringsOf(value['lyrics']).filter(isLyrics),

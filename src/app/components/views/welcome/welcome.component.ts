@@ -7,6 +7,7 @@ import { toHero } from '@helpers';
 import type { Hero } from '@models';
 import { SpotifyAuthService, SpotifyKeyService, ToastService } from '@services';
 
+import { ConsentComponent } from '../shared/consent/consent.component';
 import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.component';
 
 /**
@@ -19,7 +20,7 @@ import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.compon
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'screen' },
-  imports: [SpotifyLogoComponent, TranslatePipe],
+  imports: [ConsentComponent, SpotifyLogoComponent, TranslatePipe],
   selector: 'gls-welcome',
   styleUrl: './welcome.component.scss',
   templateUrl: './welcome.component.html',

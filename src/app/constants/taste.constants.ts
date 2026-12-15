@@ -5,6 +5,7 @@ export const NO_TASTE: Taste = {
   mode: undefined,
   genres: {},
   genresSet: false,
+  familiesFromListening: [],
   artists: [],
   decades: [],
   lyrics: [],

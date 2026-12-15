@@ -24,8 +24,7 @@
         <label class="label" for="playlist-size">{{ 'playlist.count' | translate }}</label>
         <output for="playlist-size" data-automation="playlist-length">
           {{
-            'playlist.length'
-              | translate: { count: playlist.songs().length, duration: (duration().key | translate: duration().params) }
+            'playlist.length' | translate: { count: count(), duration: (duration().key | translate: duration().params) }
           }}
         </output>
       </div>
@@ -37,7 +36,8 @@
         [max]="sizes.max"
         step="1"
         [value]="playlist.size()"
-        (input)="resize($event)"
+        (input)="pickSize($event)"
+        (change)="resize()"
       />
 
       @if (media.wide()) {
@@ -48,57 +48,86 @@
 
     <div class="songs">
       <div class="preview-head">
-        <h2>{{ 'playlist.preview' | translate }}</h2>
+        <h2 #preview tabindex="-1">{{ 'playlist.preview' | translate }}</h2>
         <gls-spotify-logo [size]="24" [labelled]="true" />
       </div>
-      <ol class="timeline" data-automation="tracks" [style.--from]="band().from" [style.--to]="band().to">
-        @for (planned of playlist.songs(); track planned.key; let index = $index) {
-          <li class="track" [attr.data-automation]="'track-' + index">
-            <a
-              class="track-link"
-              target="_blank"
-              rel="noopener"
-              [href]="planned.link"
-              [attr.aria-label]="labels()[index]"
-            >
-              @if (planned.track?.cover; as cover) {
-                <img class="cover" alt="" width="44" height="44" loading="lazy" [src]="cover" />
-              } @else {
-                <span class="cover" [style.background]="placeholder(planned.song, index)"></span>
-              }
-              <span class="track-text">
-                <b>{{ planned.song.title }}</b>
-                <span>{{ planned.song.artist }}</span>
-                @if (notes()[index]; as note) {
-                  <small [class.familiar]="planned.familiar !== undefined" data-automation="track-note">{{
-                    note
-                  }}</small>
-                }
-              </span>
-            </a>
-            <span class="stage" aria-hidden="true">{{ planned.face }}</span>
-            <button
-              type="button"
-              class="thumb"
-              data-automation="like"
-              [attr.aria-pressed]="planned.liked"
-              [attr.aria-label]="'playlist.like' | translate"
-              (click)="like(index)"
-            >
-              <gls-icon name="thumbUp" />
-            </button>
-            <button
-              type="button"
-              class="thumb"
-              data-automation="change"
-              [attr.aria-label]="'playlist.change' | translate"
-              (click)="change(index)"
-            >
-              <gls-icon name="thumbDown" />
-            </button>
-          </li>
+      @switch (playlist.status()) {
+        @case ('gathering') {
+          <div class="gathering" role="status" data-automation="gathering">
+            <span class="gathering-line" [style.--from]="band().from" [style.--to]="band().to"></span>
+            <p>{{ 'playlist.gathering' | translate }}</p>
+          </div>
         }
-      </ol>
+        @case ('failed') {
+          <div class="hint" role="alert" data-automation="no-songs">
+            <span>{{ 'playlist.noSongs' | translate }}</span>
+            <button type="button" class="outline-button" data-automation="retry" (click)="retry()">
+              {{ 'connect.retry' | translate }}
+            </button>
+          </div>
+        }
+        @default {
+          @if (playlist.withoutAtlas()) {
+            <div class="hint" role="status" data-automation="without-atlas">
+              <span>{{ 'playlist.withoutAtlas' | translate }}</span>
+              <button type="button" class="outline-button" data-automation="retry-atlas" (click)="retry()">
+                {{ 'connect.retry' | translate }}
+              </button>
+            </div>
+          }
+          @if (late(); as sources) {
+            <p class="late" data-automation="late-sources">{{ 'playlist.late' | translate: { sources } }}</p>
+          }
+          <ol class="timeline" data-automation="tracks" [style.--from]="band().from" [style.--to]="band().to">
+            @for (planned of playlist.songs(); track planned.key; let index = $index) {
+              <li class="track" [attr.data-automation]="'track-' + index">
+                <a
+                  class="track-link"
+                  target="_blank"
+                  rel="noopener"
+                  [href]="planned.link"
+                  [attr.aria-label]="labels()[index]"
+                >
+                  @if (planned.track?.cover; as cover) {
+                    <img class="cover" alt="" width="44" height="44" loading="lazy" [src]="cover" />
+                  } @else {
+                    <span class="cover" [style.background]="placeholder(planned.song, index)"></span>
+                  }
+                  <span class="track-text">
+                    <b>{{ planned.song.title }}</b>
+                    <span>{{ planned.song.artist }}</span>
+                    @if (notes()[index]; as note) {
+                      <small [class.familiar]="planned.familiar !== undefined" data-automation="track-note">{{
+                        note
+                      }}</small>
+                    }
+                  </span>
+                </a>
+                <span class="stage" aria-hidden="true">{{ planned.face }}</span>
+                <button
+                  type="button"
+                  class="thumb"
+                  data-automation="like"
+                  [attr.aria-pressed]="planned.liked"
+                  [attr.aria-label]="'playlist.like' | translate"
+                  (click)="like(index)"
+                >
+                  <gls-icon name="thumbUp" />
+                </button>
+                <button
+                  type="button"
+                  class="thumb"
+                  data-automation="change"
+                  [attr.aria-label]="'playlist.change' | translate"
+                  (click)="change(index)"
+                >
+                  <gls-icon name="thumbDown" />
+                </button>
+              </li>
+            }
+          </ol>
+        }
+      }
       @if (!media.wide()) {
         <ng-container [ngTemplateOutlet]="hint" />
       }
@@ -112,7 +141,13 @@
 
 <ng-template #action>
   @if (auth.connected()) {
-    <button type="button" class="button" data-automation="add" [disabled]="busy()" (click)="add()">
+    <button
+      type="button"
+      class="button"
+      data-automation="add"
+      [disabled]="busy() || playlist.status() !== 'ready'"
+      (click)="add()"
+    >
       @if (busy()) {
         {{ 'playlist.adding' | translate }}
       } @else {
@@ -120,7 +155,13 @@
       }
     </button>
   } @else {
-    <button type="button" class="button" data-automation="copy-list" (click)="copy()">
+    <button
+      type="button"
+      class="button"
+      data-automation="copy-list"
+      [disabled]="playlist.status() !== 'ready'"
+      (click)="copy()"
+    >
       {{ 'playlist.copy' | translate }}
     </button>
   }

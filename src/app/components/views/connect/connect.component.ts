@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -6,34 +6,40 @@ import { CONNECT_REASONS, SCREENS } from '@constants';
 import type { ConnectFailure, Screen } from '@models';
 import { JourneyService, ListeningService, SpotifyAuthService, ToastService } from '@services';
 
+import { ConsentComponent } from '../shared/consent/consent.component';
+
 /**
  * Where Spotify's sign-in comes back: the page finishes connecting, starts reading the person's listening, and goes
- * on, or says what went wrong and what the person can do.
+ * on, or says what went wrong and what the person can do. Trying again signs in once more, so the consent line comes
+ * with it.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'screen' },
-  imports: [TranslatePipe],
+  imports: [ConsentComponent, TranslatePipe],
   selector: 'gls-connect',
   template: `
     <main class="main">
       @if (failure(); as reason) {
         <h1 tabindex="-1">{{ 'connect.failed' | translate }}</h1>
         <p class="sub" data-automation="connect-reason">{{ reasons[reason] | translate }}</p>
+        @if (canRetry()) {
+          <gls-consent />
+        }
       } @else {
         <h1 tabindex="-1" aria-live="polite">{{ 'connect.busy' | translate }}</h1>
         <div class="spinner" aria-hidden="true"></div>
       }
     </main>
-    @if (failure(); as reason) {
+    @if (failure()) {
       <div class="bar">
-        @if (reason === 'badKey' || reason === 'notAllowed') {
-          <button type="button" class="button" data-automation="check-key" (click)="checkKey()">
-            {{ 'connect.checkKey' | translate }}
-          </button>
-        } @else {
+        @if (canRetry()) {
           <button type="button" class="button" data-automation="retry" (click)="retry()">
             {{ 'connect.retry' | translate }}
+          </button>
+        } @else {
+          <button type="button" class="button" data-automation="check-key" (click)="checkKey()">
+            {{ 'connect.checkKey' | translate }}
           </button>
         }
         <button type="button" class="link-button" data-automation="without-spotify" (click)="withoutSpotify()">
@@ -52,6 +58,11 @@ export class ConnectComponent {
 
   protected readonly reasons = CONNECT_REASONS;
   protected readonly failure = signal<ConnectFailure | undefined>(undefined);
+  /** Whether signing in again can help: a key or an account Spotify refuses needs the key checked first. */
+  protected readonly canRetry = computed(() => {
+    const reason = this.failure();
+    return reason !== 'badKey' && reason !== 'notAllowed';
+  });
   private returnTo: Screen = SCREENS.genres;
 
   constructor() {

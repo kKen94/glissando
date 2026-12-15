@@ -1,54 +1,72 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { MINUTES_PER_SONG, PLAYLIST_SIZE, SEARCH_CONCURRENCY, SPOTIFY_OPEN_URL, STORAGE_KEYS } from '@constants';
+import { NO_MOODS, PATH, PLAYLIST_SIZE, SEARCH_CONCURRENCY, SPOTIFY_OPEN_URL, STORAGE_KEYS } from '@constants';
 import {
   clampSize,
   comparableName,
-  isFamilyId,
+  hasMood,
   isRecord,
+  levelsOf,
+  pathStops,
+  planPath,
+  radiosOf,
+  replacementFor,
   songFace,
   songKey,
-  stringsOf,
+  storedSources,
+  storedStops,
   strongestFaces,
+  trackPair,
 } from '@helpers';
 import {
   type AtlasSong,
   type Change,
+  type DiscoverySeeds,
   type Familiarity,
-  type FamilyId,
+  type MoodLevels,
+  type MoodStep,
+  type OpenSource,
   type PathRequest,
+  type PathStop,
   type PlannedSong,
+  type PlaylistStatus,
   type SavedPlaylist,
   SpotifyError,
   type SpotifyTrack,
 } from '@models';
 
 import { AtlasService } from './atlas.service';
+import { DiscoveryService } from './discovery.service';
 import { FeedbackService } from './feedback.service';
 import { JourneyService } from './journey.service';
 import { LanguageService } from './language.service';
 import { ListeningService } from './listening.service';
-import { PathService } from './path.service';
 import { SpotifyApiService } from './spotify-api.service';
 import { SpotifyAuthService } from './spotify-auth.service';
 import { StorageService } from './storage.service';
 
 /**
- * The playlist being made: its songs, name and size, the 👍 and 👎 on its songs, and saving it in Spotify. It lasts
- * until the tab closes, so it survives the trip to Spotify's sign-in page.
+ * The playlist being made: its songs, name and size, the 👍 and 👎 on its songs, and saving it in Spotify. Its songs
+ * come from the atlas and from the open services, asked while it is made; it lasts until the tab closes, so it survives
+ * the trip to Spotify's sign-in page.
  */
 @Injectable({ providedIn: 'root' })
 export class PlaylistService {
   private readonly atlas = inject(AtlasService);
+  private readonly discovery = inject(DiscoveryService);
   private readonly journey = inject(JourneyService);
   private readonly feedback = inject(FeedbackService);
-  private readonly path = inject(PathService);
   private readonly api = inject(SpotifyApiService);
   private readonly auth = inject(SpotifyAuthService);
   private readonly language = inject(LanguageService);
   private readonly listening = inject(ListeningService);
   private readonly storage = inject(StorageService);
-  private readonly list = signal<readonly AtlasSong[]>([]);
+  private readonly list = signal<readonly PathStop[]>([]);
+  private readonly state = signal<PlaylistStatus>('idle');
+  private readonly late = signal<readonly OpenSource[]>([]);
+  private readonly atlasMissing = signal(false);
+  /** The moods the playlist was made for: moods picked later change neither its songs nor its name. */
+  private readonly moods = signal<Readonly<Record<MoodStep, MoodLevels>>>({ feel: NO_MOODS, goal: NO_MOODS });
   private readonly madeWithListening = signal(false);
   private readonly tracks = signal<ReadonlyMap<string, SpotifyTrack | null>>(new Map());
   private readonly typedName = signal<string | undefined>(undefined);
@@ -57,9 +75,37 @@ export class PlaylistService {
   private readonly made = signal(new Date());
   private readonly savedPlaylist = signal<SavedPlaylist | undefined>(undefined);
   private lastChange: Change | undefined;
+  /** The songs the playlist is planned from: the atlas once it is in, and {@link known}. */
+  private pool: readonly AtlasSong[] = [];
+  /** Whether the pool has the atlas: until it has, each new plan asks for the atlas again. */
+  private atlasIn = false;
+  /** The songs to plan from besides the atlas: the songs found live; after the page opens again, the list's songs. */
+  private known: readonly AtlasSong[] = [];
+  /** The artists the open services found near the typed ones, as comparable names. */
+  private near: readonly string[] = [];
+  private seed = 0;
+  /** Counts the builds, so a build that ends after a newer one started is dropped. */
+  private builds = 0;
+  /** The songs of the last playlists of this visit, the most recent first: they come back less often. */
+  private recent: readonly (readonly string[])[] = [];
 
   /** How many songs the person asked for. */
   readonly size = signal<number>(PLAYLIST_SIZE.standard);
+
+  /** Where the playlist stands. */
+  readonly status = this.state.asReadonly();
+
+  /** The open services that did not answer in time while the playlist was made. */
+  readonly failedSources = this.late.asReadonly();
+
+  /** Whether the songs were planned without the atlas, which did not download: from fewer songs than usual. */
+  readonly withoutAtlas = this.atlasMissing.asReadonly();
+
+  /** The mood the playlist starts from. */
+  readonly feel = computed(() => this.moods().feel);
+
+  /** The mood the playlist arrives at. */
+  readonly goal = computed(() => this.moods().goal);
 
   /** The playlist saved in Spotify, once it is. */
   readonly saved = this.savedPlaylist.asReadonly();
@@ -69,15 +115,16 @@ export class PlaylistService {
 
   /** The songs, in order. */
   readonly songs = computed<readonly PlannedSong[]>(() => {
-    const request = this.request();
+    const list = this.list();
+    const stops = pathStops(this.feel(), this.goal(), this.size());
     const liked = this.feedback.liked();
     const tracks = this.tracks();
     const taste = this.listening.taste();
-    return this.list().map((song, index) => {
+    return list.map(({ song, approximate, stop }) => {
       const key = songKey(song);
       const track = tracks.get(key);
       let familiar: Familiarity | undefined;
-      if (taste?.songs.has(key)) {
+      if (taste?.songs.has(trackPair(song.title, song.artist))) {
         familiar = 'song';
       } else if (taste?.artists.has(comparableName(song.artist))) {
         familiar = 'artist';
@@ -85,11 +132,13 @@ export class PlaylistService {
       return {
         song,
         key,
-        face: songFace(song.moods, this.path.stop(request, index)),
+        // The stop the song was planned for; while a new size is being planned, the last stop of the new size.
+        face: songFace(song.moods, stops[Math.min(stop, stops.length - 1)] as number[]),
         liked: liked.has(key),
         track,
         link: track?.url ?? `${SPOTIFY_OPEN_URL}/search/${encodeURIComponent(`${song.title} ${song.artist}`)}`,
         familiar,
+        approximate,
       };
     });
   });
@@ -97,26 +146,54 @@ export class PlaylistService {
   /** The name as the person typed it, or the faces of the two moods and the day, such as "😢 → 😌 · 9 Dec". */
   readonly name = computed(() => this.typedName() ?? this.defaultName());
 
-  /** How long the playlist lasts, in minutes, before its songs are known. */
-  readonly minutes = computed(() => this.list().length * MINUTES_PER_SONG);
-
   constructor() {
     this.restore();
+    // What came from Spotify goes with the connection: the songs found there and the link of the playlist saved.
+    effect(() => {
+      if (!this.auth.connected()) {
+        untracked(() => this.forgetSpotify());
+      }
+    });
   }
 
-  /** Plans the playlist from the moods, the tastes, and the person's listening when the page has read it. */
-  build(): void {
-    this.list.set(this.path.plan(this.request()));
-    this.madeWithListening.set(this.listening.taste() !== undefined);
-    this.made.set(new Date());
+  /**
+   * Makes the playlist for the moods picked now: downloads the atlas, asks the open services for new songs near the
+   * typed artists and the genres picked, then plans the way from one mood to the other.
+   *
+   * @returns When the playlist is ready, or failed.
+   */
+  async build(): Promise<void> {
+    const build = ++this.builds;
+    this.remember();
+    this.moods.set({ feel: this.journey.feel(), goal: this.journey.goal() });
+    this.state.set('gathering');
+    this.list.set([]);
     this.savedPlaylist.set(undefined);
     this.lastChange = undefined;
+    // The playlist replaced is forgotten in the browser too: a page opened again meanwhile does not bring it back.
+    this.persist();
+    const [atlasIn, found] = await Promise.all([this.atlasLoaded(), this.discovery.discover(this.seeds())]);
+    if (build !== this.builds) {
+      return;
+    }
+    this.known = found.songs;
+    this.usePool(atlasIn);
+    this.near = found.near;
+    this.late.set(found.failed);
+    this.seed = Date.now() % 2_147_483_647;
+    this.plan();
+    this.madeWithListening.set(this.listening.taste() !== undefined);
+    this.made.set(new Date());
+    this.state.set(this.list().length > 0 ? 'ready' : 'failed');
     this.persist();
   }
 
   /** Forgets the playlist, to make another one. */
   reset(): void {
+    this.builds += 1;
+    this.remember();
     this.list.set([]);
+    this.state.set('idle');
     this.typedName.set(undefined);
     this.size.set(PLAYLIST_SIZE.standard);
     this.savedPlaylist.set(undefined);
@@ -125,13 +202,25 @@ export class PlaylistService {
   }
 
   /**
-   * Changes how many songs the playlist has, and plans it again.
+   * Changes how many songs the playlist has, and plans it again from the same songs. Without the atlas, the songs of
+   * the list are all there is to plan from.
    *
    * @param size The number of songs, kept between the smallest and the largest size.
+   * @returns When the new list is planned.
    */
-  resize(size: number): void {
+  async resize(size: number): Promise<void> {
     this.size.set(clampSize(size));
-    this.build();
+    if (this.state() !== 'ready') {
+      // A build in progress takes the new size when it plans.
+      return;
+    }
+    const build = this.builds;
+    await this.ensurePool();
+    // A playlist made or forgotten while the atlas downloaded is not this one: there is nothing left to plan.
+    if (build === this.builds) {
+      this.plan();
+      this.persist();
+    }
   }
 
   /**
@@ -151,43 +240,52 @@ export class PlaylistService {
    * @returns Whether it is liked now.
    */
   toggleLike(index: number): boolean {
-    const song = this.list()[index];
-    return song ? this.feedback.toggleLike(songKey(song)) : false;
+    const stop = this.list()[index];
+    return stop ? this.feedback.toggleLike(songKey(stop.song)) : false;
   }
 
   /**
-   * Changes a song for the nearest one left, and remembers to leave it out of the next playlists.
+   * Changes a song for the best one left for its place, and remembers to leave it out of the next playlists. A song
+   * nothing can replace stays as it was, liked or not, and is not left out.
    *
-   * @param index The song's place.
-   * @returns Whether another song took its place.
+   * @param index The song's place, when the person taps it.
+   * @returns Whether the song left the list.
    */
-  change(index: number): boolean {
+  async change(index: number): Promise<boolean> {
+    const tapped = this.list()[index];
+    if (!tapped) {
+      return false;
+    }
+    await this.ensurePool();
+    // While the atlas downloaded, a new size may have planned the list again: the song tapped is found by its key.
+    const key = songKey(tapped.song);
     const list = this.list();
-    const song = list[index];
-    if (!song) {
-      return false;
+    const place = list.findIndex(stop => songKey(stop.song) === key);
+    const stop = list[place];
+    if (!stop) {
+      // A new plan already left it out: the 👎 still keeps it out of the next playlists.
+      this.lastChange = { index: undefined, stop: tapped, liked: this.feedback.change(key) };
+      return true;
     }
-    this.feedback.change(songKey(song));
-    const next = this.path.replacement(this.request(), list, index);
+    const next = replacementFor(this.request(), this.pool, list, place);
     if (!next) {
-      this.feedback.unchange(songKey(song));
       return false;
     }
-    this.list.set(list.map((other, place) => (place === index ? next : other)));
-    this.lastChange = { index, song };
+    this.lastChange = { index: place, stop, liked: this.feedback.change(key) };
+    this.list.set(list.map((other, at) => (at === place ? next : other)));
     this.persist();
     return true;
   }
 
-  /** Takes the last change back. */
+  /** Takes the last change back: the song comes back to its place, liked again if it was. */
   undo(): void {
     const change = this.lastChange;
     if (!change) {
       return;
     }
     this.lastChange = undefined;
-    this.feedback.unchange(songKey(change.song));
-    this.list.update(list => list.map((other, place) => (place === change.index ? change.song : other)));
+    this.feedback.unchange(songKey(change.stop.song), change.liked);
+    this.list.update(list => list.map((other, place) => (place === change.index ? change.stop : other)));
     this.persist();
   }
 
@@ -206,9 +304,11 @@ export class PlaylistService {
    * Saves the playlist in the person's Spotify, with the songs Spotify has.
    *
    * @returns The saved playlist.
-   * @throws {SpotifyError} When Spotify refuses or does not answer, or has none of the songs.
+   * @throws {SpotifyError} When Spotify refuses or does not answer, or has none of the songs; `notConnected` when the
+   *   person disconnected before it was saved.
    */
   async save(): Promise<SavedPlaylist> {
+    const connection = this.auth.connection();
     const failure = await this.lookUp();
     const songs = this.songs();
     // A song Spotify did not answer for is never left out in silence: the save fails, with the reason.
@@ -219,8 +319,11 @@ export class PlaylistService {
     if (uris.length === 0) {
       throw new SpotifyError('unavailable');
     }
-    const description = `${strongestFaces(this.journey.feel())} → ${strongestFaces(this.journey.goal())} · Glissando`;
-    const saved = await this.api.savePlaylist(this.finalName(), description, uris);
+    const saved = await this.api.savePlaylist(this.finalName(), `${this.faces()} · Glissando`, uris);
+    // Saved while the person disconnected: the page keeps no link to it, as it keeps nothing of a connection that ended.
+    if (this.auth.connection() !== connection) {
+      throw new SpotifyError('notConnected');
+    }
     this.savedPlaylist.set(saved);
     this.persist();
     return saved;
@@ -234,18 +337,24 @@ export class PlaylistService {
     return `${this.finalName()}\n\n${lines.join('\n')}`;
   }
 
-  /** The name a saved or copied playlist gets: the one typed, or the default one when it was left empty. */
   /** Never rejects: what stops the searches is returned, so the chain of look-ups goes on. */
   private async searchMissing(): Promise<unknown> {
     if (!this.auth.connected()) {
       return new SpotifyError('notConnected');
     }
-    const queue = this.list().filter(song => !this.tracks().has(songKey(song)));
+    const connection = this.auth.connection();
+    const queue = this.list()
+      .map(stop => stop.song)
+      .filter(song => !this.tracks().has(songKey(song)));
     let failure: unknown;
     const worker = async (): Promise<void> => {
       for (let song = queue.shift(); song && failure === undefined; song = queue.shift()) {
         try {
-          const track = await this.api.findTrack(song.title, song.artist);
+          const track = await this.api.findTrack(song.title, song.artist, song.isrc);
+          // An answer that arrives after the person disconnected is dropped, and stops the searches left.
+          if (this.auth.connection() !== connection) {
+            throw new SpotifyError('notConnected');
+          }
           const key = songKey(song);
           this.tracks.update(tracks => new Map(tracks).set(key, track));
         } catch (error) {
@@ -260,26 +369,79 @@ export class PlaylistService {
     return failure;
   }
 
+  /** The songs to plan from, as a list is planned again or changed: the atlas is asked again until it is in. */
+  private async ensurePool(): Promise<void> {
+    if (!this.atlasIn) {
+      this.usePool(await this.atlasLoaded());
+      this.seed ||= this.made().getTime() % 2_147_483_647;
+    }
+  }
+
+  /** Whether the atlas is loaded, once it is downloaded: false when it does not download. */
+  private atlasLoaded(): Promise<boolean> {
+    return this.atlas.ready().then(
+      () => true,
+      () => false,
+    );
+  }
+
+  /**
+   * Plans from the atlas and the songs found live; without the atlas, from the songs known alone. After the page opens
+   * again those are the songs of the list, so a list is never planned again from fewer songs than it has.
+   */
+  private usePool(atlasIn: boolean): void {
+    this.atlasIn = atlasIn;
+    this.pool = atlasIn ? [...this.atlas.songs(), ...this.known.filter(song => song.origin === 'live')] : this.known;
+  }
+
+  /** Plans the list from the pool for the size asked: a change before it can no longer be taken back. */
+  private plan(): void {
+    this.list.set(planPath(this.request(), this.pool));
+    this.atlasMissing.set(!this.atlasIn);
+    this.lastChange = undefined;
+  }
+
+  /** Keeps the songs of a playlist made again or forgotten: the next playlists of the visit take them less often. */
+  private remember(): void {
+    const songs = this.list();
+    if (songs.length > 0) {
+      this.recent = [songs.map(stop => songKey(stop.song)), ...this.recent].slice(0, PATH.recent.length);
+    }
+  }
+
+  /**
+   * Where to look for new songs: the typed artists, and the genres the person picked by hand. Never anything read from
+   * Spotify: the families its listening picked stay with the atlas, also next to genres picked by hand.
+   */
+  private seeds(): DiscoverySeeds {
+    return { artists: this.journey.artists(), radios: radiosOf(this.journey.handPickedGenres()) };
+  }
+
+  /** The name a saved or copied playlist gets: the one typed, or the default one when it was left empty. */
   private finalName(): string {
     return this.name().trim() || this.defaultName();
   }
 
   private request(): PathRequest {
-    const families = Object.keys(this.journey.genres()).filter(isFamilyId);
     const taste = this.listening.taste();
+    const artists = this.journey.artists();
     return {
-      feel: this.journey.feel(),
-      goal: this.journey.goal(),
+      feel: this.feel(),
+      goal: this.goal(),
       size: this.size(),
+      seed: this.seed,
       preferences: {
-        families: new Set<FamilyId>(families),
+        genres: this.journey.genres(),
         decades: new Set(this.journey.decades()),
         lyrics: new Set(this.journey.lyrics()),
-        artists: this.journey.artists(),
+        artists,
         liked: this.feedback.liked(),
         avoided: this.feedback.changed(),
         listenedSongs: taste?.songs ?? new Set(),
         listenedArtists: taste?.artists ?? new Set(),
+        nearTyped: new Set([...this.near, ...this.atlas.nearOf(artists.map(comparableName))]),
+        nearListened: this.atlas.nearOf(taste?.artists ?? []),
+        recent: this.recent,
       },
     };
   }
@@ -291,17 +453,33 @@ export class PlaylistService {
       day: 'numeric',
       month: 'short',
     }).format(this.made());
-    return `${strongestFaces(this.journey.feel())} → ${strongestFaces(this.journey.goal())} · ${day}`;
+    return `${this.faces()} · ${day}`;
+  }
+
+  /** The faces of the two moods, such as "😢 → 😌". */
+  private faces(): string {
+    return `${strongestFaces(this.feel())} → ${strongestFaces(this.goal())}`;
+  }
+
+  private forgetSpotify(): void {
+    this.tracks.set(new Map());
+    if (this.savedPlaylist() !== undefined) {
+      this.savedPlaylist.set(undefined);
+      this.persist();
+    }
   }
 
   private persist(): void {
     this.storage.write('session', STORAGE_KEYS.playlist, {
-      songs: this.list().map(songKey),
+      stops: this.list(),
+      ...this.moods(),
       size: this.size(),
       name: this.typedName() ?? null,
       made: this.made().getTime(),
       saved: this.savedPlaylist(),
       listening: this.madeWithListening(),
+      withoutAtlas: this.atlasMissing(),
+      failed: this.late(),
     });
   }
 
@@ -310,9 +488,18 @@ export class PlaylistService {
     if (!isRecord(value)) {
       return;
     }
-    const { size, name, made, saved } = value;
-    this.list.set(stringsOf(value['songs']).flatMap(key => this.atlas.songOf(key) ?? []));
+    const { size, name, made, saved, failed } = value;
+    this.list.set(storedStops(value['stops']));
+    this.state.set(this.list().length > 0 ? 'ready' : 'idle');
+    this.known = this.list().map(stop => stop.song);
+    const moods = { feel: levelsOf(value['feel']), goal: levelsOf(value['goal']) };
+    // A playlist kept before its moods were kept with it takes the moods picked.
+    this.moods.set(
+      [moods.feel, moods.goal].every(hasMood) ? moods : { feel: this.journey.feel(), goal: this.journey.goal() },
+    );
     this.madeWithListening.set(value['listening'] === true);
+    this.atlasMissing.set(value['withoutAtlas'] === true);
+    this.late.set(storedSources(failed));
     this.size.set(typeof size === 'number' ? clampSize(size) : PLAYLIST_SIZE.standard);
     this.typedName.set(typeof name === 'string' ? name : undefined);
     this.made.set(typeof made === 'number' ? new Date(made) : new Date());

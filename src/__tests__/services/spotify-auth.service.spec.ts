@@ -3,7 +3,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SCREENS, STORAGE_KEYS } from '@constants';
+import { LANGUAGE_STORAGE_KEY, SCREENS, STORAGE_KEYS } from '@constants';
 import { SpotifyError } from '@models';
 import { SpotifyAuthService, SpotifyKeyService } from '@services';
 
@@ -306,6 +306,38 @@ describe('Given the connection to Spotify', () => {
       expect(auth.connected()).toBe(false);
     });
 
+    it('Then a disconnect made while the token is refreshed wins: the new tokens are not kept', async () => {
+      expect.assertions(3);
+
+      storeConnection({ expiresAt: 0 });
+      const { auth } = authAt();
+      const token = auth.accessToken();
+      const refresh = await nextRequest(TOKEN_URL);
+      auth.signOut();
+      refresh.flush({ access_token: 'fresh', refresh_token: 'new', expires_in: 3600 });
+
+      await expect(token).rejects.toEqual(new SpotifyError('notConnected'));
+      expect(auth.connected()).toBe(false);
+      expect(localStorage.getItem(STORAGE_KEYS.session)).toBeNull();
+    });
+
+    it('Then a disconnect made in another tab while the token is refreshed wins too', async () => {
+      expect.assertions(4);
+
+      storeConnection({ expiresAt: 0 });
+      const { auth } = authAt();
+      const token = auth.accessToken();
+      const refresh = await nextRequest(TOKEN_URL);
+      // The other tab removes the session; the browser tells this tab only later.
+      localStorage.removeItem(STORAGE_KEYS.session);
+      refresh.flush({ access_token: 'fresh', refresh_token: 'new', expires_in: 3600 });
+
+      await expect(token).rejects.toEqual(new SpotifyError('notConnected'));
+      expect(auth.connected()).toBe(false);
+      expect(auth.connection()).toBe(1);
+      expect(localStorage.getItem(STORAGE_KEYS.session)).toBeNull();
+    });
+
     it('Then a refresh Spotify cannot do now leaves the account connected', async () => {
       expect.assertions(2);
 
@@ -342,6 +374,27 @@ describe('Given the connection to Spotify', () => {
     expect(auth.connection()).toBe(1);
     expect(localStorage.getItem(STORAGE_KEYS.session)).toBeNull();
     expect(TestBed.inject(SpotifyKeyService).clientId()).toBe(CLIENT_ID);
+  });
+
+  it('Then a disconnect in another tab disconnects this one at once, and a change that keeps the account does not', () => {
+    storeConnection();
+    const { auth } = authAt();
+    const otherTab = (key: string | null): void => {
+      window.dispatchEvent(new StorageEvent('storage', { key }));
+    };
+
+    // Another tab refreshes the tokens, or changes the language: the account stays.
+    storeConnection();
+    otherTab(STORAGE_KEYS.session);
+    otherTab(LANGUAGE_STORAGE_KEY);
+    expect([auth.connected(), auth.connection()]).toEqual([true, 0]);
+
+    localStorage.removeItem(STORAGE_KEYS.session);
+    otherTab(STORAGE_KEYS.session);
+    expect([auth.connected(), auth.connection()]).toEqual([false, 1]);
+    // The browser cleared by another tab: already disconnected, nothing changes.
+    otherTab(null);
+    expect(auth.connection()).toBe(1);
   });
 
   it('Then an account kept before the page remembered permissions stays connected, with none of them', () => {

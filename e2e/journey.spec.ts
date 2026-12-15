@@ -1,10 +1,14 @@
 import type { Page } from '@playwright/test';
 
+import { addToAtlas } from './atlas';
 import { expect, test } from './fixtures';
 import { CLIENT_ID } from './spotify';
 import { textsOf } from './translations';
 
 const en = textsOf('en');
+
+/** The titles of the songs the fake open services bring, as the playlist shows them. */
+const LIVE_TITLES = /^(Paper Lanterns|Quiet Harbour|Slow Tide)$/;
 
 /** Collects what goes wrong on the page: its errors, and the console's. */
 const watchProblems = (page: Page): string[] => {
@@ -18,19 +22,26 @@ const watchProblems = (page: Page): string[] => {
   return problems;
 };
 
-/** From the genres to the playlist: rock, no details, from sad to calm. */
-const pickTastesAndMoods = async (page: Page): Promise<void> => {
+/** From the genres to the playlist: rock, the artist typed if any and no other detail, from sad to calm. */
+const pickTastesAndMoods = async (page: Page, artist?: string): Promise<void> => {
   await expect(page).toHaveURL(/\/genres$/);
   await page.getByTestId('family-rock').click();
   await page.getByTestId('style-all').click();
-  await pickMoods(page);
+  await pickMoods(page, artist);
 };
 
-/** From the genres already picked to the playlist: no details, from sad to calm. */
-const pickMoods = async (page: Page): Promise<void> => {
+/** From the genres already picked to the playlist: the artist typed if any and no other detail, from sad to calm. */
+const pickMoods = async (page: Page, artist?: string): Promise<void> => {
   await page.getByTestId('next').click();
   await expect(page).toHaveURL(/\/details$/);
-  await page.getByTestId('skip').click();
+  if (artist === undefined) {
+    await page.getByTestId('skip').click();
+  } else {
+    await page.getByTestId('artist').fill(artist);
+    await page.getByTestId('add-artist').click();
+    await expect(page.getByTestId('artist-0')).toHaveText(artist);
+    await page.getByTestId('next').click();
+  }
   await expect(page).toHaveURL(/\/feel$/);
   await page.getByTestId('face-sadness').click();
   await page.getByTestId('face-sadness').click();
@@ -45,7 +56,7 @@ const pickMoods = async (page: Page): Promise<void> => {
 test.use({ locale: 'en-US' });
 
 test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => {
-  test('Then the whole way works, and the playlist survives a reload', async ({ page }) => {
+  test('Then the whole way works, and the playlist survives a reload', async ({ page, openData }) => {
     const problems = watchProblems(page);
 
     await page.goto('./');
@@ -55,6 +66,12 @@ test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => 
 
     const tracks = page.locator('.track');
     await expect(tracks).toHaveCount(20);
+    // The genres picked by hand start the radios of the open services, and the songs found get their sound.
+    expect(openData.hits.radios).toBeGreaterThan(0);
+    expect(openData.hits.sound).toBeGreaterThan(0);
+    // A song found there reaches the playlist, not only the calls that found it.
+    await expect(tracks.locator('b').filter({ hasText: LIVE_TITLES }).first()).toBeVisible();
+    await expect(page.getByTestId('late-sources')).toHaveCount(0);
     await expect(page.getByTestId('playlist-length')).toHaveText('20 songs · about 1 h 20 min');
     const first = await tracks.first().locator('b').textContent();
     await page.getByTestId('change').first().click();
@@ -75,6 +92,37 @@ test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => 
     await expect(tracks).toHaveCount(20);
   });
 
+  test('Then a service that does not answer is named, and the playlist is made all the same', async ({
+    page,
+    openData,
+  }) => {
+    openData.down.add('ReccoBeats');
+
+    await page.goto('./');
+    await page.getByTestId('start').click();
+    await page.getByTestId('mode-atlas').click();
+    await pickTastesAndMoods(page);
+
+    await expect(page.locator('.track')).toHaveCount(20);
+    await expect(page.getByTestId('late-sources')).toContainText('ReccoBeats');
+  });
+
+  test('Then a typed artist is searched, and a song its radio found reaches the playlist', async ({
+    page,
+    openData,
+  }) => {
+    await page.goto('./');
+    await page.getByTestId('start').click();
+    await page.getByTestId('mode-atlas').click();
+    await pickTastesAndMoods(page, 'The Made-Up Quartet');
+
+    const tracks = page.locator('.track');
+    await expect(tracks).toHaveCount(20);
+    // Not in the atlas, the artist is looked up by name, and its radio brings the songs of artists near it.
+    expect(openData.hits.artists).toBeGreaterThan(0);
+    await expect(tracks.locator('b').filter({ hasText: LIVE_TITLES }).first()).toBeVisible();
+  });
+
   test('Then a later visit starts from the moods', async ({ page }) => {
     await page.goto('./');
     await page.getByTestId('start').click();
@@ -89,8 +137,14 @@ test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => 
 });
 
 test.describe('Given a playlist saved in Spotify', () => {
-  test('Then the person creates the key, connects, and finds the playlist in Spotify', async ({ page, spotify }) => {
+  test('Then the person creates the key, connects, and finds the playlist in Spotify', async ({
+    page,
+    spotify,
+    openData,
+  }) => {
     const problems = watchProblems(page);
+    // Songs the person plays, whose sound fits the way: the playlist takes one of them, whatever the real atlas holds.
+    await addToAtlas(page, 'Radiohead', ['Creep', 'Karma Police', 'No Surprises']);
 
     await page.goto('./');
     await page.getByTestId('start').click();
@@ -99,7 +153,13 @@ test.describe('Given a playlist saved in Spotify', () => {
     await expect(page.getByTestId('redirect-uri')).toHaveText(new URL('./', page.url()).href);
     await page.getByTestId('client-id').fill(CLIENT_ID);
     await expect(page.getByTestId('key-saved')).toContainText('cdef');
-    await expect(page.getByTestId('consent')).toHaveText(en['spotify.consent'] ?? '');
+    await expect(page.getByTestId('consent')).toContainText(en['spotify.consent'] ?? '');
+    // The terms and the privacy policy open from the consent line, before the sign-in.
+    await page.getByTestId('consent').getByTestId('legal-open').click();
+    const legal = page.getByRole('dialog', { name: en['legal.title'] ?? '' });
+    await expect(legal).toContainText(en['legal.terms.beneficiary'] ?? '');
+    await legal.getByTestId('legal-close').click();
+    await expect(legal).toBeHidden();
     await page.getByTestId('connect').click();
 
     // The listening picks the genres: rock, from Radiohead and Pearl Jam.
@@ -127,6 +187,8 @@ test.describe('Given a playlist saved in Spotify', () => {
       search: 20,
       create: 1,
     });
+    // The genres came from the listening: nothing read from Spotify starts a radio of the open services.
+    expect(openData.hits).toEqual({ radios: 0, artists: 0, metadata: 0, sound: 0 });
     expect(problems).toEqual([]);
   });
 

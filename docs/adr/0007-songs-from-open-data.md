@@ -1,0 +1,57 @@
+# 0007. The songs: an atlas of open data, and new songs found live
+
+- **Status:** proposed, 2026-12-15
+- **Constraints:** no server of ours (ADR 0003); what is read from Spotify stays in the browser (ADR 0006); Spotify's
+  Developer Terms and Developer Policy; the licences of the sources
+
+## Context
+
+The first playlists came from about a hundred songs whose moods were set by hand, from memory: a song about time lost
+ended up among the calm ones. A song's mood needs its sound and its words, measured, and the playlist should be made
+mostly of songs near the person's taste that they do not know yet, not of a fixed list. Spotify closed audio features
+and recommendations to new apps on 27 November 2024, and its terms forbid sending what the page reads from Spotify to
+other services (Developer Terms IV.2.5, Developer Policy III.9).
+
+## Options
+
+1. **Only songs found live, at each playlist.** Always current, but 40 to 100 requests and 15 to 30 seconds per
+   playlist; the words would have to be read live; the taste read from Spotify could not steer anything.
+2. **Only an atlas, built once.** Fast and reliable, but a fixed list.
+3. **An atlas, and new songs found live near what the person types and picks.** The atlas gives every playlist a base at
+   once; the live songs make it new.
+
+## Decision
+
+Option 3.
+
+- **The atlas** (`public/atlas/<hash>.json`, built by `scripts/atlas`): songs from ListenBrainz radios by genre, with an
+  Italian radio for each family, and by artist; their details from MusicBrainz (ISRC, year, language, country), the year
+  being the earlier of the first release MusicBrainz knows and the release ListenBrainz names; their sound from
+  ReccoBeats, the median of the releases of each ISRC; the mood of their words, read once from LRCLIB when the atlas is
+  built, of which only the ten levels are kept, never the words. Two readers rate every song, in different groupings,
+  and a third one the songs where they differ by 2 or more on a face; the atlas keeps the levels in halves, so two
+  readers one level apart meet halfway. A song whose words were not read is marked and counts less.
+- **Live,** at each playlist: ListenBrainz radios for the artists the person types and the genres they pick, MusicBrainz
+  to find a typed artist, ReccoBeats for the sound of the songs found. Each service has its time limit; a late or failed
+  service means fewer new songs, and the page says which one.
+- **What goes to the open services** is only what the person types and picks, and the codes found on those services.
+  Nothing read from Spotify (names, IDs, ISRCs) goes there, and the genres the listening suggests start no radio.
+- **The mood of a song** is its sound moved toward its words, as far as the words are trusted:
+  `F = S + W · trust · (T − S)`.
+- **The way through the moods** is planned on the whole playlist at once (a beam search): the mood first, then the
+  taste, with a limit on how far a song may stray from its stop, no artist too often, and few songs the person knows.
+- **Terms and privacy:** the page shows its terms of use and its privacy policy, with the minimum terms Spotify asks
+  (Developer Terms V.11 and V.12), next to every sign-in and in the settings. Disconnecting forgets at once what came
+  from Spotify: the listening, the genres it suggested, the songs found there and the link of the playlist saved.
+
+## Consequences
+
+- A playlist starts from the atlas alone in a moment, and gets its new songs within the time limits.
+- **Licences:** MusicBrainz and ListenBrainz data are CC0, but genre tags are CC BY-NC-SA 3.0, so the atlas file is
+  published under that licence, with the credit in the page. ReccoBeats asks no credit and says nothing about
+  republishing its numbers. The words of the songs are never stored nor shown.
+- Growing the atlas means building it again: `npm run atlas -- fetch`, then `years`, `batches`, the reading of the
+  words, and `merge`.
+- **Accepted risks:** from 7 January 2027 the Developer Policy forbids an app integrated with content of another
+  service; the page uses open services next to Spotify, so Spotify could revoke a key. ReccoBeats' numbers for older
+  songs match Spotify's, so republishing them in the atlas could be challenged.

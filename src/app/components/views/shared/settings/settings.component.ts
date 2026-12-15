@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { LANGUAGES, LANGUAGE_NAMES, SCREENS, SPOTIFY_APPS_URL } from '@constants';
+import { closeSheet, closeSheetOnBackdrop, openSheet } from '@helpers';
 import type { Language } from '@models';
 import {
   ClipboardService,
@@ -17,12 +18,13 @@ import {
 
 import { GenreSummaryComponent } from '../genre-summary/genre-summary.component';
 import { IconComponent } from '../icon/icon.component';
+import { LegalComponent } from '../legal/legal.component';
 import { SpotifyLogoComponent } from '../spotify-logo/spotify-logo.component';
 
 /** The settings sheet: language, the Spotify connection and its sharing, favorite genres, the guide and privacy. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenreSummaryComponent, IconComponent, SpotifyLogoComponent, TranslatePipe],
+  imports: [GenreSummaryComponent, IconComponent, LegalComponent, SpotifyLogoComponent, TranslatePipe],
   selector: 'gls-settings',
   templateUrl: './settings.component.html',
 })
@@ -37,6 +39,7 @@ export class SettingsComponent {
   private readonly toasts = inject(ToastService);
   private readonly router = inject(Router);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private pressed: EventTarget | null = null;
 
   protected readonly languages = LANGUAGES.map(code => ({ code, name: LANGUAGE_NAMES[code] }));
   protected readonly appsUrl = SPOTIFY_APPS_URL;
@@ -47,28 +50,20 @@ export class SettingsComponent {
 
   /** Opens the sheet. */
   open(): void {
-    const dialog = this.dialog().nativeElement;
-    if (typeof dialog.showModal === 'function') {
-      dialog.showModal();
-    } else {
-      dialog.setAttribute('open', '');
-    }
+    openSheet(this.dialog().nativeElement);
   }
 
   protected close(): void {
-    const dialog = this.dialog().nativeElement;
-    if (typeof dialog.close === 'function') {
-      dialog.close();
-    } else {
-      dialog.removeAttribute('open');
-    }
+    closeSheet(this.dialog().nativeElement);
   }
 
-  /** A tap on the dimmed backdrop, outside the sheet, closes it. */
+  /** Remembers where a press on the sheet started: a tap closes it only when pressed on the backdrop too. */
+  protected press(event: Event): void {
+    this.pressed = event.target;
+  }
+
   protected closeOnBackdrop(event: MouseEvent): void {
-    if (event.target === this.dialog().nativeElement) {
-      this.close();
-    }
+    closeSheetOnBackdrop(event, this.dialog().nativeElement, this.pressed);
   }
 
   protected chooseLanguage(language: Language): void {

@@ -237,6 +237,17 @@ code {
   background: none;
 }
 
+// A link inside a sentence, such as the terms in the consent line: it keeps the text's size and color.
+.text-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .link-button {
   min-height: 44px;
   padding: 0 4px;
@@ -869,6 +880,34 @@ input[type='range'] {
   }
 }
 
+// While the songs are gathered, a band in the colors of the two moods runs across, then the line of what happens.
+.gathering {
+  margin: 18px 0 0;
+  padding: 18px 16px;
+  border-radius: 18px;
+  background: var(--card);
+
+  p {
+    margin: 12px 0 0;
+    color: var(--mute);
+  }
+}
+
+.gathering-line {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--from), var(--to), var(--from));
+  background-size: 200% 100%;
+  animation: glide 1.6s linear infinite;
+}
+
+.late {
+  margin: 12px 0 0;
+  color: var(--mute);
+  font-size: 14px;
+}
+
 .hint {
   display: flex;
   flex-wrap: wrap;
@@ -909,6 +948,12 @@ input[type='range'] {
   margin: 18px 0 0;
   color: var(--mute);
   font-size: 14px;
+}
+
+// In a note whose button signs in to Spotify, the consent line takes the whole width under the text and the button.
+.hint .consent {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .action {
@@ -1333,6 +1378,12 @@ input[type='range'] {
 @keyframes sheet-up {
   from {
     transform: translateY(40px);
+  }
+}
+
+@keyframes glide {
+  to {
+    background-position: -200% 0;
   }
 }
 

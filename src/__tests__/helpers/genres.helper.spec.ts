@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { choiceOfFamilies, isChoiceOf, isFamilyId, isStyleOf } from '@helpers';
+import {
+  choiceOfFamilies,
+  familiesFromListeningOf,
+  isChoiceOf,
+  isFamilyId,
+  isStyleOf,
+  radiosOf,
+  withoutFamilies,
+} from '@helpers';
 
 describe('Given the families of genres', () => {
   it('Then a family and its genres are recognized, and a genre of another family is not', () => {
@@ -21,5 +29,43 @@ describe('Given the families of genres', () => {
     expect(isChoiceOf({ rock: 'all', jazz: 'all' }, ['rock'])).toBe(false);
     expect(isChoiceOf({ rock: ['genres.style.grunge'] }, ['rock'])).toBe(false);
     expect(isChoiceOf({ rock: 'all' }, ['rock', 'jazz'])).toBe(false);
+  });
+
+  it('Then a choice without some families keeps each other family as it was picked', () => {
+    const choice = { rock: 'all', jazz: ['genres.style.bebop'], pop: 'all' } as const;
+
+    expect(withoutFamilies(choice, ['rock', 'metal'])).toEqual({ jazz: ['genres.style.bebop'], pop: 'all' });
+    expect(withoutFamilies(choice, [])).toEqual(choice);
+    expect(choice).toEqual({ rock: 'all', jazz: ['genres.style.bebop'], pop: 'all' });
+  });
+
+  it('Then the families the listening picked are read back once each, and only known ones still taken whole', () => {
+    expect(
+      familiesFromListeningOf(['pop', 'rock', 'rock', 'jazz', 'polka', 3], {
+        rock: 'all',
+        pop: 'all',
+        jazz: ['genres.style.bebop'],
+      }),
+    ).toEqual(['pop', 'rock']);
+    expect(familiesFromListeningOf('rock', { rock: 'all' })).toEqual([]);
+  });
+});
+
+describe('Given the genres picked by hand', () => {
+  it('Then a family taken whole asks for its own tag, and each genre for the tags that name it', () => {
+    expect(
+      radiosOf({
+        songwriters: ['genres.style.italianSongwriters'],
+        rock: 'all',
+      }),
+    ).toEqual([
+      { tags: ['rock'], family: 'rock', style: null },
+      { tags: ["canzone d'autore"], family: 'songwriters', style: 'italianSongwriters' },
+    ]);
+  });
+
+  it('Then a genre no tag names asks for nothing, and no genre asks for nothing', () => {
+    expect(radiosOf({ rock: ['genres.style.gone'] })).toEqual([]);
+    expect(radiosOf({})).toEqual([]);
   });
 });

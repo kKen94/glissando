@@ -1,0 +1,227 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  ATLAS_PLAN,
+  LISTENBRAINZ_LABS_URL,
+  MUSICBRAINZ_API_URL,
+  RECCOBEATS_API_URL,
+  SIMILAR_ARTISTS_ALGORITHM,
+} from '@constants';
+import type { FeaturesRow, RecordingMetadata, SimilarArtistRow } from '@models';
+
+import type { Chosen, Radio } from '../../../scripts/atlas/atlas-build.model';
+import {
+  fetchCandidates,
+  fetchMetadata,
+  fetchNeighbours,
+  fetchSound,
+  fetchYears,
+  radioKey,
+} from '../../../scripts/atlas/sources';
+
+/** The network and the cache of the script, in memory: each test gives the answers, and reads the files written. */
+const net = vi.hoisted(() => {
+  const files = new Map<string, unknown>();
+  return {
+    files,
+    CACHE: '/cache',
+    getJson: vi.fn<(url: string, gapMs: number) => Promise<unknown>>(),
+    readCache: <T>(name: string, fallback: T): T =>
+      files.has(name) ? (structuredClone(files.get(name)) as T) : fallback,
+    writeCache: (name: string, value: unknown): void => {
+      files.set(name, structuredClone(value));
+    },
+    writeText: vi.fn(),
+    say: vi.fn(),
+  };
+});
+
+vi.mock('../../../scripts/atlas/net', () => net);
+
+/** The addresses asked so far, in order. */
+const requested = (): string[] => net.getJson.mock.calls.map(([url]) => url);
+
+/** A chosen song by Lucio Dalla, with these codes. */
+const chosen = (mbid: string, isrcs: readonly string[] = []): Chosen => ({
+  mbid,
+  title: `Song ${mbid}`,
+  artist: 'Lucio Dalla',
+  artistMbid: 'a-dalla',
+  area: 'Italy',
+  year: 1986,
+  lengthMs: 240_000,
+  isrcs,
+  popularity: 50,
+  families: ['songwriters'],
+  styles: [],
+  italian: true,
+});
+
+const features = (isrc: string): FeaturesRow => ({
+  isrc,
+  valence: 0.3,
+  energy: 0.4,
+  danceability: 0.5,
+  acousticness: 0.6,
+  instrumentalness: 0,
+  speechiness: 0.04,
+  mode: 1,
+});
+
+beforeEach(() => {
+  net.files.clear();
+  net.getJson.mockReset();
+});
+
+describe('Given the radios the candidates come from', () => {
+  const radio: Radio = { family: 'rock', style: 'classicRock', tags: ['classic rock'], count: 40 };
+
+  it('Then the key of an answer in the cache changes with the popularity window, so a new window asks again', () => {
+    expect(radioKey(radio, { from: 40, to: 100 })).not.toBe(radioKey(radio, { from: 20, to: 100 }));
+    expect(radioKey(radio, { from: 40, to: 100 })).toBe(radioKey({ ...radio }, { from: 40, to: 100 }));
+  });
+
+  it('Then each radio is asked once with the window of the plan, and the next run reads its answer from the cache', async () => {
+    expect.assertions(3);
+    net.getJson.mockResolvedValue([{ recording_mbid: 'r1', percent: 80 }]);
+    const window = `&pop_begin=${ATLAS_PLAN.popularity.from}&pop_end=${ATLAS_PLAN.popularity.to}&`;
+
+    await fetchCandidates();
+    const first = requested();
+    net.getJson.mockClear();
+    const candidates = await fetchCandidates();
+
+    expect(first.length).toBeGreaterThan(0);
+    expect(first.filter(url => !url.includes(window))).toEqual([]);
+    expect([requested(), candidates.map(candidate => candidate.mbid)]).toEqual([[], ['r1']]);
+  });
+});
+
+describe('Given the details of the candidates', () => {
+  it('Then each keeps the year of the release ListenBrainz names, for the merge to fall back on', async () => {
+    expect.assertions(1);
+    const details: RecordingMetadata = {
+      artist: { name: 'Queen', artists: [{ artist_mbid: 'a-queen', name: 'Queen', area: 'United Kingdom' }] },
+      recording: { name: 'Killer Queen', length: 180_000, isrcs: ['GBUM71029604'] },
+      release: { year: 1986 },
+    };
+    net.getJson.mockResolvedValue({ r1: details });
+
+    expect((await fetchMetadata(['r1']))['r1']?.year).toBe(1986);
+  });
+});
+
+describe('Given the sound of the chosen songs', () => {
+  it('Then a batch asked by code that fails is not searched by title, and is asked by code again on the next run', async () => {
+    expect.assertions(4);
+    const songs = [chosen('m1', ['ITB001']), chosen('m2', ['ITB002'])];
+    const byCode = `${RECCOBEATS_API_URL}/audio-features?ids=ITB001,ITB002`;
+    // ReccoBeats times out on the codes; a search by title would find nothing.
+    net.getJson.mockImplementation(url =>
+      url.includes('/audio-features') ? Promise.reject(new Error('timeout')) : Promise.resolve({ content: [] }),
+    );
+
+    await fetchSound(songs);
+
+    expect(requested()).toEqual([byCode]);
+    expect(net.files.get('sound.json')).toBeUndefined();
+
+    net.getJson.mockReset();
+    net.getJson.mockResolvedValue({ content: [features('ITB001'), features('ITB002')] });
+    const sound = await fetchSound(songs);
+
+    expect(requested()).toEqual([byCode]);
+    expect(Object.keys(sound)).toEqual(['m1', 'm2']);
+  });
+});
+
+describe('Given the artists of the chosen songs', () => {
+  it('Then each keeps its whole list of neighbours, the closest first, each once, never itself', async () => {
+    expect.assertions(3);
+    net.files.set('similar.json', { a9: ['a1'] });
+    const rows: SimilarArtistRow[] = [
+      { reference_mbid: 'a1', artist_mbid: 'a3', score: 0.5 },
+      { reference_mbid: 'a1', artist_mbid: 'a2', score: 0.9 },
+      { reference_mbid: 'a1', artist_mbid: 'a3', score: 0.7 },
+      { reference_mbid: 'a1', artist_mbid: 'a1', score: 1 },
+      { reference_mbid: 'a1', score: 0.8 },
+      { reference_mbid: 'a2', artist_mbid: 'a-not-chosen', score: 0.4 },
+    ];
+    net.getJson.mockResolvedValue(rows);
+
+    const near = await fetchNeighbours(['a1', 'a2', 'a9']);
+
+    expect(requested()).toEqual([
+      `${LISTENBRAINZ_LABS_URL}/similar-artists/json?artist_mbids=a1&artist_mbids=a2&algorithm=${SIMILAR_ARTISTS_ALGORITHM}`,
+    ]);
+    expect(near).toEqual({ a9: ['a1'], a1: ['a2', 'a3'], a2: ['a-not-chosen'] });
+    expect(net.files.get('similar.json')).toEqual(near);
+  });
+
+  it('Then a list keeps the 100 closest', async () => {
+    expect.assertions(1);
+    net.getJson.mockResolvedValue(
+      Array.from({ length: 150 }, (_, index) => ({
+        reference_mbid: 'a1',
+        artist_mbid: `n${index}`,
+        score: 1 - index / 1000,
+      })),
+    );
+
+    expect((await fetchNeighbours(['a1']))['a1']).toEqual(Array.from({ length: 100 }, (_, index) => `n${index}`));
+  });
+});
+
+describe('Given the chosen songs to date', () => {
+  const songs = Array.from({ length: 250 }, (_, index) => chosen(`m${index}`));
+  const search = (from: number, to: number): string =>
+    `${MUSICBRAINZ_API_URL}/recording?query=` +
+    encodeURIComponent(
+      `rid:(${songs
+        .slice(from, to)
+        .map(song => song.mbid)
+        .join(' OR ')})`,
+    ) +
+    '&fmt=json&limit=100';
+
+  it('Then MusicBrainz is searched 100 recordings at a time, at most once a second, and keeps each year it gives', async () => {
+    expect.assertions(3);
+    net.getJson.mockImplementation(url =>
+      url === search(0, 100)
+        ? Promise.resolve({ recordings: [{ id: 'm0', 'first-release-date': '1974-10-11' }, { id: 'm1' }] })
+        : Promise.resolve({ recordings: [] }),
+    );
+
+    const years = await fetchYears(songs);
+
+    expect(requested()).toEqual([search(0, 100), search(100, 200), search(200, 250)]);
+    expect(net.getJson.mock.calls.filter(([, gapMs]) => gapMs < 1000)).toEqual([]);
+    expect([years['m0'], years['m1'], years['m99'], years['m249'], net.files.get('years.json')]).toEqual([
+      1974,
+      null,
+      null,
+      null,
+      years,
+    ]);
+  });
+
+  it('Then a search that fails, or answers no list, is asked again on the next run, and the others are not', async () => {
+    expect.assertions(3);
+    net.getJson.mockImplementation(url =>
+      url === search(100, 200)
+        ? Promise.reject(new Error('503 for the search'))
+        : Promise.resolve(url === search(200, 250) ? { error: 'busy' } : { recordings: [] }),
+    );
+
+    const years = await fetchYears(songs);
+
+    expect(['m0' in years, 'm100' in years, 'm200' in years]).toEqual([true, false, false]);
+
+    net.getJson.mockReset();
+    net.getJson.mockResolvedValue({ recordings: [] });
+    await fetchYears(songs);
+
+    expect(requested()).toEqual([search(100, 200), search(200, 250)]);
+    expect(Object.keys(net.files.get('years.json') as object)).toHaveLength(250);
+  });
+});

@@ -39,22 +39,29 @@ export class FeedbackService {
    * Remembers that a song was changed for another one: it is not liked anymore, and it stays out of the next lists.
    *
    * @param key The song's key.
+   * @returns Whether it was liked, so that taking the change back gives the like back.
    */
-  change(key: string): void {
+  change(key: string): boolean {
     const { liked, changed } = this.feedback();
     this.update({
       liked: liked.filter(other => other !== key),
       changed: changed.includes(key) ? changed : [...changed, key],
     });
+    return liked.includes(key);
   }
 
   /**
-   * Takes a change back, as its undo does.
+   * Takes a change back, as its undo does: the song comes back to the lists, liked again if it was.
    *
    * @param key The song's key.
+   * @param liked Whether it was liked before the change, as {@link change} said.
    */
-  unchange(key: string): void {
-    this.update({ changed: this.feedback().changed.filter(other => other !== key) });
+  unchange(key: string, liked: boolean): void {
+    const feedback = this.feedback();
+    this.update({
+      liked: liked ? [...feedback.liked.filter(other => other !== key), key] : feedback.liked,
+      changed: feedback.changed.filter(other => other !== key),
+    });
   }
 
   private update(change: Partial<Feedback>): void {

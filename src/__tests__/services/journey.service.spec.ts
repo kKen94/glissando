@@ -1,8 +1,9 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { MOODS, NO_MOODS, STORAGE_KEYS } from '@constants';
-import { JourneyService } from '@services';
+import { JourneyService, SpotifyAuthService } from '@services';
 
 import { clearStorage } from '../_dom';
 import { CLIENT_ID } from '../_spotify';
@@ -82,6 +83,108 @@ describe('Given the way of a person through the page', () => {
       journey().useFamilies(['rock', 'jazz']);
       expect(journey().genres()).toEqual({ rock: 'all', jazz: 'all' });
       expect(journey().genresSet()).toBe(true);
+    });
+  });
+
+  describe('When the genres come from the listening on Spotify', () => {
+    /** A connection the test ends, as the person disconnecting Spotify does. */
+    const connectedSpotify = (): { disconnect: () => void } => {
+      const connected = signal(true);
+      TestBed.configureTestingModule({ providers: [{ provide: SpotifyAuthService, useValue: { connected } }] });
+      return {
+        disconnect: () => {
+          connected.set(false);
+          TestBed.tick();
+        },
+      };
+    };
+
+    it('Then they go when Spotify is disconnected, ready to be picked again, and genres picked by hand stay', () => {
+      const connection = connectedSpotify();
+      journey().useFamilies(['rock']);
+      TestBed.tick();
+      expect([journey().genres(), journey().handPickedGenres()]).toEqual([{ rock: 'all' }, {}]);
+
+      connection.disconnect();
+      expect([journey().genres(), journey().genresSet(), storedTaste()['genresSet']]).toEqual([{}, false, false]);
+
+      TestBed.resetTestingModule();
+      const again = connectedSpotify();
+      journey().toggleFamily('jazz');
+      again.disconnect();
+      expect(journey().genres()).toEqual({ jazz: 'all' });
+    });
+
+    it('Then a family added by hand next to them keeps them apart: only it starts a radio, and only it stays', () => {
+      const connection = connectedSpotify();
+      journey().useFamilies(['pop', 'rock']);
+      journey().toggleFamily('jazz');
+
+      expect(journey().genres()).toEqual({ pop: 'all', rock: 'all', jazz: 'all' });
+      expect(journey().handPickedGenres()).toEqual({ jazz: 'all' });
+
+      connection.disconnect();
+      expect([journey().genres(), journey().genresSet()]).toEqual([{ jazz: 'all' }, true]);
+      expect([storedTaste()['genres'], storedTaste()['familiesFromListening']]).toEqual([{ jazz: 'all' }, []]);
+    });
+
+    it('Then a family dropped or cut by hand changes alone, and the families left of the listening still go', () => {
+      const connection = connectedSpotify();
+      journey().useFamilies(['rock', 'pop']);
+      journey().toggleFamily('rock');
+      expect([journey().genres(), journey().handPickedGenres()]).toEqual([{ pop: 'all' }, {}]);
+
+      connection.disconnect();
+      // Nothing picked by hand is left: the next listening may pick the genres again.
+      expect([journey().genres(), journey().genresSet()]).toEqual([{}, false]);
+
+      TestBed.resetTestingModule();
+      clearStorage();
+      const again = connectedSpotify();
+      journey().useFamilies(['rock', 'pop']);
+      journey().toggleStyle('rock', 'genres.style.grunge');
+      expect(journey().handPickedGenres()).toEqual({ rock: ['genres.style.grunge'] });
+
+      again.disconnect();
+      expect(journey().genres()).toEqual({ rock: ['genres.style.grunge'] });
+    });
+
+    it('Then a family of the listening dropped and taken again by hand counts as picked by hand', () => {
+      const connection = connectedSpotify();
+      journey().useFamilies(['rock', 'pop']);
+      journey().toggleFamily('rock');
+      journey().toggleFamily('rock');
+      expect([journey().genres(), journey().handPickedGenres()]).toEqual([
+        { pop: 'all', rock: 'all' },
+        { rock: 'all' },
+      ]);
+
+      connection.disconnect();
+      expect(journey().genres()).toEqual({ rock: 'all' });
+    });
+
+    it('Then where each family came from lasts across visits, without what does not belong there', () => {
+      localStorage.setItem(
+        STORAGE_KEYS.taste,
+        JSON.stringify({
+          genres: { rock: 'all', pop: 'all', jazz: ['genres.style.bebop'], latin: 'all' },
+          familiesFromListening: ['rock', 'rock', 'jazz', 'polka', 3, 'metal', 'pop'],
+        }),
+      );
+      connectedSpotify();
+
+      expect(journey().handPickedGenres()).toEqual({ jazz: ['genres.style.bebop'], latin: 'all' });
+      journey().toggleFamily('latin');
+      expect(storedTaste()['familiesFromListening']).toEqual(['rock', 'pop']);
+
+      // Opened again without the connection, the page forgets them at once.
+      TestBed.resetTestingModule();
+      journey();
+      TestBed.tick();
+      expect([journey().genres(), storedTaste()['familiesFromListening']]).toEqual([
+        { jazz: ['genres.style.bebop'] },
+        [],
+      ]);
     });
   });
 

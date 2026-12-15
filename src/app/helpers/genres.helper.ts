@@ -1,5 +1,5 @@
-import { GENRE_FAMILIES } from '@constants';
-import type { FamilyChoice, FamilyId, GenreChoice, GenreStyle } from '@models';
+import { FAMILY_TAGS, GENRE_FAMILIES, STYLE_KEY_PREFIX, STYLE_TAGS } from '@constants';
+import type { FamilyChoice, FamilyId, GenreChoice, GenreRadio, GenreStyle } from '@models';
 
 import { isRecord, stringsOf } from './storage.helper';
 
@@ -46,6 +46,32 @@ export const isChoiceOf = (choice: GenreChoice, families: readonly FamilyId[]): 
   Object.keys(choice).length === new Set(families).size && families.every(family => choice[family] === 'all');
 
 /**
+ * A choice without some of its families: the others keep their own choice.
+ *
+ * @param choice What a person picked.
+ * @param families The families to leave out.
+ * @returns The rest of the choice.
+ */
+export const withoutFamilies = (choice: GenreChoice, families: readonly FamilyId[]): GenreChoice => {
+  const genres = { ...choice };
+  for (const family of families) {
+    delete genres[family];
+  }
+  return genres;
+};
+
+/**
+ * The families the listening picked, read back from storage: each once, and only the families the page knows that are
+ * still taken whole, as the listening picks them.
+ *
+ * @param value A stored value.
+ * @param genres The genres stored with it.
+ * @returns The families.
+ */
+export const familiesFromListeningOf = (value: unknown, genres: GenreChoice): FamilyId[] =>
+  [...new Set(stringsOf(value))].filter((family): family is FamilyId => isFamilyId(family) && genres[family] === 'all');
+
+/**
  * The genres a person picked, read back from storage: families and genres the page does not know are dropped.
  *
  * @param value A stored value.
@@ -66,3 +92,26 @@ export const genresOf = (value: unknown): GenreChoice => {
   }
   return genres;
 };
+
+/**
+ * The radios of the genres a person picked: a family picked whole has the radio of the family, a genre the radio of
+ * its tags.
+ *
+ * @param genres The genres picked.
+ * @returns The radios, in the order of the families.
+ */
+export const radiosOf = (genres: GenreChoice): GenreRadio[] =>
+  GENRE_FAMILIES.flatMap((family): GenreRadio[] => {
+    const choice = genres[family.id];
+    if (choice === undefined) {
+      return [];
+    }
+    if (choice === 'all') {
+      return [{ tags: [FAMILY_TAGS[family.id]], family: family.id, style: null }];
+    }
+    // A genre no tag names, such as one a newer page dropped, has no radio.
+    return choice.flatMap(style => {
+      const tags = STYLE_TAGS[style];
+      return tags === undefined ? [] : [{ tags, family: family.id, style: style.slice(STYLE_KEY_PREFIX.length) }];
+    });
+  });

@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { comparableTitle, familiesOfGenre, listeningOf, rankWeight } from '@helpers';
+import { comparableTitle, familiesOfGenre, listeningOf, rankWeight, trackPair } from '@helpers';
 import type { AtlasSong, FamilyId, ListenedTrack, ListeningTaste, TopArtist } from '@models';
 
-const song = (title: string, artist: string, families: FamilyId[]): AtlasSong => ({
-  title,
-  artist,
-  moods: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  families,
-  decade: null,
-  lyrics: null,
-});
+import { levels, testSong } from '../_atlas';
+
+const song = (title: string, artist: string, families: FamilyId[]): AtlasSong =>
+  testSong(title, levels({}), { artist, families });
 
 const ATLAS = [
   song('Caruso', 'Lucio Dalla', ['songwriters']),
@@ -100,7 +96,7 @@ describe('Given the artists and songs a person plays most', () => {
     expect(tasteOf([[{ name: 'Lucio Dalla', genres: [] }]], [], ATLAS).families).toEqual(['songwriters']);
   });
 
-  it('Then a song played matches the atlas without the words of its version, and only by its own artist', () => {
+  it('Then a song played is kept by title and artist, and its families come from the atlas by its own artist', () => {
     const taste = tasteOf(
       [],
       [
@@ -113,7 +109,9 @@ describe('Given the artists and songs a person plays most', () => {
       ATLAS,
     );
 
-    expect(taste.songs).toEqual(new Set(['Creep — Radiohead', 'One More Time — Daft Punk']));
+    expect(taste.songs).toEqual(
+      new Set(['creep|radiohead', 'caruso|andreabocelli', 'onemoretime|romanthony', 'onemoretime|daftpunk']),
+    );
     expect(taste.artists).toEqual(new Set(['radiohead', 'andreabocelli', 'romanthony', 'daftpunk']));
     expect(taste.families).toEqual(['rock', 'electronic']);
   });
@@ -139,7 +137,7 @@ describe('Given the artists and songs a person plays most', () => {
       { title: 'Grande grande grande', artists: ['Mina'] },
     ]);
 
-    expect(taste.songs).toEqual(new Set(['Caruso — Lucio Dalla']));
+    expect(taste.songs).toEqual(new Set(['caruso|luciodalla', 'grandegrandegrande|mina']));
     expect(taste.artists).toEqual(new Set(['luciodalla', 'mina']));
     expect(taste.families).toEqual(['songwriters']);
   });
@@ -149,7 +147,7 @@ describe('Given the artists and songs a person plays most', () => {
       { title: 'One More Time', artists: ['Daft Punk'] },
     ]);
 
-    expect(taste.songs).toEqual(new Set(['One More Time — Daft Punk']));
+    expect(taste.songs).toEqual(new Set(['onemoretime|daftpunk']));
     expect(taste.families).toEqual(['rock']);
     const nine = Array.from({ length: 9 }, () => ({ title: 'One More Time', artists: ['Daft Punk'] }));
     expect(tasteOf([[{ name: 'Radiohead', genres: ['art rock'] }]], [], ATLAS, nine).families).toEqual([
@@ -165,6 +163,13 @@ describe('Given the artists and songs a person plays most', () => {
       ATLAS,
     );
 
-    expect(taste).toEqual({ artists: new Set(['mina']), songs: new Set(), families: [] });
+    expect(taste).toEqual({ artists: new Set(['mina']), songs: new Set(['x|mina']), families: [] });
+  });
+});
+
+describe('Given a song as two sources write it', () => {
+  it('Then its title without the words of its version and one artist make the pair that compares them', () => {
+    expect(trackPair('Creep - Remastered 2009', 'Radiohead')).toBe(trackPair('Creep', 'radiohead'));
+    expect(trackPair('Creep', 'Radiohead')).toBe('creep|radiohead');
   });
 });

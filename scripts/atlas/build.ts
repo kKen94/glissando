@@ -1,0 +1,152 @@
+/**
+ * Builds the atlas the page downloads: songs chosen from the open radios of ListenBrainz, with their sound from
+ * ReccoBeats and what their words say, read from LRCLIB by readers who keep only the ten levels, never the words.
+ *
+ * Usage: `npm run atlas -- <phase>`, with ATLAS_CACHE naming a folder outside the repository for the answers.
+ * - `fetch`: the candidates, their details and the choice, then the sound, the words and the neighbours side by side.
+ *   It can stop and start again: what it learned stays in the cache.
+ * - `years`: for each chosen recording, the year of the first release MusicBrainz knows of it.
+ * - `batches`: the chosen songs with a sound and words that no reader has rated yet, in groups of 50, for the readers
+ *   of the words.
+ * - `merge`: the atlas, from the cache and the readers' `ratings.json`, into `public/atlas/` and the constant that
+ *   names it. It stops, writing nothing, when a file of the cache is missing or the atlas would have no songs.
+ */
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+
+import type { SoundFeatures } from '@models';
+
+import type { Candidate, Chosen, LyricsState, MergeInput, Rating } from './atlas-build.model';
+import { CACHE, readCache, say, writeCache, writeText } from './net';
+import { assemble, choose, toRead } from './pick';
+import { fetchCandidates, fetchLyrics, fetchMetadata, fetchNeighbours, fetchSound, fetchYears } from './sources';
+
+const ROOT = join(import.meta.dirname, '..', '..');
+const BATCH = 50;
+
+/**
+ * A file of the cache that a phase cannot do without.
+ *
+ * @param name The file, in the cache folder.
+ * @returns Its content.
+ * @throws {Error} When it is not there: a phase that read nothing would write an empty result as if it were right.
+ */
+const required = <T>(name: string): T => {
+  const value = readCache<T | undefined>(name, undefined);
+  if (value === undefined) {
+    throw new Error(
+      `${join(CACHE, name)} is missing: set ATLAS_CACHE to the folder of the cache, and run the phases before this one.`,
+    );
+  }
+  return value;
+};
+
+/** Phase `fetch`: the candidates, the choice, then the sound, the words and the neighbours of the chosen songs. */
+const fetchAll = async (): Promise<void> => {
+  const candidates: Candidate[] = await fetchCandidates();
+  writeCache('candidates.json', candidates);
+  say(`${candidates.length} candidates`);
+  const metadata = await fetchMetadata(candidates.map(candidate => candidate.mbid));
+  const chosen = choose(candidates, metadata);
+  writeCache('chosen.json', chosen);
+  say(`${chosen.length} chosen, ${chosen.filter(song => song.italian).length} Italian`);
+  const [sound, lyrics, near] = await Promise.all([
+    fetchSound(chosen),
+    fetchLyrics(chosen),
+    fetchNeighbours([...new Set(chosen.map(song => song.artistMbid))]),
+  ]);
+  const states = Object.values(lyrics);
+  say(
+    `sound ${Object.keys(sound).length}/${chosen.length}; words ${states.filter(state => state === 'text').length}, ` +
+      `instrumental ${states.filter(state => state === 'instrumental').length}; neighbours ${Object.keys(near).length}`,
+  );
+};
+
+/** Phase `years`: the year of the first release MusicBrainz knows of each chosen recording. */
+export const findYears = async (): Promise<void> => {
+  const chosen = required<Chosen[]>('chosen.json');
+  const years = await fetchYears(chosen);
+  const asked = chosen.filter(song => song.mbid in years).length;
+  const dated = chosen.filter(song => typeof years[song.mbid] === 'number').length;
+  say(
+    `years: ${dated} of ${chosen.length} songs dated by the first release of their recording; ${chosen.length - asked} still to ask`,
+  );
+};
+
+/** Phase `batches`: the songs no reader has rated yet, in groups. */
+export const writeBatches = (): void => {
+  const unread = toRead(
+    required<Chosen[]>('chosen.json'),
+    required<Record<string, SoundFeatures | null>>('sound.json'),
+    required<Record<string, LyricsState>>('lyrics.json'),
+    readCache<Record<string, Rating>>('ratings.json', {}),
+  );
+  for (let start = 0; start < unread.length; start += BATCH) {
+    const batch = unread.slice(start, start + BATCH).map(song => ({
+      id: song.mbid,
+      title: song.title,
+      artist: song.artist,
+      year: song.year,
+      file: join(CACHE, 'lyrics', `${song.mbid}.txt`),
+    }));
+    writeCache(join('batches', `${String(start / BATCH + 1).padStart(3, '0')}.json`), batch);
+  }
+  say(`${unread.length} songs to read, in ${Math.ceil(unread.length / BATCH)} batches`);
+};
+
+/** Phase `merge`: the atlas and the constant that names it. */
+export const merge = (): void => {
+  const sound = required<Record<string, SoundFeatures | null>>('sound.json');
+  const input: MergeInput = {
+    chosen: required<Chosen[]>('chosen.json'),
+    sound: Object.fromEntries(
+      Object.entries(sound).filter((entry): entry is [string, SoundFeatures] => entry[1] !== null),
+    ),
+    lyrics: required<Record<string, LyricsState>>('lyrics.json'),
+    ratings: required<Record<string, Rating>>('ratings.json'),
+    neighbours: required<Record<string, string[]>>('similar.json'),
+    years: required<Record<string, number | null>>('years.json'),
+  };
+  const atlas = assemble(input, new Date().toISOString().slice(0, 10));
+  if (atlas.songs.length === 0) {
+    throw new Error(`The atlas would have no songs, so nothing is written: check the cache in ${CACHE}.`);
+  }
+  const version = createHash('sha256').update(JSON.stringify(atlas)).digest('hex').slice(0, 12);
+  const text = JSON.stringify({ ...atlas, version });
+  writeText(join(ROOT, 'public', 'atlas', `${version}.json`), text);
+  writeText(
+    join(ROOT, 'src', 'app', 'constants', 'atlas-file.constants.ts'),
+    [
+      '/**',
+      ' * The atlas the page downloads, written by `npm run atlas -- merge`: its name changes with its content, so no cache',
+      ' * serves an old atlas after a new build.',
+      ' */',
+      `export const ATLAS_URL = 'atlas/${version}.json';`,
+      '',
+    ].join('\n'),
+  );
+  const rated = atlas.songs.filter(song => song.m !== '').length;
+  const dated = input.chosen.filter(song => song.mbid in input.sound && typeof input.years[song.mbid] === 'number');
+  say(
+    `atlas ${version}: ${atlas.songs.length} songs, ${rated} with their words read, ${dated.length} dated by their ` +
+      `first release, ${atlas.artists.length} artists, ${text.length} bytes`,
+  );
+};
+
+const PHASES: ReadonlyMap<string, () => Promise<void> | void> = new Map([
+  ['fetch', fetchAll],
+  ['years', findYears],
+  ['batches', writeBatches],
+  ['merge', merge],
+]);
+
+// Only when Node runs this file: a test that imports the phases runs none of them.
+if (import.meta.main) {
+  const phase = PHASES.get(process.argv[2] ?? '');
+  if (phase === undefined) {
+    say('Usage: npm run atlas -- fetch | years | batches | merge');
+    process.exitCode = 1;
+  } else {
+    await phase();
+  }
+}

@@ -43,13 +43,19 @@ describe('Given the settings', () => {
 
   describe('When they open and close', () => {
     it('Then a browser without modal dialogs opens and closes the sheet by its attribute', async () => {
-      expect.assertions(3);
+      expect.assertions(4);
 
       const screen = await openSettings();
       expect(sheet(screen).hasAttribute('open')).toBe(true);
 
-      sheet(screen).querySelector<HTMLElement>('.sheet-body')?.click();
+      const body = sheet(screen).querySelector<HTMLElement>('.sheet-body');
+      body?.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      body?.click();
       expect(sheet(screen).hasAttribute('open')).toBe(true);
+      // A press inside that ends on the backdrop, as a selection does: its click lands on the sheet.
+      sheet(screen).click();
+      expect(sheet(screen).hasAttribute('open')).toBe(true);
+      sheet(screen).dispatchEvent(new Event('pointerdown'));
       sheet(screen).click();
       expect(sheet(screen).hasAttribute('open')).toBe(false);
     });
@@ -68,6 +74,16 @@ describe('Given the settings', () => {
       expect(showModal).toHaveBeenCalledOnce();
       expect(close).toHaveBeenCalledOnce();
     });
+  });
+
+  it('Then the privacy part tells what the page does, and opens the terms and the privacy policy', async () => {
+    expect.assertions(2);
+
+    const screen = await openSettings();
+    expect(screen.page.textContent).toContain(TRANSLATIONS.en['settings.privacyText']);
+    await tap(screen.fixture, 'legal-open');
+
+    expect(byAutomation<HTMLDialogElement>(screen.page, 'legal-sheet').hasAttribute('open')).toBe(true);
   });
 
   it('Then a language picked is spoken at once', async () => {

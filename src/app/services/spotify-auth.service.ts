@@ -60,6 +60,15 @@ export class SpotifyAuthService {
    */
   readonly connection = this.connections.asReadonly();
 
+  constructor() {
+    // A disconnect in another tab removes the session from the browser: this tab is disconnected too, at once.
+    this.storage.watch(STORAGE_KEYS.session, () => {
+      if (this.load() === undefined) {
+        this.drop();
+      }
+    });
+  }
+
   /**
    * Whether the connected person gave a permission.
    *
@@ -187,20 +196,14 @@ export class SpotifyAuthService {
   }
 
   private async refresh(session: Session): Promise<string> {
+    const connection = this.connections();
+    let tokens: TokenResponse;
     try {
-      const tokens = await this.requestTokens({
+      tokens = await this.requestTokens({
         grant_type: 'refresh_token',
         refresh_token: session.refreshToken,
         client_id: session.clientId,
       });
-      this.keep({
-        ...session,
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token ?? session.refreshToken,
-        expiresAt: Date.now() + tokens.expires_in * 1000,
-        scopes: scopesOf(tokens.scope, session.scopes),
-      });
-      return tokens.access_token;
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 400) {
         // The refresh token was revoked or has expired: the person connects again.
@@ -208,6 +211,27 @@ export class SpotifyAuthService {
         throw new SpotifyError('notConnected');
       }
       throw new SpotifyError('unavailable');
+    }
+    // A disconnect made while Spotify answered, in this tab or in another one, wins: the new tokens are not kept.
+    if (this.connections() !== connection || this.load() === undefined) {
+      this.drop();
+      throw new SpotifyError('notConnected');
+    }
+    this.keep({
+      ...session,
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token ?? session.refreshToken,
+      expiresAt: Date.now() + tokens.expires_in * 1000,
+      scopes: scopesOf(tokens.scope, session.scopes),
+    });
+    return tokens.access_token;
+  }
+
+  /** Forgets the session of this tab, when another tab removed it from the browser; already forgotten, nothing. */
+  private drop(): void {
+    if (this.session() !== undefined) {
+      this.session.set(undefined);
+      this.connections.update(count => count + 1);
     }
   }
 

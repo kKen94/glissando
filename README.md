@@ -3,11 +3,13 @@
 A playlist that glides from how you feel to how you want to feel, one song at a time.
 
 You pick your mood now and the mood you want to reach, with ten faces; Glissando builds a playlist that moves between
-the two, song after song, and saves it to your Spotify. It runs entirely in your browser: there is no server of ours,
-and nothing about you leaves the page except what goes to Spotify.
+the two, song after song, and saves it to your Spotify. It runs entirely in your browser: there is no server of ours.
+What the page reads from Spotify stays in your browser; to find new songs, it asks open music services (ListenBrainz,
+MusicBrainz, ReccoBeats) with only the artists you type and the genres you pick.
 
 **Status:** early development. The whole journey works in five languages, without Spotify and with it; with Spotify it
-is tested so far against a stand-in, not yet against the real one. The songs come from a small atlas valued by hand.
+is tested so far against a stand-in, not yet against the real one. The songs come from an atlas built from open data and
+from new songs found live near your choices.
 
 **Try it:** <https://kken94.github.io/glissando/>
 
@@ -59,6 +61,8 @@ The first `npm run e2e` on a machine needs the browsers: `npx playwright install
   [ADR 0005](docs/adr/0005-spotify-from-the-browser.md). With Spotify connected, the page reads the artists and songs
   the person plays most, in the browser and in memory only, to pick the genres and favour known songs: see
   [ADR 0006](docs/adr/0006-taste-from-listening.md).
+- **The songs** come from an atlas of open data, built by `scripts/atlas` into `public/atlas`, and from new songs found
+  live near the artists and genres the person picks: see [ADR 0007](docs/adr/0007-songs-from-open-data.md).
 - **Decisions** are in [docs/adr](docs/adr/README.md), one page each.
 
 ## Contributing
@@ -73,6 +77,13 @@ Every push to `main` that passes the checks and the end-to-end tests is publishe
 `@smoke` tests then run against the published page. To roll back, revert the commit (`git revert <sha>`) and push: the
 CI publishes the previous version.
 
+## Privacy
+
+The page shows its terms of use and its privacy policy next to every Spotify sign-in, and in the settings. It has no
+server, no cookies and no analytics; what it keeps stays in the browser's storage.
+
 ## License
 
-[MIT](LICENSE)
+The code is under the [MIT](LICENSE) licence. The atlas (`public/atlas/`) uses MusicBrainz and ListenBrainz data: CC0,
+except the genre tags, which are [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/); so the atlas is
+published under CC BY-NC-SA 3.0, with credit to MusicBrainz and ListenBrainz.

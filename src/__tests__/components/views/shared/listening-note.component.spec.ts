@@ -7,7 +7,7 @@ import { SpotifyAuthService, ToastService } from '@services';
 import { ListeningNoteComponent } from '../../../../app/components/views/shared/listening-note/listening-note.component';
 import { type Screen, byAutomation, clearStorage, showScreen, tap, textOf } from '../../../_dom';
 import { FakeListening, provideListening } from '../../../_listening';
-import { TRANSLATIONS } from '../../../_translations';
+import { TRANSLATIONS, textIn } from '../../../_translations';
 
 /** The note in a state, on the playlist screen, with a sign-in the test sets. */
 const noteIn = async (
@@ -43,6 +43,19 @@ describe('Given the note about the listening on Spotify', () => {
 
     expect(signIn).toHaveBeenCalledWith('playlist');
     expect(byAutomation<HTMLButtonElement>(page, 'listening-allow').disabled).toBe(true);
+  });
+
+  it('Then giving the permission signs in again next to the consent line, whose terms open from it', async () => {
+    expect.assertions(2);
+
+    const { fixture, page } = await noteIn('needsPermission');
+    const note = byAutomation(page, 'listening-permission');
+    // The link is a button of its own: the spaces around it count once, as the page shows them.
+    expect(textOf(note, 'consent').replace(/\s+/gu, ' ')).toBe(
+      `${textIn('en', 'spotify.consent')} ${textIn('en', 'spotify.agree')} ${textIn('en', 'spotify.agreeLink')}.`,
+    );
+    await tap(fixture, 'legal-open');
+    expect(byAutomation<HTMLDialogElement>(page, 'legal-sheet').hasAttribute('open')).toBe(true);
   });
 
   it('Then a sign-in that cannot start says so, and the button works again', async () => {

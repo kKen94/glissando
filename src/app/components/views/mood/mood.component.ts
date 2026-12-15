@@ -5,7 +5,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { LEVEL_NAMES, MOODS, SCREENS } from '@constants';
 import { hasMood } from '@helpers';
 import type { MoodLevels, MoodStep } from '@models';
-import { JourneyService, LanguageService, MediaService, PlaylistService } from '@services';
+import { AtlasService, JourneyService, LanguageService, MediaService, PlaylistService } from '@services';
 
 import { FacesComponent } from '../shared/faces/faces.component';
 
@@ -25,6 +25,7 @@ export class MoodComponent {
   protected readonly language = inject(LanguageService);
   protected readonly media = inject(MediaService);
   private readonly playlist = inject(PlaylistService);
+  private readonly atlas = inject(AtlasService);
   private readonly router = inject(Router);
 
   protected readonly levels = computed(() => (this.step() === 'feel' ? this.journey.feel() : this.journey.goal()));
@@ -32,12 +33,17 @@ export class MoodComponent {
   protected readonly summary = computed(() => this.summaryOf(this.levels()));
   protected readonly start = computed(() => this.summaryOf(this.journey.feel()));
 
+  constructor() {
+    // Downloaded while the person picks the faces, the atlas is there when the playlist is made.
+    void this.atlas.ready().catch(() => undefined);
+  }
+
   protected next(): void {
     if (this.step() === 'feel') {
       void this.router.navigate([SCREENS.goal]);
       return;
     }
-    this.playlist.build();
+    void this.playlist.build();
     this.journey.markReturning();
     void this.router.navigate([SCREENS.playlist]);
   }

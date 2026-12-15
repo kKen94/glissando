@@ -1,0 +1,7 @@
+<p class="consent" data-automation="consent">
+  {{ 'spotify.consent' | translate }} {{ 'spotify.agree' | translate }}
+  <button type="button" class="text-link" data-automation="legal-open" (click)="legal.open()">
+    {{ 'spotify.agreeLink' | translate }}</button>.
+</p>
+
+<gls-legal #legal />

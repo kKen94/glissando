@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom, timeout, timer } from 'rxjs';
+import { firstValueFrom, fromEvent, takeUntil, timeout, timer } from 'rxjs';
 
 import {
   ADD_BATCH,
@@ -32,7 +32,8 @@ import { SpotifyAuthService } from './spotify-auth.service';
 /**
  * The calls to Spotify's Web API the page makes: search a song, read the artists and songs a person plays most and the
  * songs they like, and save a playlist. Every call carries the person's token, refreshed once if Spotify refuses it, and waits when Spotify
- * asks to slow down.
+ * asks to slow down. The readings of the listening take a signal that ends them: the request running is cancelled, and
+ * no other is sent.
  */
 @Injectable({ providedIn: 'root' })
 export class SpotifyApiService {
@@ -40,17 +41,20 @@ export class SpotifyApiService {
   private readonly auth = inject(SpotifyAuthService);
 
   /**
-   * Finds a song of the atlas in Spotify's catalog.
+   * Finds a song of the playlist in Spotify's catalog: by its international code first, which names one recording;
+   * then by title and artist.
    *
    * @param title The song's title.
    * @param artist The song's artist.
+   * @param isrc The song's international code; '' when unknown.
    * @returns The song, or null when Spotify has no song by that artist with that title.
    */
-  async findTrack(title: string, artist: string): Promise<SpotifyTrack | null> {
+  async findTrack(title: string, artist: string, isrc = ''): Promise<SpotifyTrack | null> {
     const quoted = (text: string): string => `"${text.replace(/"/g, '')}"`;
-    const exact = await this.search(`track:${quoted(title)} artist:${quoted(artist)}`);
+    const byCode = /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(isrc) ? await this.search(`isrc:${isrc}`) : [];
+    const exact = byCode.length > 0 ? byCode : await this.search(`track:${quoted(title)} artist:${quoted(artist)}`);
     const items = exact.length > 0 ? exact : await this.search(`${title} ${artist}`);
-    const match = items.find(item => item.artists?.some(found => sameArtist(artist, found.name)));
+    const match = byCode[0] ?? items.find(item => item.artists?.some(found => sameArtist(artist, found.name)));
     return match ? { uri: match.uri, url: match.external_urls?.spotify ?? '', cover: coverOf(match) } : null;
   }
 
@@ -58,12 +62,14 @@ export class SpotifyApiService {
    * The artists a person plays most over a period, best first: the first {@link TOP_LIMIT}.
    *
    * @param range The period.
+   * @param stop Ends the reading.
    * @returns The artists; one without a name is left out.
-   * @throws {SpotifyError} When Spotify refuses or does not answer, or answers without a list.
+   * @throws {SpotifyError} When Spotify refuses or does not answer, or answers without a list; `unavailable` once ended.
    */
-  async topArtists(range: TopRange): Promise<readonly TopArtist[]> {
+  async topArtists(range: TopRange, stop?: AbortSignal): Promise<readonly TopArtist[]> {
     const response = await this.call<TopArtistsResponse>('GET', `${SPOTIFY_API_URL}/me/top/artists`, {
       params: { time_range: range, limit: String(TOP_LIMIT) },
+      stop,
     });
     return this.itemsOf(response.items).flatMap(item =>
       typeof item.name === 'string' && item.name !== '' ? [{ name: item.name, genres: stringsOf(item.genres) }] : [],
@@ -74,12 +80,14 @@ export class SpotifyApiService {
    * The songs a person plays most over a period, best first: the first {@link TOP_LIMIT}.
    *
    * @param range The period.
+   * @param stop Ends the reading.
    * @returns The songs, each with its artists; one without a title is left out.
-   * @throws {SpotifyError} When Spotify refuses or does not answer, or answers without a list.
+   * @throws {SpotifyError} When Spotify refuses or does not answer, or answers without a list; `unavailable` once ended.
    */
-  async topTracks(range: TopRange): Promise<readonly ListenedTrack[]> {
+  async topTracks(range: TopRange, stop?: AbortSignal): Promise<readonly ListenedTrack[]> {
     const response = await this.call<TopTracksResponse>('GET', `${SPOTIFY_API_URL}/me/top/tracks`, {
       params: { time_range: range, limit: String(TOP_LIMIT) },
+      stop,
     });
     return this.itemsOf(response.items).flatMap(item => this.listened(item));
   }
@@ -88,17 +96,19 @@ export class SpotifyApiService {
    * The songs a person likes, their Liked Songs, as Spotify lists them: the first page says how many there are, and
    * the pages after it are read a few at a time, up to {@link LIKED_READ}'s limit.
    *
+   * @param stop Ends the reading: the pages not asked yet are not asked.
    * @returns The songs, each with its artists; one without a title, or an item without its song, is left out.
-   * @throws {SpotifyError} When Spotify refuses or does not answer, or answers a page without a list.
+   * @throws {SpotifyError} When Spotify refuses or does not answer, or answers a page without a list; `unavailable`
+   *   once ended.
    */
-  async likedTracks(): Promise<readonly ListenedTrack[]> {
-    const first = await this.likedPage(0);
+  async likedTracks(stop?: AbortSignal): Promise<readonly ListenedTrack[]> {
+    const first = await this.likedPage(0, stop);
     const total = Math.min(first.total, LIKED_READ.max);
     const offsets: number[] = [];
     for (let offset = LIKED_READ.page; offset < total; offset += LIKED_READ.page) {
       offsets.push(offset);
     }
-    const pages = await mapLimited(offsets, LIKED_READ.concurrency, offset => this.likedPage(offset));
+    const pages = await mapLimited(offsets, LIKED_READ.concurrency, offset => this.likedPage(offset, stop));
     return [first, ...pages].flatMap(page => page.tracks);
   }
 
@@ -125,9 +135,13 @@ export class SpotifyApiService {
   }
 
   /** One page of the Liked Songs, with how many there are in all: none when Spotify does not say. */
-  private async likedPage(offset: number): Promise<{ total: number; tracks: readonly ListenedTrack[] }> {
+  private async likedPage(
+    offset: number,
+    stop: AbortSignal | undefined,
+  ): Promise<{ total: number; tracks: readonly ListenedTrack[] }> {
     const response = await this.call<SavedTracksResponse>('GET', `${SPOTIFY_API_URL}/me/tracks`, {
       params: { limit: String(LIKED_READ.page), offset: String(offset) },
+      stop,
     });
     const tracks = this.itemsOf(response.items).flatMap(item => (item.track ? this.listened(item.track) : []));
     const total = typeof response.total === 'number' && Number.isFinite(response.total) ? response.total : 0;
@@ -159,19 +173,31 @@ export class SpotifyApiService {
   private async call<T>(
     method: 'GET' | 'POST',
     url: string,
-    options: { readonly body?: unknown; readonly params?: Readonly<Record<string, string>> },
+    {
+      stop = new AbortController().signal,
+      ...options
+    }: {
+      readonly body?: unknown;
+      readonly params?: Readonly<Record<string, string>>;
+      readonly stop?: AbortSignal | undefined;
+    },
   ): Promise<T> {
     let force = false;
     let refreshed = false;
     let waits = 0;
     for (;;) {
+      // A reading that ended sends nothing more, also after a wait.
+      if (stop.aborted) {
+        throw new SpotifyError('unavailable');
+      }
       const token = await this.auth.accessToken(force);
       force = false;
       try {
+        // An end cancels the request running: it completes with no answer, which fails as Spotify not answering.
         return await firstValueFrom(
           this.http
             .request<T>(method, url, { ...options, headers: { Authorization: `Bearer ${token}` } })
-            .pipe(timeout(SPOTIFY_TIMEOUT_MS)),
+            .pipe(timeout(SPOTIFY_TIMEOUT_MS), takeUntil(fromEvent(stop, 'abort'))),
         );
       } catch (error) {
         if (error instanceof HttpErrorResponse && error.status === 401 && !refreshed) {

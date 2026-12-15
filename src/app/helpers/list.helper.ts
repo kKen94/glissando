@@ -16,3 +16,13 @@ export const toggled = <T>(list: readonly T[], item: T): T[] =>
  * @returns Whether it is an array.
  */
 export const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
+
+/**
+ * A list cut into pieces of at most `size` items, in order: 45 codes become pieces of 40 and 5.
+ *
+ * @param list The list.
+ * @param size The size of a piece, at least 1.
+ * @returns The pieces.
+ */
+export const chunked = <T>(list: readonly T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(list.length / size) }, (_, index) => list.slice(index * size, (index + 1) * size));

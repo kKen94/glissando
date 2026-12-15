@@ -1,9 +1,12 @@
-import type { GenreFamily } from '@models';
+import type { FamilyId, GenreFamily, GenreStyle } from '@models';
 
 /**
  * The genres a person can pick, in families: a family first, then its exact genres, or all of them. Each genre is its
  * own translation key, so a choice is stored as the keys picked.
  */
+/** What the key of every genre starts with, before its own name: `genres.style.grunge`. */
+export const STYLE_KEY_PREFIX = 'genres.style.';
+
 export const GENRE_FAMILIES = [
   {
     id: 'pop',
@@ -154,3 +157,124 @@ export const GENRE_FAMILIES = [
     styles: ['genres.style.film', 'genres.style.videoGames', 'genres.style.musicals', 'genres.style.tvSeries'],
   },
 ] as const satisfies readonly GenreFamily[];
+
+/**
+ * The MusicBrainz tags of each genre, as ListenBrainz's radio by genre knows them: the page asks the radio for songs
+ * of a genre, and the script that builds the atlas does the same. Checked live on 2026-12-15, each answering songs.
+ */
+export const STYLE_TAGS: Readonly<Record<GenreStyle, readonly string[]>> = {
+  'genres.style.dancePop': ['dance-pop'],
+  'genres.style.synthpop': ['synth-pop'],
+  'genres.style.indiePop': ['indie pop'],
+  'genres.style.dreamPop': ['dream pop'],
+  'genres.style.artPop': ['art pop'],
+  'genres.style.kPop': ['k-pop'],
+  'genres.style.italoDisco': ['italo-disco'],
+  'genres.style.classicRock': ['classic rock'],
+  'genres.style.alternativeRock': ['alternative rock'],
+  'genres.style.indieRock': ['indie rock'],
+  'genres.style.hardRock': ['hard rock'],
+  'genres.style.punkRock': ['punk rock'],
+  'genres.style.grunge': ['grunge'],
+  'genres.style.postRock': ['post-rock'],
+  'genres.style.progressiveRock': ['progressive rock'],
+  'genres.style.rap': ['hip hop'],
+  'genres.style.trap': ['trap'],
+  'genres.style.boomBap': ['boom bap'],
+  'genres.style.consciousHipHop': ['conscious hip hop'],
+  'genres.style.drill': ['drill'],
+  'genres.style.lofiHipHop': ['lo-fi hip hop'],
+  'genres.style.house': ['house'],
+  'genres.style.techno': ['techno'],
+  'genres.style.ambient': ['ambient'],
+  'genres.style.drumAndBass': ['drum and bass'],
+  'genres.style.synthwave': ['synthwave'],
+  'genres.style.tripHop': ['trip hop'],
+  'genres.style.downtempo': ['downtempo'],
+  'genres.style.dubstep': ['dubstep'],
+  'genres.style.soul': ['soul'],
+  'genres.style.rnb': ['contemporary r&b'],
+  'genres.style.neoSoul': ['neo soul'],
+  'genres.style.funk': ['funk'],
+  'genres.style.gospel': ['gospel'],
+  'genres.style.disco': ['disco'],
+  'genres.style.italianSongwriters': ["canzone d'autore"],
+  'genres.style.chanson': ['chanson'],
+  'genres.style.folk': ['folk'],
+  'genres.style.indieFolk': ['indie folk'],
+  'genres.style.americana': ['americana'],
+  'genres.style.acoustic': ['singer-songwriter'],
+  'genres.style.swing': ['swing'],
+  'genres.style.bebop': ['bebop'],
+  'genres.style.coolJazz': ['cool jazz'],
+  'genres.style.jazzFusion': ['jazz fusion'],
+  'genres.style.vocalJazz': ['vocal jazz'],
+  'genres.style.bossaNova': ['bossa nova'],
+  'genres.style.smoothJazz': ['smooth jazz'],
+  'genres.style.baroque': ['baroque'],
+  'genres.style.romantic': ['romanticism'],
+  'genres.style.opera': ['opera'],
+  'genres.style.piano': ['piano'],
+  'genres.style.minimalism': ['minimalism'],
+  'genres.style.contemporary': ['contemporary classical'],
+  'genres.style.heavyMetal': ['heavy metal'],
+  'genres.style.thrashMetal': ['thrash metal'],
+  'genres.style.metalcore': ['metalcore'],
+  'genres.style.doomMetal': ['doom metal'],
+  'genres.style.nuMetal': ['nu metal'],
+  'genres.style.blackMetal': ['black metal'],
+  'genres.style.powerMetal': ['power metal'],
+  'genres.style.reggaeton': ['reggaeton'],
+  'genres.style.salsa': ['salsa'],
+  'genres.style.bachata': ['bachata'],
+  'genres.style.cumbia': ['cumbia'],
+  'genres.style.latinPop': ['latin pop'],
+  'genres.style.flamenco': ['flamenco'],
+  'genres.style.rootsReggae': ['roots reggae'],
+  'genres.style.dub': ['dub'],
+  'genres.style.ska': ['ska'],
+  'genres.style.dancehall': ['dancehall'],
+  'genres.style.blues': ['blues'],
+  'genres.style.deltaBlues': ['delta blues'],
+  'genres.style.country': ['country'],
+  'genres.style.bluegrass': ['bluegrass'],
+  'genres.style.southernRock': ['southern rock'],
+  'genres.style.film': ['film score'],
+  'genres.style.videoGames': ['video game music'],
+  'genres.style.musicals': ['show tunes'],
+  'genres.style.tvSeries': ['soundtrack'],
+};
+
+/**
+ * Extra radios for the Italian songs of a family, each a set of tags that must all apply: the atlas keeps at least a
+ * third of Italian songs, and the radio by genre alone would bring few. Each answered songs on 2026-12-15; "italian"
+ * alone, "cantautori" and "rap italiano" answered 502.
+ */
+export const ITALIAN_TAGS: Readonly<Partial<Record<FamilyId, readonly (readonly string[])[]>>> = {
+  pop: [['italian', 'pop'], ['italo-disco'], ['italian', 'ballad'], ['italian', 'dance']],
+  rock: [
+    ['italian', 'rock'],
+    ['italian', 'progressive rock'],
+    ['italian', 'punk'],
+  ],
+  songwriters: [["canzone d'autore"], ['italian', 'singer-songwriter'], ['italian', 'folk'], ['neapolitan']],
+  hiphop: [
+    ['rap', 'italian'],
+    ['italian', 'hip hop'],
+  ],
+  electronic: [
+    ['italian', 'electronic'],
+    ['italian', 'dance'],
+  ],
+  soul: [['italian', 'soul']],
+  jazz: [['italian', 'jazz']],
+  classical: [
+    ['opera', 'italian'],
+    ['italian', 'classical'],
+  ],
+  metal: [['italian', 'metal']],
+  soundtracks: [
+    ['film score', 'italian'],
+    ['italian', 'soundtrack'],
+  ],
+};

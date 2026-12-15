@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MOODS } from '@constants';
 import { JourneyService, LanguageService, PlaylistService } from '@services';
 import { MoodComponent } from '@views';
 
+import { FakeAtlas, provideFakeAtlas } from '../../_atlas';
 import { byAutomation, clearStorage, forgetMedia, showScreen, tap, textOf, useMedia } from '../../_dom';
 import { TRANSLATIONS } from '../../_translations';
 
@@ -30,6 +31,16 @@ describe('Given the screens of the two moods', () => {
       expect(byAutomation(page, 'face-sadness').getAttribute('aria-label')).toBe('sadness: a lot');
       await tap(fixture, 'next');
       expect(navigate).toHaveBeenCalledWith(['goal']);
+    });
+
+    it('Then the atlas starts to download while the person picks, and a download that fails says nothing yet', async () => {
+      expect.assertions(1);
+
+      const atlas = new FakeAtlas();
+      atlas.ready.mockRejectedValue(new Error('offline'));
+      await showScreen(MoodComponent, { inputs: { step: 'feel' }, providers: [...provideFakeAtlas(atlas)] });
+
+      expect(atlas.ready).toHaveBeenCalledTimes(1);
     });
 
     it('Then a mouse reads "click"', async () => {
@@ -63,6 +74,12 @@ describe('Given the screens of the two moods', () => {
       await tap(fixture, 'face-peace');
       await tap(fixture, 'next');
       expect(navigate).toHaveBeenCalledWith(['playlist']);
+      // The playlist screen shows the songs being gathered; here they come from memory at once.
+      await vi.waitFor(() => {
+        if (TestBed.inject(PlaylistService).status() !== 'ready') {
+          throw new Error('Not made yet');
+        }
+      });
       expect(TestBed.inject(PlaylistService).songs()).toHaveLength(20);
       expect(localStorage.getItem('glissando.taste')).toContain('"returning":true');
     });

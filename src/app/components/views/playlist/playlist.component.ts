@@ -1,10 +1,21 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  type ElementRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { FAMILIARITY_TEXTS, MOODS, PLAYLIST_SIZE, SCREENS } from '@constants';
-import { durationOf, moodColor, strongestFaces } from '@helpers';
+import { FAMILIARITY_TEXTS, MINUTES_PER_SONG, MOODS, PLAYLIST_SIZE, SCREENS, SIZE_SETTLE_MS } from '@constants';
+import { clampSize, durationOf, moodColor, strongestFaces } from '@helpers';
 import { type AtlasSong, SpotifyError } from '@models';
 import {
   ClipboardService,
@@ -48,18 +59,33 @@ export class PlaylistComponent {
   protected readonly returnTo = SCREENS.playlist;
   protected readonly busy = signal(false);
   private likedBefore = false;
+  /** The number of songs the slider points at while it moves, before the list is planned for it. */
+  private readonly asked = signal<number | undefined>(undefined);
+  private settling: ReturnType<typeof setTimeout> | undefined;
+  private readonly preview = viewChild.required<ElementRef<HTMLElement>>('preview');
 
-  /** The band at the top: from the color and faces of the start to those of the arrival. */
+  /** The band at the top: from the color and faces of the start to those of the arrival of the playlist. */
   protected readonly band = computed(() => ({
-    from: moodColor(this.journey.feel()),
-    to: moodColor(this.journey.goal()),
-    fromFaces: strongestFaces(this.journey.feel()),
-    toFaces: strongestFaces(this.journey.goal()),
+    from: moodColor(this.playlist.feel()),
+    to: moodColor(this.playlist.goal()),
+    fromFaces: strongestFaces(this.playlist.feel()),
+    toFaces: strongestFaces(this.playlist.goal()),
   }));
 
-  protected readonly duration = computed(() => durationOf(this.playlist.minutes()));
+  /**
+   * The count beside the slider: the number it points at while it moves, then the songs of the list; while the songs
+   * are gathered, or none was found, the number asked for.
+   */
+  protected readonly count = computed(
+    () => this.asked() ?? (this.playlist.status() === 'ready' ? this.playlist.songs().length : this.playlist.size()),
+  );
 
-  /** The line under each song: whether the person plays it or its artist, and whether Spotify lacks it. */
+  protected readonly duration = computed(() => durationOf(this.count() * MINUTES_PER_SONG));
+
+  /**
+   * The line under each song: whether the person plays it or its artist, whether its mood comes from the sound alone,
+   * whether it is only the nearest song left for its place, and whether Spotify lacks it.
+   */
   protected readonly notes = computed(() => {
     // Read here so the lines are written again in a new language.
     this.language.current();
@@ -68,6 +94,8 @@ export class PlaylistComponent {
       .map(planned =>
         [
           planned.familiar === undefined ? undefined : this.language.text(FAMILIARITY_TEXTS[planned.familiar]),
+          planned.song.read || planned.song.lyrics === 'none' ? undefined : this.language.text('playlist.soundOnly'),
+          planned.approximate ? this.language.text('playlist.approximate') : undefined,
           planned.track === null ? this.language.text('playlist.missing') : undefined,
         ]
           .filter(part => part !== undefined)
@@ -84,13 +112,28 @@ export class PlaylistComponent {
       .map(({ song }, index) => `${[song.title, song.artist, notes[index]].filter(Boolean).join(', ')}. ${open}`);
   });
 
+  /** The open services that did not answer while the playlist was made, as a list in the page's language. */
+  protected readonly late = computed(() => {
+    const sources = this.playlist.failedSources();
+    return sources.length === 0
+      ? ''
+      : new Intl.ListFormat(this.language.current(), { type: 'conjunction' }).format(sources);
+  });
+
   /** Whether to offer the playlist again with the person's listening: read now, and not known when it was made. */
   protected readonly offerRebuild = computed(
     () => this.listening.taste() !== undefined && !this.playlist.withListening() && this.playlist.saved() === undefined,
   );
 
   constructor() {
-    void this.playlist.lookUp();
+    // Each playlist made, here or before the screen opened, is looked up on Spotify for its covers and links.
+    effect(() => {
+      if (this.playlist.status() === 'ready') {
+        untracked(() => void this.playlist.lookUp());
+      }
+    });
+    // A number the slider pointed at for less than a moment, as the screen closed, is not planned.
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.settling));
   }
 
   /**
@@ -117,11 +160,33 @@ export class PlaylistComponent {
     }
   }
 
-  protected resize(event: Event): void {
+  /**
+   * Follows the slider: the count at once, the list once the slider rests for a moment or is let go, so a drag across
+   * many sizes plans the list once.
+   *
+   * @param event The slider's input.
+   */
+  protected pickSize(event: Event): void {
     if (event.target instanceof HTMLInputElement) {
-      this.playlist.resize(Number(event.target.value));
-      void this.playlist.lookUp();
+      this.asked.set(clampSize(Number(event.target.value)));
+      clearTimeout(this.settling);
+      this.settling = setTimeout(() => void this.resize(), SIZE_SETTLE_MS);
     }
+  }
+
+  /** Plans the list for the number the slider points at. */
+  protected async resize(): Promise<void> {
+    clearTimeout(this.settling);
+    const size = this.asked();
+    if (size === undefined) {
+      return;
+    }
+    await this.playlist.resize(size);
+    // A number picked while the list was planned is planned next, and the count keeps showing it.
+    if (this.asked() === size) {
+      this.asked.set(undefined);
+    }
+    void this.playlist.lookUp();
   }
 
   protected like(index: number): void {
@@ -131,8 +196,8 @@ export class PlaylistComponent {
     }
   }
 
-  protected change(index: number): void {
-    if (this.playlist.change(index)) {
+  protected async change(index: number): Promise<void> {
+    if (await this.playlist.change(index)) {
       this.toasts.show({ text: 'playlist.changed', undo: () => this.playlist.undo() });
       void this.playlist.lookUp();
     } else {
@@ -165,9 +230,17 @@ export class PlaylistComponent {
     void this.router.navigate([SCREENS.key]);
   }
 
-  protected rebuild(): void {
-    this.playlist.build();
+  protected async rebuild(): Promise<void> {
+    await this.playlist.build();
     this.toasts.show({ text: 'playlist.rebuilt' });
-    void this.playlist.lookUp();
+  }
+
+  /**
+   * Makes the playlist again after no song, or not every song, could be downloaded. The button goes as the songs are
+   * gathered: the focus moves first to the heading of the list, so it does not fall back to the top of the page.
+   */
+  protected retry(): void {
+    this.preview().nativeElement.focus();
+    void this.playlist.build();
   }
 }

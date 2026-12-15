@@ -1,4 +1,4 @@
-import { DOCUMENT, Injectable, inject } from '@angular/core';
+import { DOCUMENT, DestroyRef, Injectable, inject } from '@angular/core';
 
 import type { StorageArea } from '@models';
 
@@ -9,6 +9,7 @@ import type { StorageArea } from '@models';
 @Injectable({ providedIn: 'root' })
 export class StorageService {
   private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
    * Reads a stored value.
@@ -53,6 +54,27 @@ export class StorageService {
     } catch {
       // Nothing to forget in a storage that cannot be reached.
     }
+  }
+
+  /**
+   * Calls back when another tab of the page changes or removes a value, or clears the storage. The browser tells only
+   * the other tabs, never the one that made the change.
+   *
+   * @param key The value's key.
+   * @param listener What to do then: the value can be read again.
+   */
+  watch(key: string, listener: () => void): void {
+    const view = this.document.defaultView;
+    if (!view) {
+      return;
+    }
+    const changed = (event: StorageEvent): void => {
+      if (event.key === key || event.key === null) {
+        listener();
+      }
+    };
+    view.addEventListener('storage', changed);
+    this.destroyRef.onDestroy(() => view.removeEventListener('storage', changed));
   }
 
   /** Some browsers throw on the mere access when storage is disabled: every caller is inside a try. */

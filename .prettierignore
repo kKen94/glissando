@@ -6,3 +6,5 @@ out-tsc/
 playwright-report/
 test-results/
 package-lock.json
+# Written by the atlas script, on one line to stay small
+public/atlas/

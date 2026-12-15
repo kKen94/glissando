@@ -1,0 +1,70 @@
+/** The types of the script that builds the atlas: what each phase saves in the cache, for the next phase to read. */
+import type { FamilyId, OpenRecording, SoundFeatures } from '@models';
+
+/** One radio of ListenBrainz the candidates come from: a family, maybe one of its genres, and its tags. */
+export interface Radio {
+  readonly family: FamilyId;
+  /** The genre, as the last part of its translation key, such as `classicRock`; null for an Italian radio. */
+  readonly style: string | null;
+  readonly tags: readonly string[];
+  readonly count: number;
+}
+
+/** A recording some radio proposed, with every family and genre that proposed it. */
+export interface Candidate {
+  readonly mbid: string;
+  readonly popularity: number;
+  readonly families: readonly FamilyId[];
+  readonly styles: readonly string[];
+  /** Whether an Italian radio proposed it. */
+  readonly italianRadio: boolean;
+}
+
+/** A candidate chosen for the atlas, with its details from ListenBrainz. */
+export interface Chosen extends OpenRecording {
+  /**
+   * The year of the release ListenBrainz names, often a reissue: the merge takes the earlier of it and the first release
+   * MusicBrainz knows of the recording. Null when unknown.
+   */
+  readonly year: number | null;
+  readonly popularity: number;
+  readonly families: readonly FamilyId[];
+  readonly styles: readonly string[];
+  readonly italian: boolean;
+}
+
+/** What LRCLIB had for a song: its words, saved in a file of the cache; no words; or nothing found. */
+export type LyricsState = 'text' | 'instrumental' | 'missing';
+
+/** What a reader of the words said of one song: the ten levels as digits, how sure, and the language. */
+export interface Rating {
+  /** Ten digits from 0 to 6, the levels in halves (5 is 2.5), in the order of MOODS. */
+  readonly v: string;
+  /** 0, 1 or 2. */
+  readonly c: number;
+  /** The language of the words: it, en, es, fr, de, or another two-letter code. */
+  readonly l: string;
+}
+
+/** One recording of a MusicBrainz search, with the date of its first release: YYYY, YYYY-MM or YYYY-MM-DD. */
+export interface MusicBrainzRecording {
+  readonly id?: string;
+  readonly 'first-release-date'?: string;
+}
+
+/** A MusicBrainz search of recordings. */
+export interface MusicBrainzRecordingSearch {
+  readonly recordings?: readonly MusicBrainzRecording[];
+}
+
+/** Everything the merge reads from the cache. */
+export interface MergeInput {
+  readonly chosen: readonly Chosen[];
+  readonly sound: Readonly<Record<string, SoundFeatures>>;
+  readonly lyrics: Readonly<Record<string, LyricsState>>;
+  readonly ratings: Readonly<Record<string, Rating>>;
+  /** For each artist, the artists people listen to with it, the closest first, whether in the atlas or not. */
+  readonly neighbours: Readonly<Record<string, readonly string[]>>;
+  /** For each recording, the year of its first release MusicBrainz knows; null when it knows none. */
+  readonly years: Readonly<Record<string, number | null>>;
+}

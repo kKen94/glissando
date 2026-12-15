@@ -38,7 +38,7 @@
   <h1 class="word" data-automation="title" tabindex="-1">Glissando</h1>
   <p class="lead" data-automation="lead">{{ (friend() ? 'welcome.friend' : 'welcome.text') | translate }}</p>
   @if (friend()) {
-    <p class="consent" data-automation="consent">{{ 'spotify.consent' | translate }}</p>
+    <gls-consent />
   }
 </main>
 

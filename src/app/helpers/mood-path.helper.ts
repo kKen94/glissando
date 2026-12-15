@@ -1,0 +1,163 @@
+import { AROUSAL, ENERGY_OF_AROUSAL, FACE_FAMILIES, MOODS, PATH, UNPLEASANT_FACES, VALENCE_SIGNS } from '@constants';
+import type { MoodLevels } from '@models';
+
+/**
+ * The levels of a mood where the other faces of a family lend a face some weight, so that sadness is nearer to down than
+ * to joy: each face gains {@link PATH.kappa} of the others of its family.
+ *
+ * @param levels The ten levels.
+ * @returns The smoothed levels.
+ */
+export const smoothLevels = (levels: MoodLevels): number[] =>
+  levels.map(
+    (level, face) =>
+      level +
+      PATH.kappa *
+        levels.reduce(
+          (sum, other, index) => (index !== face && FACE_FAMILIES[index] === FACE_FAMILIES[face] ? sum + other : sum),
+          0,
+        ),
+  );
+
+/**
+ * How far two smoothed moods are: the root of the mean squared difference of their faces. Peace 2 and peace 3 are
+ * 0.42 apart, joy 3 and peace 3 are 1.71.
+ *
+ * @param a Smoothed levels.
+ * @param b Smoothed levels.
+ * @returns The distance.
+ */
+export const moodDistance = (a: readonly number[], b: readonly number[]): number => {
+  // Both have a level for each face, so the place of one is the place of the other.
+  const sum = a.reduce((total, level, face) => total + (level - (b[face] as number)) ** 2, 0);
+  return Math.sqrt(sum / MOODS.length);
+};
+
+const weighted = (levels: MoodLevels, weights: readonly number[]): number => {
+  const total = levels.reduce((all, level) => all + level, 0);
+  const sum = levels.reduce((all, level, face) => all + level * (weights[face] as number), 0);
+  return total === 0 ? 0 : sum / total;
+};
+
+/**
+ * How pleasant a mood is, from -1 to 1: the levels weighted by the sign of each face.
+ *
+ * @param levels The ten levels.
+ * @returns The valence; 0 for no mood.
+ */
+export const valenceOf = (levels: MoodLevels): number => weighted(levels, VALENCE_SIGNS);
+
+/**
+ * How excited a mood is, from -1 to 1: the levels weighted by the arousal of each face.
+ *
+ * @param levels The ten levels.
+ * @returns The arousal; 0 for no mood.
+ */
+export const arousalOf = (levels: MoodLevels): number => weighted(levels, AROUSAL);
+
+/**
+ * Whether a mood leans to sad or tense faces: then the playlist leaves it after one song instead of two.
+ *
+ * @param levels The ten levels.
+ * @returns True when the sad and tense faces weigh more than the calm and vital ones.
+ */
+export const isHeavy = (levels: MoodLevels): boolean => {
+  const sums = { sad: 0, calm: 0, vital: 0, tense: 0 };
+  levels.forEach((level, face) => (sums[FACE_FAMILIES[face] as keyof typeof sums] += level));
+  return Math.max(sums.sad, sums.tense) > Math.max(sums.calm, sums.vital);
+};
+
+/**
+ * Whether a song fits a stop near one end of the path: near an end that is clearly pleasant, no unpleasant song and no
+ * bittersweet one, with an unpleasant face at 2 or more; near an end that is clearly unpleasant, no pleasant song.
+ *
+ * @param song The song's levels.
+ * @param end The levels of that end.
+ * @returns True when the song fits.
+ */
+export const fitsEnd = (song: MoodLevels, end: MoodLevels): boolean => {
+  const wanted = valenceOf(end);
+  if (Math.abs(wanted) < 0.3) {
+    return true;
+  }
+  const own = valenceOf(song);
+  if (own * wanted < 0) {
+    return false;
+  }
+  return wanted < 0 || UNPLEASANT_FACES.every(face => (song[face] as number) < 2);
+};
+
+/**
+ * The songs that stay at the start before the glide: one after a heavy start, two otherwise, none for short lists.
+ *
+ * @param feel The levels of the start.
+ * @param size The number of songs.
+ * @returns How many.
+ */
+export const startStay = (feel: MoodLevels, size: number): number =>
+  Math.min(isHeavy(feel) ? 1 : 2, Math.max(0, Math.floor((size - 2) / 2)));
+
+/**
+ * The mood of each stop: the start for one song, or two when the start is not heavy; a straight glide; the arrival for
+ * the last {@link PATH.endStay} songs. Three songs or fewer glide from the first to the last.
+ *
+ * @param feel The levels of the start.
+ * @param goal The levels of the arrival.
+ * @param size The number of songs.
+ * @returns The levels of each stop.
+ */
+export const pathStops = (feel: MoodLevels, goal: MoodLevels, size: number): number[][] => {
+  const first = startStay(feel, size);
+  const last = Math.min(PATH.endStay, Math.max(0, Math.floor((size - 2) / 2)));
+  return Array.from({ length: size }, (_, stop) => {
+    let share: number;
+    if (size <= 3) {
+      share = size === 1 ? 1 : stop / (size - 1);
+    } else if (stop < first) {
+      share = 0;
+    } else if (stop >= size - last) {
+      share = 1;
+    } else {
+      share = (stop - first + 1) / (size - first - last + 1);
+    }
+    return feel.map((level, face) => level + ((goal[face] as number) - level) * share);
+  });
+};
+
+/**
+ * How energy follows arousal among these songs: the straight line that fits them best, or the default one when they
+ * cannot tell.
+ *
+ * @param points Each song's arousal and energy.
+ * @returns The base and the slope.
+ */
+export const energyFit = (
+  points: readonly (readonly [arousal: number, energy: number])[],
+): { base: number; slope: number } => {
+  const n = points.length;
+  const meanA = points.reduce((sum, [a]) => sum + a, 0) / Math.max(1, n);
+  const meanE = points.reduce((sum, [, e]) => sum + e, 0) / Math.max(1, n);
+  const spread = points.reduce((sum, [a]) => sum + (a - meanA) ** 2, 0);
+  if (spread < 1e-6) {
+    return ENERGY_OF_AROUSAL;
+  }
+  const slope = points.reduce((sum, [a, e]) => sum + (a - meanA) * (e - meanE), 0) / spread;
+  return { base: meanE - slope * meanA, slope };
+};
+
+/**
+ * A generator of numbers from 0 to 1 that gives the same numbers for the same seed (mulberry32).
+ *
+ * @param seed Any number.
+ * @returns The generator.
+ */
+export const seededRandom = (seed: number): (() => number) => {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+};

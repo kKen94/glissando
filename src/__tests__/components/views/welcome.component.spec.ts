@@ -7,7 +7,7 @@ import { WelcomeComponent } from '@views';
 
 import { byAutomation, clearStorage, hasAutomation, showScreen, tap, textOf } from '../../_dom';
 import { CLIENT_ID, FakeBrowser } from '../../_spotify';
-import { TRANSLATIONS } from '../../_translations';
+import { TRANSLATIONS, textIn } from '../../_translations';
 
 const storeFriendKey = (): void => {
   localStorage.setItem(STORAGE_KEYS.key, JSON.stringify({ clientId: CLIENT_ID, shared: true }));
@@ -76,7 +76,10 @@ describe('Given the welcome screen', () => {
       });
 
       expect(textOf(page, 'lead')).toBe(TRANSLATIONS.en['welcome.friend']);
-      expect(textOf(page, 'consent')).toBe(TRANSLATIONS.en['spotify.consent']);
+      // The link is a button of its own: the spaces around it count once, as the page shows them.
+      expect(textOf(page, 'consent').replace(/\s+/gu, ' ')).toBe(
+        `${textIn('en', 'spotify.consent')} ${textIn('en', 'spotify.agree')} ${textIn('en', 'spotify.agreeLink')}.`,
+      );
       await tap(fixture, 'connect');
       await vi.waitFor(() => {
         if (browser.leave.mock.calls.length === 0) {

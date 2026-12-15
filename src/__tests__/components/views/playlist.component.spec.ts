@@ -1,17 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MOODS } from '@constants';
+import { MOODS, SIZE_SETTLE_MS } from '@constants';
+import { trackPair } from '@helpers';
 import { type AtlasSong, SpotifyError, type SpotifyTrack } from '@models';
-import {
-  ClipboardService,
-  JourneyService,
-  PathService,
-  PlaylistService,
-  SpotifyApiService,
-  ToastService,
-} from '@services';
+import { ClipboardService, JourneyService, PlaylistService, SpotifyApiService, ToastService } from '@services';
 import { PlaylistComponent } from '@views';
+
+import { FakeAtlas, FakeDiscovery, levels, offlineAtlas, provideFakeAtlas, testSong } from '../../_atlas';
 
 import {
   type Screen,
@@ -30,13 +26,13 @@ import { TRANSLATIONS, textIn } from '../../_translations';
 
 const SADNESS = MOODS.findIndex(mood => mood.id === 'sadness');
 const PEACE = MOODS.findIndex(mood => mood.id === 'peace');
+const JOY = MOODS.findIndex(mood => mood.id === 'joy');
 
-/** The moods of a playlist from sad to calm, and the playlist made from them. */
-const makePlaylist = (): void => {
+/** The moods of a playlist from sad to calm. */
+const sadToCalm = (): void => {
   const journey = TestBed.inject(JourneyService);
   journey.stepFace('feel', SADNESS);
   journey.stepFace('goal', PEACE);
-  TestBed.inject(PlaylistService).build();
 };
 
 /** A Spotify that has every song but the second of the playlist, each with a cover. */
@@ -57,14 +53,17 @@ const playlistScreen = async (
   setUp: () => void = () => undefined,
   connected = false,
   listening?: FakeListening,
+  atlas = new FakeAtlas(),
+  discovery = new FakeDiscovery(),
 ): Promise<Screen<PlaylistComponent>> =>
   showScreen(PlaylistComponent, {
-    providers: [fakeApi, ...(listening ? [provideListening(listening)] : [])],
-    setUp: () => {
+    providers: [fakeApi, ...provideFakeAtlas(atlas, discovery), ...(listening ? [provideListening(listening)] : [])],
+    setUp: async () => {
       if (connected) {
         storeConnection();
       }
-      makePlaylist();
+      sadToCalm();
+      await TestBed.inject(PlaylistService).build();
       setUp();
     },
   });
@@ -75,6 +74,19 @@ const setInput = async (screen: Screen<PlaylistComponent>, id: string, value: st
   const input = byAutomation<HTMLInputElement>(screen.page, id);
   input.value = value;
   input.dispatchEvent(new Event('input'));
+  await screen.fixture.whenStable();
+};
+
+/** Moves the size slider to a number, without letting it go. */
+const slideTo = (screen: Screen<PlaylistComponent>, value: number): void => {
+  const slider = byAutomation<HTMLInputElement>(screen.page, 'playlist-size');
+  slider.value = String(value);
+  slider.dispatchEvent(new Event('input'));
+};
+
+/** Lets the size slider go, as the end of a drag or a key does. */
+const letGo = async (screen: Screen<PlaylistComponent>): Promise<void> => {
+  byAutomation(screen.page, 'playlist-size').dispatchEvent(new Event('change'));
   await screen.fixture.whenStable();
 };
 
@@ -100,24 +112,95 @@ describe('Given the screen of the playlist', () => {
 
     const screen = await playlistScreen();
 
-    await setInput(screen, 'playlist-size', '15');
+    slideTo(screen, 15);
+    await letGo(screen);
     expect(textOf(screen.page, 'playlist-length')).toBe('15 songs · about 1 h');
-    await setInput(screen, 'playlist-size', '6');
+    slideTo(screen, 6);
+    await letGo(screen);
     expect(textOf(screen.page, 'playlist-length')).toBe('6 songs · about 24 min');
     expect(screen.page.querySelectorAll('.track')).toHaveLength(6);
   });
 
+  describe('When the slider is dragged', () => {
+    it('Then the count follows it at once, and the list is planned once, when the slider rests', async () => {
+      expect.assertions(5);
+
+      const screen = await playlistScreen();
+      const resize = vi.spyOn(TestBed.inject(PlaylistService), 'resize');
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+      for (let size = 21; size <= 30; size += 1) {
+        slideTo(screen, size);
+        await vi.advanceTimersByTimeAsync(SIZE_SETTLE_MS / 5);
+      }
+      screen.fixture.detectChanges();
+      expect(textOf(screen.page, 'playlist-length')).toBe('30 songs · about 2 h');
+      expect([resize.mock.calls.length, screen.page.querySelectorAll('.track').length]).toEqual([0, 20]);
+
+      await vi.advanceTimersByTimeAsync(SIZE_SETTLE_MS);
+      screen.fixture.detectChanges();
+      expect(resize.mock.calls).toEqual([[30]]);
+      expect(screen.page.querySelectorAll('.track')).toHaveLength(30);
+      expect(textOf(screen.page, 'playlist-length')).toBe('30 songs · about 2 h');
+    });
+
+    it('Then letting it go plans the list at once, and a number picked while it is planned keeps showing', async () => {
+      expect.assertions(3);
+
+      const screen = await playlistScreen();
+      const playlist = TestBed.inject(PlaylistService);
+      let planned: () => void = () => undefined;
+      // The first plan takes its time, as while the atlas downloads.
+      vi.spyOn(playlist, 'resize').mockImplementationOnce(
+        size =>
+          new Promise(resolve => {
+            planned = () => {
+              playlist.size.set(size);
+              resolve();
+            };
+          }),
+      );
+
+      slideTo(screen, 10);
+      await letGo(screen);
+      slideTo(screen, 12);
+      planned();
+      await screen.fixture.whenStable();
+      expect(textOf(screen.page, 'playlist-length')).toBe('12 songs · about 48 min');
+      await letGo(screen);
+      expect(playlist.songs()).toHaveLength(12);
+      expect(textOf(screen.page, 'playlist-length')).toBe('12 songs · about 48 min');
+    });
+  });
+
   it('Then a name typed is kept, and events from elsewhere are ignored', async () => {
-    expect.assertions(2);
+    expect.assertions(3);
 
     const screen = await playlistScreen();
+    const resize = vi.spyOn(TestBed.inject(PlaylistService), 'resize');
 
     await setInput(screen, 'playlist-name', 'Evening');
     screen.fixture.componentInstance['rename'](new Event('input'));
-    screen.fixture.componentInstance['resize'](new Event('input'));
+    screen.fixture.componentInstance['pickSize'](new Event('input'));
+    // A slider let go without having moved asks for nothing.
+    await letGo(screen);
 
     expect(TestBed.inject(PlaylistService).name()).toBe('Evening');
     expect(TestBed.inject(PlaylistService).size()).toBe(20);
+    expect(resize).not.toHaveBeenCalled();
+  });
+
+  it('Then the band and the faces stay those of the moods the playlist was made for, as the moods change', async () => {
+    expect.assertions(2);
+
+    const { fixture, page } = await playlistScreen();
+    const faces = [...page.querySelectorAll('.stage')].map(face => face.textContent);
+    TestBed.inject(JourneyService).stepFace('feel', JOY);
+    TestBed.inject(JourneyService).stepFace('goal', JOY);
+    await fixture.whenStable();
+
+    expect(page.querySelector('.band')?.textContent?.replace(/\s+/g, '')).toBe('😢😌');
+    expect([...page.querySelectorAll('.stage')].map(face => face.textContent)).toEqual(faces);
   });
 
   describe('When the person gives a 👍 or a 👎', () => {
@@ -159,7 +242,7 @@ describe('Given the screen of the playlist', () => {
       expect.assertions(1);
 
       const { fixture, page } = await playlistScreen(() => {
-        vi.spyOn(TestBed.inject(PathService), 'replacement').mockReturnValue(undefined);
+        vi.spyOn(TestBed.inject(PlaylistService), 'change').mockResolvedValue(false);
       });
       page.querySelector<HTMLButtonElement>('[data-automation="change"]')?.click();
       await fixture.whenStable();
@@ -277,14 +360,7 @@ describe('Given the screen of the playlist', () => {
     expect.assertions(3);
 
     const { fixture } = await playlistScreen();
-    const song = (moods: number[]): AtlasSong => ({
-      title: 't',
-      artist: 'a',
-      moods,
-      families: [],
-      decade: null,
-      lyrics: null,
-    });
+    const song = (moods: number[]): AtlasSong => testSong('t', moods);
     const placeholder = (moods: number[]): string => fixture.componentInstance['placeholder'](song(moods), 0);
 
     expect(placeholder([0, 3, 1])).toContain(`linear-gradient(135deg, ${MOODS[1].color}, ${MOODS[2].color})`);
@@ -316,7 +392,10 @@ describe('Given the screen of the playlist', () => {
       const listening = new FakeListening().ready();
       const screen = await playlistScreen(undefined, true, listening);
       const [first, second] = TestBed.inject(PlaylistService).songs();
-      listening.ready({ songs: new Set([first?.key ?? '']), artists: new Set(['nobody']) });
+      listening.ready({
+        songs: new Set([trackPair(first?.song.title ?? '', first?.song.artist ?? '')]),
+        artists: new Set(['nobody']),
+      });
       await screen.fixture.whenStable();
 
       const top = textIn('en', 'playlist.topSong');
@@ -326,12 +405,132 @@ describe('Given the screen of the playlist', () => {
         `${first?.song.title}, ${first?.song.artist}, ${top}. ${textIn('en', 'playlist.open')}`,
       );
 
-      listening.ready({ songs: new Set([second?.key ?? '']) });
+      listening.ready({ songs: new Set([trackPair(second?.song.title ?? '', second?.song.artist ?? '')]) });
       await screen.fixture.whenStable();
       expect(byAutomation(screen.page, 'track-1').querySelector('small')?.textContent?.trim()).toBe(
         `${top} · ${textIn('en', 'playlist.missing')}`,
       );
       expect(byAutomation(screen.page, 'track-1').querySelector('small')?.classList.contains('familiar')).toBe(true);
+    });
+  });
+
+  describe('When the songs are being gathered', () => {
+    it('Then the screen says it is looking for them, and nothing can be added or copied yet', async () => {
+      expect.assertions(4);
+
+      const discovery = new FakeDiscovery();
+      discovery.discover.mockReturnValue(new Promise(() => undefined));
+      const { page } = await showScreen(PlaylistComponent, {
+        providers: [fakeApi, ...provideFakeAtlas(new FakeAtlas(), discovery)],
+        setUp: () => {
+          sadToCalm();
+          void TestBed.inject(PlaylistService).build();
+        },
+      });
+
+      expect(textOf(page, 'gathering')).toBe(TRANSLATIONS.en['playlist.gathering']);
+      expect(byAutomation(page, 'gathering').getAttribute('role')).toBe('status');
+      expect(byAutomation<HTMLButtonElement>(page, 'copy-list').disabled).toBe(true);
+      expect(page.querySelectorAll('.track')).toHaveLength(0);
+    });
+
+    it('Then the count says the number of songs asked for, also as the slider moves, not a playlist of none', async () => {
+      expect.assertions(2);
+
+      const discovery = new FakeDiscovery();
+      discovery.discover.mockReturnValue(new Promise(() => undefined));
+      const screen = await showScreen(PlaylistComponent, {
+        providers: [fakeApi, ...provideFakeAtlas(new FakeAtlas(), discovery)],
+        setUp: () => {
+          sadToCalm();
+          void TestBed.inject(PlaylistService).build();
+        },
+      });
+
+      expect(textOf(screen.page, 'playlist-length')).toBe('20 songs · about 1 h 20 min');
+      slideTo(screen, 30);
+      await letGo(screen);
+      expect(textOf(screen.page, 'playlist-length')).toBe('30 songs · about 2 h');
+    });
+
+    it('Then with no songs at all it says why, and a new try downloads the atlas again and makes the playlist', async () => {
+      expect.assertions(6);
+
+      const atlas = offlineAtlas(1);
+      const discovery = new FakeDiscovery();
+      const screen = await playlistScreen(undefined, false, undefined, atlas, discovery);
+
+      expect(textOf(screen.page, 'no-songs')).toContain(TRANSLATIONS.en['playlist.noSongs']);
+      expect(byAutomation(screen.page, 'no-songs').getAttribute('role')).toBe('alert');
+      expect(textOf(screen.page, 'playlist-length')).toBe('20 songs · about 1 h 20 min');
+      await tap(screen.fixture, 'retry');
+      await vi.waitFor(() => {
+        if (screen.page.querySelectorAll('.track').length === 0) {
+          throw new Error('Not made yet');
+        }
+      });
+      await screen.fixture.whenStable();
+
+      expect([atlas.ready.mock.calls.length, discovery.discover.mock.calls.length]).toEqual([2, 2]);
+      expect(screen.page.querySelectorAll('.track')).toHaveLength(20);
+      // The button went with the failure: the focus waits on the heading of the list, not at the top of the page.
+      expect(document.activeElement?.textContent?.trim()).toBe(TRANSLATIONS.en['playlist.preview']);
+    });
+
+    it('Then a playlist made without the atlas says so, and a new try makes it with the atlas', async () => {
+      expect.assertions(4);
+
+      const atlas = offlineAtlas(1);
+      const discovery = new FakeDiscovery();
+      discovery.discover.mockResolvedValue({
+        songs: [testSong('Found live', levels({ sadness: 3 }), { origin: 'live' })],
+        near: [],
+        failed: [],
+      });
+      const screen = await playlistScreen(undefined, false, undefined, atlas, discovery);
+
+      expect(screen.page.querySelectorAll('.track')).toHaveLength(1);
+      expect(textOf(screen.page, 'without-atlas')).toContain(TRANSLATIONS.en['playlist.withoutAtlas']);
+      await tap(screen.fixture, 'retry-atlas');
+      await vi.waitFor(() => {
+        if (screen.page.querySelectorAll('.track').length < 20) {
+          throw new Error('Not made yet');
+        }
+      });
+      await screen.fixture.whenStable();
+
+      expect(hasAutomation(screen.page, 'without-atlas')).toBe(false);
+      expect(document.activeElement?.textContent?.trim()).toBe(TRANSLATIONS.en['playlist.preview']);
+    });
+
+    it('Then the services that did not answer in time are named, in the language of the page', async () => {
+      expect.assertions(1);
+
+      const discovery = new FakeDiscovery();
+      discovery.discover.mockResolvedValue({ songs: [], near: [], failed: ['ListenBrainz', 'ReccoBeats'] });
+      const { page } = await playlistScreen(undefined, false, undefined, new FakeAtlas(), discovery);
+
+      expect(textOf(page, 'late-sources')).toBe(
+        textIn('en', 'playlist.late').replace('{{sources}}', 'ListenBrainz and ReccoBeats'),
+      );
+    });
+
+    it('Then a song whose words nobody read says its mood comes from the sound, and a far one that it is the nearest', async () => {
+      expect.assertions(2);
+
+      const atlas = new FakeAtlas();
+      atlas.songs.set([
+        testSong('Sad', levels({ sadness: 3 }), { read: false }),
+        testSong('Loud', levels({ power: 3 }), { read: false, lyrics: 'none' }),
+      ]);
+      const { page } = await playlistScreen(undefined, false, undefined, atlas);
+
+      expect(byAutomation(page, 'track-0').querySelector('small')?.textContent?.trim()).toBe(
+        textIn('en', 'playlist.soundOnly'),
+      );
+      expect(byAutomation(page, 'track-1').querySelector('small')?.textContent?.trim()).toBe(
+        textIn('en', 'playlist.approximate'),
+      );
     });
   });
 });

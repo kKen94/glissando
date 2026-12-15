@@ -28,6 +28,12 @@ export const FLOWS = {
 /** The sizes of a playlist: the fewest songs that still glide, the usual one, and the most the atlas can fill. */
 export const PLAYLIST_SIZE = { min: 6, standard: 20, max: 50 } as const;
 
+/**
+ * How long the size slider rests before the playlist is planned for the number it points at, in milliseconds: a plan
+ * takes tens of milliseconds on a computer and more on a phone, too long for every step of a drag.
+ */
+export const SIZE_SETTLE_MS = 250;
+
 /** The length of an average song, to tell how long a playlist lasts before its songs are known. */
 export const MINUTES_PER_SONG = 4;
 

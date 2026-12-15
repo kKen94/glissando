@@ -1,0 +1,294 @@
+import { MIN_ARTIST_TEXT, PATH, POOL_MIN, SAD_WORDS, STYLE_KEY_PREFIX, TASTE } from '@constants';
+import type {
+  AtlasSong,
+  GenreChoice,
+  MoodLevels,
+  PathPreferences,
+  PathRequest,
+  PathTarget,
+  PoolSong,
+  StopCandidate,
+} from '@models';
+
+import { comparableName, songKey } from './atlas.helper';
+import { comparableTitle, trackPair } from './listening.helper';
+import {
+  arousalOf,
+  energyFit,
+  fitsEnd,
+  moodDistance,
+  pathStops,
+  seededRandom,
+  smoothLevels,
+  startStay,
+  valenceOf,
+} from './mood-path.helper';
+
+/** Whether a song is in the genres picked: any song when none is, and a song found through a typed artist. */
+const inGenres = (song: AtlasSong, genres: GenreChoice): boolean =>
+  Object.keys(genres).length === 0 ||
+  song.families.length === 0 ||
+  song.families.some(family => {
+    const choice = genres[family];
+    return (
+      choice === 'all' ||
+      (choice !== undefined &&
+        (song.styles.length === 0 || choice.some(style => song.styles.includes(style.slice(STYLE_KEY_PREFIX.length)))))
+    );
+  });
+
+/** How much a song suits the person's taste, from 0 to 1: see {@link TASTE}. */
+const tasteOf = (song: AtlasSong, artist: string, liked: boolean, preferences: PathPreferences): number => {
+  const typed = preferences.artists.some(name => {
+    const wanted = comparableName(name);
+    return wanted.length >= MIN_ARTIST_TEXT && artist.includes(wanted);
+  });
+  if (typed || liked) {
+    return TASTE.typed;
+  }
+  let taste: number = TASTE.base;
+  if (preferences.nearTyped.has(artist)) {
+    taste = TASTE.nearTyped;
+  } else if (preferences.listenedArtists.has(artist)) {
+    taste = TASTE.listened;
+  } else if (preferences.nearListened.has(artist)) {
+    taste = TASTE.nearListened;
+  }
+  const genre = Object.keys(preferences.genres).length > 0 && inGenres(song, preferences.genres) ? TASTE.style : 0;
+  const decade = song.decade !== null && preferences.decades.has(song.decade) ? TASTE.decade : 0;
+  return Math.min(1, taste + genre + decade);
+};
+
+/**
+ * The names a song goes by, which another version of it shares: its code, and its comparable title with the
+ * MusicBrainz id of its first artist and with its credit. "Vampires" and "Vampires - 2011 Remaster" by one artist
+ * share one, and so do "Here Comes The Sun" and "Here Comes the Sun (Radio Edit)", as the atlas counts them.
+ *
+ * @param song The song.
+ * @returns Its names.
+ */
+export const identitiesOf = (song: Pick<AtlasSong, 'title' | 'artist' | 'artistId' | 'isrc'>): string[] => {
+  const title = comparableTitle(song.title) || song.title;
+  return [
+    ...(song.isrc === '' ? [] : [song.isrc]),
+    ...(song.artistId === '' ? [] : [`${title}|id:${song.artistId}`]),
+    `${title}|${comparableName(song.artist) || song.artist}`,
+  ];
+};
+
+/**
+ * The songs a playlist may take, with what the planner needs of each: one version of each song, the first one, by its
+ * code or by its title and artist; never a song changed before, in any version, nor one in a language not picked; the
+ * genres picked, unless fewer than {@link POOL_MIN} songs are left. A like or a recent playlist counts for every version.
+ *
+ * @param songs The songs of the atlas and those found for this playlist, the atlas first.
+ * @param preferences What the person prefers.
+ * @returns The pool.
+ */
+export const poolOf = (songs: readonly AtlasSong[], preferences: PathPreferences): PoolSong[] => {
+  // Both lists follow the songs, so the place of a song is the place of its key and of its names.
+  const keys = songs.map(songKey);
+  const identities = songs.map(identitiesOf);
+  // A mark on one version of a song marks every version: a change, a like, a place in a recent playlist.
+  const marked = (wanted: ReadonlySet<string>): Set<string> =>
+    new Set(identities.flatMap((own, index) => (wanted.has(keys[index] as string) ? own : [])));
+  const avoided = marked(preferences.avoided);
+  const liked = marked(preferences.liked);
+  const recent = preferences.recent.map(list => marked(new Set(list)));
+  const seen = new Set<string>();
+  const allowed = songs.flatMap((song, index) => {
+    const own = identities[index] as string[];
+    const duplicate = own.some(name => seen.has(name));
+    own.forEach(name => seen.add(name));
+    return !duplicate &&
+      !own.some(name => avoided.has(name)) &&
+      (preferences.lyrics.size === 0 || (song.lyrics !== null && preferences.lyrics.has(song.lyrics)))
+      ? [{ song, key: keys[index] as string, own }]
+      : [];
+  });
+  const picked = allowed.filter(({ song }) => inGenres(song, preferences.genres));
+  return (picked.length >= POOL_MIN ? picked : allowed).map(({ song, key, own }) => {
+    const artist = comparableName(song.artist);
+    const age = recent.findIndex(list => own.some(name => list.has(name)));
+    return {
+      song,
+      key,
+      artist,
+      identities: own,
+      smooth: smoothLevels(song.moods),
+      taste: tasteOf(
+        song,
+        artist,
+        own.some(name => liked.has(name)),
+        preferences,
+      ),
+      known: preferences.listenedSongs.has(trackPair(song.title, song.artist)),
+      age: age === -1 ? undefined : age,
+    };
+  });
+};
+
+/** Whether a stop is calm or joyful without sadness: pleasant, its down and sadness under {@link SAD_WORDS}. */
+const isSadFree = (levels: MoodLevels): boolean =>
+  valenceOf(levels) > 0 && SAD_WORDS.faces.every(face => (levels[face] as number) < SAD_WORDS.stopSadness);
+
+/** The stops of a request, with their energy from the songs of the pool. */
+export const targetsOf = (request: PathRequest, pool: readonly PoolSong[]): PathTarget[] => {
+  const fit = energyFit(pool.map(entry => [arousalOf(entry.song.moods), entry.song.energy] as const));
+  const energy = (levels: readonly number[]): number =>
+    Math.min(1, Math.max(0, fit.base + fit.slope * arousalOf(levels)));
+  const stops = pathStops(request.feel, request.goal, request.size);
+  return stops.map((levels, index) => {
+    const smooth = smoothLevels(levels);
+    const before = stops[index - 1];
+    return {
+      smooth,
+      energy: energy(levels),
+      step:
+        before === undefined
+          ? undefined
+          : { energy: energy(levels) - energy(before), mood: moodDistance(smooth, smoothLevels(before)) },
+      sadFree: isSadFree(levels),
+    };
+  });
+};
+
+/** What a song costs at a stop: its distance in mood, made larger when its mood is unsure. */
+export const moodCost = (entry: PoolSong, target: PathTarget): number =>
+  Math.hypot(moodDistance(entry.smooth, target.smooth), PATH.doubt * (1 - entry.song.confidence));
+
+/** Builds the function that tells a song's own cost at a stop: its mood, less a little for taste, plus a little chance. */
+export const unaryOf = (request: PathRequest): ((entry: PoolSong, target: PathTarget, stop: number) => number) => {
+  const random = seededRandom(request.seed);
+  const first = startStay(request.feel, request.size);
+  return (entry, target, stop) => {
+    const atEnds = stop < first || stop >= request.size - PATH.endStay;
+    return (
+      moodCost(entry, target) -
+      PATH.taste * entry.taste -
+      (entry.known ? (atEnds ? PATH.knownAtEnds : PATH.known) : 0) +
+      (entry.age === undefined ? 0 : (PATH.recent[entry.age] ?? 0)) +
+      PATH.jitter * random()
+    );
+  };
+};
+
+/**
+ * The songs worth trying at one stop: those within the gate of its mood and fitting the guarded ends, the cheapest
+ * first. When fewer than three are within the gate, the wider gate, then every song, marked as approximate; and every
+ * song when asked, for a stop whose near songs are all taken. A song whose words are clearly down or sad is never one
+ * of a calm or joyful stop, not even the last one left: see {@link SAD_WORDS}.
+ *
+ * @param request The request.
+ * @param pool The pool.
+ * @param target The stop.
+ * @param stop Its place.
+ * @param unary The cost of a song at a stop, from {@link unaryOf}.
+ * @param limit How many to keep.
+ * @param every Whether to keep every song that fits the stop, however far, and not only the nearest ones.
+ * @returns The candidates.
+ */
+export const stopCandidates = (
+  request: PathRequest,
+  pool: readonly PoolSong[],
+  target: PathTarget,
+  stop: number,
+  unary: ReturnType<typeof unaryOf>,
+  limit: number,
+  every = false,
+): StopCandidate[] => {
+  const first = startStay(request.feel, request.size);
+  const guardEnd = Math.ceil(request.size / 4);
+  const open = pool.flatMap((entry, index) => (target.sadFree && entry.song.sadWords ? [] : [{ entry, index }]));
+  const guarded = open.filter(
+    ({ entry }) =>
+      (stop >= first || fitsEnd(entry.song.moods, request.feel)) &&
+      (stop < request.size - guardEnd || fitsEnd(entry.song.moods, request.goal)),
+  );
+  const scored = (guarded.length > 0 ? guarded : open).map(({ entry, index }) => ({
+    index,
+    mood: moodCost(entry, target),
+    cost: unary(entry, target, stop),
+  }));
+  let chosen = scored;
+  if (!every) {
+    const within = scored.filter(candidate => candidate.mood <= PATH.gate);
+    const wider = scored.filter(candidate => candidate.mood <= PATH.gateRelaxed);
+    chosen = within.length >= 3 ? within : wider.length >= 3 ? wider : scored;
+  }
+  return chosen
+    .sort((a, b) => a.cost - b.cost)
+    .slice(0, limit)
+    .map(candidate => ({ index: candidate.index, cost: candidate.cost, approximate: candidate.mood > PATH.gate }));
+};
+
+/** What going from one song to the next costs: an energy or a mood that jumps more than the path does. */
+export const transition = (from: PoolSong | undefined, to: PoolSong, target: PathTarget, capped: boolean): number => {
+  if (from === undefined || target.step === undefined) {
+    return 0;
+  }
+  const jump = to.song.energy - from.song.energy;
+  const moodJump = moodDistance(from.smooth, to.smooth);
+  const step = target.step;
+  if (
+    capped &&
+    (Math.abs(jump) > Math.max(PATH.energyCap, 1.5 * Math.abs(step.energy)) ||
+      moodJump > Math.max(PATH.moodCap, 2 * step.mood))
+  ) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return (
+    PATH.energyWeight * (jump - step.energy) ** 2 +
+    PATH.moodWeight * Math.max(0, moodJump - step.mood - PATH.moodSlack) ** 2
+  );
+};
+
+/**
+ * Whether two songs are by one artist: the same MusicBrainz id of the first artist credited, or the same credit.
+ * "Toby Love" and "Toby Love feat. Del Blokke" are one artist.
+ */
+const sameArtistAs = (a: PoolSong, b: PoolSong): boolean =>
+  (a.song.artistId !== '' && a.song.artistId === b.song.artistId) || a.artist === b.artist;
+
+/**
+ * Whether a song may take a place in a list: never twice, its artist, under any credit, not within
+ * {@link PATH.artistGap} places nor more than once every ten songs, and few songs the person knows.
+ *
+ * @param pool The pool.
+ * @param picks The list, as places in the pool; -1 for a place left empty.
+ * @param place The place to fill; the list's length to add a song at the end.
+ * @param index The song, as its place in the pool.
+ * @param size The length the list will have.
+ * @returns True when it fits.
+ */
+export const fitsAt = (
+  pool: readonly PoolSong[],
+  picks: readonly number[],
+  place: number,
+  index: number,
+  size: number,
+): boolean => {
+  const entry = pool[index];
+  if (entry === undefined) {
+    return false;
+  }
+  let artist = 0;
+  let known = 0;
+  for (const [other, pick] of picks.entries()) {
+    const song = pool[pick];
+    if (other === place || song === undefined) {
+      continue;
+    }
+    if (pick === index || (entry.song.isrc !== '' && song.song.isrc === entry.song.isrc)) {
+      return false;
+    }
+    if (sameArtistAs(song, entry)) {
+      if (Math.abs(other - place) <= PATH.artistGap) {
+        return false;
+      }
+      artist += 1;
+    }
+    known += Number(song.known);
+  }
+  return artist < Math.ceil(size / 10) && (!entry.known || known < Math.floor(PATH.knownShare * size));
+};

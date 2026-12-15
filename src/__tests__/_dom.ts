@@ -7,6 +7,7 @@ import { type Mock, vi } from 'vitest';
 
 import { LanguageService } from '@services';
 
+import { provideFakeAtlas } from './_atlas';
 import { provideTestTranslations } from './_translations';
 
 /**
@@ -93,6 +94,8 @@ export const provideScreenTesting = (): (Provider | EnvironmentProviders)[] => [
   provideHttpClient(),
   provideHttpClientTesting(),
   provideTestTranslations(),
+  // The atlas and the open services answer at once and from memory, unless a test provides its own.
+  ...provideFakeAtlas(),
 ];
 
 /** What a screen needs besides the usual providers. */

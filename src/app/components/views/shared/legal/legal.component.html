@@ -1,0 +1,40 @@
+<!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- A tap on the backdrop is a shortcut; Escape and the close button close the sheet from the keyboard. -->
+<dialog
+  #dialog
+  class="sheet"
+  data-automation="legal-sheet"
+  [attr.aria-label]="'legal.title' | translate"
+  (pointerdown)="press($event)"
+  (click)="closeOnBackdrop($event)"
+>
+  <div class="sheet-body">
+    <div class="sheet-head">
+      <h2>{{ 'legal.title' | translate }}</h2>
+      <button
+        type="button"
+        class="icon-button"
+        data-automation="legal-close"
+        [attr.aria-label]="'common.close' | translate"
+        (click)="close()"
+      >
+        <gls-icon name="close" />
+      </button>
+    </div>
+
+    @for (section of sections; track section.title) {
+      <section class="section" [attr.data-automation]="section.title">
+        <h3>{{ section.title | translate }}</h3>
+        @for (paragraph of section.paragraphs; track paragraph.text) {
+          <p [attr.data-automation]="paragraph.text">
+            {{ paragraph.text | translate }}
+            @if (paragraph.link; as link) {
+              <a target="_blank" rel="noopener" [href]="link.url">{{ link.label | translate }}</a>
+            }
+          </p>
+        }
+      </section>
+    }
+
+    <p class="note" data-automation="legal-updated">{{ 'legal.updated' | translate }}</p>
+  </div>
+</dialog>

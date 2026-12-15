@@ -72,18 +72,27 @@ export class ListeningService {
 
   private async load(connection: number): Promise<void> {
     this.read.set({ connection, status: 'loading' });
+    // The calls still running when the reading ends, as after its time or a call that failed, end with it: a new try
+    // does not run beside them.
+    const stop = new AbortController();
     try {
       const reading = Promise.all([
-        Promise.all(TOP_RANGES.map(range => this.api.topArtists(range))),
-        Promise.all(TOP_RANGES.map(range => this.api.topTracks(range))),
-        this.api.likedTracks(),
+        Promise.all(TOP_RANGES.map(range => this.api.topArtists(range, stop.signal))),
+        Promise.all(TOP_RANGES.map(range => this.api.topTracks(range, stop.signal))),
+        this.api.likedTracks(stop.signal),
       ]);
-      const [artists, tracks, liked] = await firstValueFrom(from(reading).pipe(timeout(LISTENING_BUDGET_MS)));
-      const taste = listeningOf({ artists, tracks, liked }, this.atlas.songs);
+      // The atlas tells the families of the artists Spotify gives no genres for; without it, Spotify's genres suffice.
+      const [[artists, tracks, liked]] = await Promise.all([
+        firstValueFrom(from(reading).pipe(timeout(LISTENING_BUDGET_MS))),
+        this.atlas.ready().catch(() => undefined),
+      ]);
+      const taste = listeningOf({ artists, tracks, liked }, this.atlas.songs());
       this.settle(connection, { connection, status: 'ready', taste });
     } catch {
       // Any failure fails the whole reading: half of a person's listening would pick their genres wrong.
       this.settle(connection, { connection, status: 'failed' });
+    } finally {
+      stop.abort();
     }
   }
 

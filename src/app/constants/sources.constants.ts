@@ -1,0 +1,132 @@
+import type { FamilyId, Lyrics, OpenSource } from '@models';
+
+/** ListenBrainz's API: radios by genre and by artist, and the details of recordings. Its data is CC0. */
+export const LISTENBRAINZ_API_URL = 'https://api.listenbrainz.org/1';
+
+/** ListenBrainz Labs: the artists that people listen to together with an artist. */
+export const LISTENBRAINZ_LABS_URL = 'https://labs.api.listenbrainz.org';
+
+/** The similar-artists algorithm of Labs, the one the research measured on Italian music. */
+export const SIMILAR_ARTISTS_ALGORITHM =
+  'session_based_days_7500_session_300_contribution_3_threshold_10_limit_100_filter_True_skip_30';
+
+/** MusicBrainz's API, to find an artist's id from a typed name. */
+export const MUSICBRAINZ_API_URL = 'https://musicbrainz.org/ws/2';
+
+/** ReccoBeats' API: the numbers of a recording's sound. */
+export const RECCOBEATS_API_URL = 'https://api.reccobeats.com/v1';
+
+/** LRCLIB's API: the words of songs, read only offline, by the script that builds the atlas. */
+export const LRCLIB_API_URL = 'https://lrclib.net/api';
+
+/** Songs shorter or longer than this are left out, in seconds: an intro, or a whole concert. */
+export const SONG_SECONDS = { min: 90, max: 720 } as const;
+
+/** The most ids one request of ReccoBeats' audio features takes. */
+export const SOUND_BATCH = 40;
+
+/** The most recordings one request of ListenBrainz details takes, so the address stays short. */
+export const METADATA_BATCH = 25;
+
+/**
+ * Words that mark another version of a song, in brackets or after a dash: "Albachiara - Live" is not the song the
+ * atlas means. A remaster is the same recording, and stays.
+ */
+export const ALTERNATE_VERSION_WORDS = [
+  'live',
+  'dal vivo',
+  'en vivo',
+  'en directo',
+  'karaoke',
+  'remix',
+  'demo',
+  'instrumental',
+  'strumentale',
+  'acoustic version',
+  'versione',
+  'version',
+  'cover',
+  'mix',
+  'rehearsal',
+  'session',
+] as const;
+
+/**
+ * The language a song's words are likely in, from the country of its artist, while nobody has read them: an
+ * assumption, as an Italian band may sing in English. The reading of the words replaces it.
+ */
+export const AREA_LANGUAGES: Readonly<Record<string, Lyrics>> = {
+  Italy: 'it',
+  'San Marino': 'it',
+  'United Kingdom': 'en',
+  England: 'en',
+  Scotland: 'en',
+  Wales: 'en',
+  Ireland: 'en',
+  'United States': 'en',
+  Canada: 'en',
+  Australia: 'en',
+  'New Zealand': 'en',
+  Jamaica: 'en',
+  Spain: 'es',
+  Mexico: 'es',
+  Argentina: 'es',
+  Colombia: 'es',
+  Chile: 'es',
+  Peru: 'es',
+  Cuba: 'es',
+  'Puerto Rico': 'es',
+  Venezuela: 'es',
+  'Dominican Republic': 'es',
+  France: 'fr',
+  Germany: 'de',
+  Austria: 'de',
+};
+
+/** The open services the page asks while a playlist is made. */
+export const OPEN_SOURCES = ['ListenBrainz', 'MusicBrainz', 'ReccoBeats'] as const;
+
+/** How long the page waits for an answer of each open service, in milliseconds. */
+export const OPEN_TIMEOUT_MS: Readonly<Record<OpenSource, number>> = {
+  ListenBrainz: 6000,
+  MusicBrainz: 8000,
+  ReccoBeats: 6000,
+};
+
+/** How long the page waits for the atlas, in milliseconds: a file of about 1 MB. */
+export const ATLAS_TIMEOUT_MS = 20_000;
+
+/**
+ * How the page looks for new songs while the playlist is made: at most this long in all, at most two requests at a
+ * time to each service, so many songs of each typed artist's radio and of each genre's radio, and at most so many
+ * radios of genres. MusicBrainz takes one request at a time, and the next one a second after its last answer at the
+ * soonest: it asks for one a second at most. A MusicBrainz artist is taken only when it bears the typed name, as its
+ * name or one of its other names, and matches it this well, from 0 to 100; and only when no other artist does.
+ */
+export const DISCOVERY = {
+  budgetMs: 15_000,
+  perHost: 2,
+  musicBrainzGapMs: 1000,
+  similarArtists: 8,
+  perArtist: 4,
+  perRadio: 40,
+  radios: 6,
+  minScore: 95,
+} as const;
+
+/** The MusicBrainz tag of each family, for the radio of a family picked whole. */
+export const FAMILY_TAGS: Readonly<Record<FamilyId, string>> = {
+  pop: 'pop',
+  rock: 'rock',
+  hiphop: 'hip hop',
+  electronic: 'electronic',
+  soul: 'soul',
+  songwriters: 'singer-songwriter',
+  jazz: 'jazz',
+  classical: 'classical',
+  metal: 'metal',
+  latin: 'latin',
+  reggae: 'reggae',
+  blues: 'blues',
+  soundtracks: 'soundtrack',
+};

@@ -6,6 +6,9 @@ out-tsc/
 coverage/
 *.tsbuildinfo
 
+# The answers the atlas script keeps, the words of songs among them: never in git
+.atlas-cache/
+
 # Test reports
 playwright-report/
 test-results/

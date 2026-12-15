@@ -24,10 +24,10 @@ import {
   useMedia,
 } from '../../_dom';
 import { CLIENT_ID, FakeBrowser, ROOT, storeConnection } from '../../_spotify';
-import { TRANSLATIONS } from '../../_translations';
+import { TRANSLATIONS, textIn } from '../../_translations';
 
 const keyScreen = async (
-  setUp: () => void = () => undefined,
+  setUp: () => void | Promise<void> = () => undefined,
   browser = new FakeBrowser(),
 ): Promise<Screen<KeyComponent>> =>
   showScreen(KeyComponent, { providers: [{ provide: BrowserService, useValue: browser }], setUp });
@@ -182,9 +182,15 @@ describe('Given the guide to the Spotify key', () => {
   });
 
   it('Then before connecting the person reads what connecting lets the page read, and after it no more', async () => {
-    expect.assertions(2);
+    expect.assertions(3);
 
-    expect(textOf((await keyScreen()).page, 'consent')).toBe(TRANSLATIONS.en['spotify.consent']);
+    const { fixture, page } = await keyScreen();
+    // The link is a button of its own: the spaces around it count once, as the page shows them.
+    expect(textOf(page, 'consent').replace(/\s+/gu, ' ')).toBe(
+      `${textIn('en', 'spotify.consent')} ${textIn('en', 'spotify.agree')} ${textIn('en', 'spotify.agreeLink')}.`,
+    );
+    await tap(fixture, 'legal-open');
+    expect(byAutomation<HTMLDialogElement>(page, 'legal-sheet').hasAttribute('open')).toBe(true);
     TestBed.resetTestingModule();
     clearStorage();
     expect(hasAutomation((await keyScreen(() => storeConnection())).page, 'consent')).toBe(false);
@@ -206,7 +212,9 @@ describe('Given the guide to the Spotify key', () => {
       expect.assertions(2);
 
       const browser = new FakeBrowser();
-      const { fixture } = await keyScreen(() => TestBed.inject(SpotifyKeyService).save(CLIENT_ID), browser);
+      const { fixture } = await keyScreen(() => {
+        TestBed.inject(SpotifyKeyService).save(CLIENT_ID);
+      }, browser);
       await tap(fixture, 'connect');
 
       await vi.waitFor(() => {
@@ -221,9 +229,9 @@ describe('Given the guide to the Spotify key', () => {
     it('Then with a playlist made, it comes back to the playlist', async () => {
       expect.assertions(1);
 
-      const { fixture } = await keyScreen(() => {
+      const { fixture } = await keyScreen(async () => {
         TestBed.inject(SpotifyKeyService).save(CLIENT_ID);
-        TestBed.inject(PlaylistService).build();
+        await TestBed.inject(PlaylistService).build();
       });
       await tap(fixture, 'connect');
 

@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { JourneyService, LanguageService } from '@services';
 import { GenresComponent } from '@views';
 
 import { byAutomation, clearStorage, forgetMedia, hasAutomation, showScreen, tap, textOf, useMedia } from '../../_dom';
 import { FakeListening, provideListening } from '../../_listening';
+import { storeConnection } from '../../_spotify';
 import { TRANSLATIONS, textIn } from '../../_translations';
 
 describe('Given the screen of the genres', () => {
@@ -78,6 +79,11 @@ describe('Given the screen of the genres', () => {
   });
 
   describe('When Spotify is connected', () => {
+    // The listening is read only with a connection: without one the page drops the genres it suggested.
+    beforeEach(() => {
+      storeConnection();
+    });
+
     it('Then the families of the listening are picked when nothing is, and the screen says so', async () => {
       expect.assertions(3);
 
@@ -137,6 +143,7 @@ describe('Given the screen of the genres', () => {
 
       TestBed.resetTestingModule();
       clearStorage();
+      storeConnection();
       const late = new FakeListening().loading();
       const { fixture } = await showScreen(GenresComponent, { providers: [provideListening(late)] });
       TestBed.inject(JourneyService).toggleFamily('rock');
@@ -158,6 +165,7 @@ describe('Given the screen of the genres', () => {
 
       TestBed.resetTestingModule();
       clearStorage();
+      storeConnection();
       const failing = new FakeListening().loading();
       const second = await showScreen(GenresComponent, { providers: [provideListening(failing)] });
       failing.fail();
