@@ -2,18 +2,38 @@
  * The choices of the script that builds the atlas, with no network: which candidates become songs, the year of each,
  * which songs the readers of the words still have to read, and the file.
  */
-import { AREA_LANGUAGES, MOODS } from '@constants';
+import {
+  AREA_LANGUAGES,
+  ATLAS_PLAN,
+  FAMILY_TAGS,
+  GENRE_FAMILIES,
+  MOODS,
+  STYLE_KEY_PREFIX,
+  STYLE_TAGS,
+} from '@constants';
 import { comparableTitle, isAlternate, isSongLength, isSpecialTitle, recordingOf } from '@helpers';
 import type {
+  ArtistRadioRow,
   AtlasFile,
   AtlasFileArtist,
   AtlasFileSong,
+  FamilyId,
   OpenRecording,
   RecordingMetadata,
   SoundFeatures,
 } from '@models';
 
-import type { Candidate, Chosen, LyricsState, MergeInput, MusicBrainzRecording, Rating } from './atlas-build.model';
+import type {
+  ArtistTag,
+  Candidate,
+  Chosen,
+  KnownArtist,
+  LyricsState,
+  MergeInput,
+  MusicBrainzRecording,
+  Rating,
+  SeedArtist,
+} from './atlas-build.model';
 
 const CREDITS =
   'Songs and artists: MusicBrainz and ListenBrainz (CC0; genre tags CC BY-NC-SA 3.0). Sound: ReccoBeats. ' +
@@ -77,6 +97,124 @@ const songsOf = (candidates: readonly Candidate[], metadata: Readonly<Record<str
  */
 export const choose = (candidates: readonly Candidate[], metadata: Readonly<Record<string, OpenRecording>>): Chosen[] =>
   [...songsOf(candidates, metadata)].sort(byPriority);
+
+/** Whether a tag holds a genre's tag as whole words, as "gothic metal" holds "metal" and "pop rock" holds "rock". */
+const holds = (tag: string, genre: string): boolean => ` ${tag} `.includes(` ${genre} `);
+
+/**
+ * The families and genres of an artist, from the tags people gave it on MusicBrainz: a tag counts when it was given at
+ * least a share of the times of the artist's most given tag. A genre's own tag gives the genre and its family; a tag
+ * that holds a family's tag or one of its genres' tags gives the family, as "gothic metal" gives metal.
+ *
+ * @param tags The artist's tags, with how many people gave each.
+ * @returns Its families and genres, such as rock and hardRock for Queen; none when no tag matches.
+ */
+export const genresOfTags = (tags: readonly ArtistTag[]): Pick<SeedArtist, 'families' | 'styles'> => {
+  const most = Math.max(0, ...tags.map(tag => tag.count));
+  const kept = new Set(
+    tags
+      .filter(tag => tag.count > 0 && tag.count >= most * ATLAS_PLAN.artistTagShare)
+      .map(tag => tag.tag.toLowerCase()),
+  );
+  const families: FamilyId[] = [];
+  const styles: string[] = [];
+  for (const family of GENRE_FAMILIES) {
+    const own = family.styles.filter(style => (STYLE_TAGS[style] ?? []).some(tag => kept.has(tag)));
+    const names = [FAMILY_TAGS[family.id], ...family.styles.flatMap(style => STYLE_TAGS[style] ?? [])];
+    if (own.length > 0 || [...kept].some(tag => names.some(name => holds(tag, name)))) {
+      families.push(family.id);
+      styles.push(...own.map(style => style.slice(STYLE_KEY_PREFIX.length)));
+    }
+  }
+  return { families, styles };
+};
+
+/**
+ * The famous artists the atlas starts from: so many from Italy, in Wikidata's order, then so many others. An artist
+ * ListenBrainz does not know, with no genre among its tags, or not from Italy for the Italian list, is left out.
+ *
+ * @param italianIds The MusicBrainz ids of the Italian artists Wikidata found, the most linked first.
+ * @param allIds The same for every country.
+ * @param known What ListenBrainz says of each artist.
+ * @returns The artists, each once, the Italian ones first.
+ */
+export const seedArtists = (
+  italianIds: readonly string[],
+  allIds: readonly string[],
+  known: Readonly<Record<string, KnownArtist | null>>,
+): SeedArtist[] => {
+  const seeds: SeedArtist[] = [];
+  const take = (ids: readonly string[], count: number, fromItaly: boolean): void => {
+    const start = seeds.length;
+    for (const mbid of ids) {
+      const artist = known[mbid];
+      const italian = AREA_LANGUAGES[artist?.area ?? ''] === 'it';
+      const genres = genresOfTags(artist?.tags ?? []);
+      if (
+        seeds.length - start < count &&
+        artist !== undefined &&
+        artist !== null &&
+        (italian || !fromItaly) &&
+        genres.families.length > 0 &&
+        !seeds.some(seed => seed.mbid === mbid)
+      ) {
+        seeds.push({ mbid, name: artist.name, italian, ...genres });
+      }
+    }
+  };
+  take(italianIds, ATLAS_PLAN.artists.italian, true);
+  take(allIds, ATLAS_PLAN.artists.international, false);
+  return seeds;
+};
+
+/**
+ * The recordings an artist's radios gave, each once, the most listened first.
+ *
+ * @param rows What the radios gave, in every popularity window.
+ * @returns The ids of the recordings.
+ */
+export const mostListened = (rows: readonly ArtistRadioRow[]): string[] => {
+  const listens = new Map<string, number>();
+  for (const row of rows) {
+    if (row.recording_mbid !== undefined) {
+      listens.set(row.recording_mbid, Math.max(listens.get(row.recording_mbid) ?? 0, row.total_listen_count ?? 0));
+    }
+  }
+  return [...listens].sort((a, b) => b[1] - a[1]).map(([mbid]) => mbid);
+};
+
+/**
+ * The best known songs of an artist: its recordings in the order given, each song once, without other versions, odd
+ * lengths, or titles that are no song.
+ *
+ * @param ranked The ids of the artist's recordings, the most listened first.
+ * @param metadata The details of the recordings, by id.
+ * @param count How many songs to keep.
+ * @returns The ids of the songs kept.
+ */
+export const hitsOf = (
+  ranked: readonly string[],
+  metadata: Readonly<Record<string, OpenRecording>>,
+  count: number,
+): string[] => {
+  const titles = new Set<string>();
+  const hits: string[] = [];
+  for (const mbid of ranked) {
+    const recording = metadata[mbid];
+    const title = recording === undefined ? '' : comparableTitle(recording.title);
+    if (
+      recording !== undefined &&
+      !isAlternate(recording.title) &&
+      isSongLength(recording.lengthMs) &&
+      !isSpecialTitle(recording.title) &&
+      !titles.has(title)
+    ) {
+      titles.add(title);
+      hits.push(mbid);
+    }
+  }
+  return hits.slice(0, count);
+};
 
 /**
  * A recording for the atlas: as the page reads it, with the year of the release ListenBrainz names. That release is

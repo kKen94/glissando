@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AtlasFile, SoundFeatures } from '@models';
 
 import type { Chosen, Rating } from '../../../scripts/atlas/atlas-build.model';
-import { findYears, merge, writeBatches } from '../../../scripts/atlas/build';
+import { findArtists, findYears, merge, writeBatches } from '../../../scripts/atlas/build';
 
 /** The network and the cache of the script, in memory: each test fills the cache, and reads what is written. */
 const net = vi.hoisted(() => {
@@ -161,5 +161,32 @@ describe('Given the dating of the chosen songs', () => {
     await findYears();
 
     expect(net.files.get('years.json')).toEqual({ m1: 1968, m2: null });
+  });
+});
+
+describe('Given the search of the famous artists', () => {
+  it('Then without an answer of Wikidata it stops and writes nothing', async () => {
+    expect.assertions(2);
+    net.getJson.mockResolvedValue(null);
+
+    await expect(findArtists()).rejects.toThrow('no artist');
+    expect(net.files.has('artists.json')).toBe(false);
+  });
+
+  it('Then it keeps the artists found in the cache, for the fetch', async () => {
+    expect.assertions(1);
+    net.getJson.mockImplementation(url =>
+      Promise.resolve(
+        url.includes('wikidata')
+          ? { results: { bindings: [{ mbid: { value: 'a1' } }] } }
+          : [{ artist_mbid: 'a1', name: 'Mina', area: 'Italy', tag: { artist: [{ tag: 'pop', count: 4 }] } }],
+      ),
+    );
+
+    await findArtists();
+
+    expect(net.files.get('artists.json')).toEqual([
+      { mbid: 'a1', name: 'Mina', italian: true, families: ['pop'], styles: [] },
+    ]);
   });
 });

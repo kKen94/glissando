@@ -33,6 +33,52 @@ export interface Chosen extends OpenRecording {
   readonly italian: boolean;
 }
 
+/** One tag people gave an artist on MusicBrainz, and how many gave it. */
+export interface ArtistTag {
+  readonly tag: string;
+  readonly count: number;
+}
+
+/** What ListenBrainz says of an artist, with `inc=tag`: its name, its country and the tags people gave it. */
+export interface ArtistMetadata {
+  readonly artist_mbid?: string;
+  readonly name?: string;
+  readonly area?: string | null;
+  readonly tag?: { readonly artist?: readonly { readonly tag?: string; readonly count?: number }[] };
+}
+
+/** What the cache keeps of an artist ListenBrainz knows. */
+export interface KnownArtist {
+  readonly name: string;
+  readonly area: string | null;
+  readonly tags: readonly ArtistTag[];
+}
+
+/** An answer of Wikidata's query service: one row for each artist, with its MusicBrainz id and its sitelinks. */
+export interface WikidataAnswer {
+  readonly results?: {
+    readonly bindings?: readonly {
+      readonly mbid?: { readonly value?: string };
+      readonly n?: { readonly value?: string };
+    }[];
+  };
+}
+
+/** A famous artist the atlas starts from, with the families and genres of its tags. */
+export interface SeedArtist {
+  readonly mbid: string;
+  readonly name: string;
+  readonly italian: boolean;
+  readonly families: readonly FamilyId[];
+  readonly styles: readonly string[];
+}
+
+/** A popularity window of a radio, as percentiles. */
+export interface PopularityWindow {
+  readonly from: number;
+  readonly to: number;
+}
+
 /** What LRCLIB had for a song: its words, saved in a file of the cache; no words; or nothing found. */
 export type LyricsState = 'text' | 'instrumental' | 'missing';
 

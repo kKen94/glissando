@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
+import { ATLAS_PLAN } from '@constants';
 import { recordingOf } from '@helpers';
-import type { RecordingMetadata, SoundFeatures } from '@models';
+import type { OpenRecording, RecordingMetadata, SoundFeatures } from '@models';
 
-import type { Chosen, MergeInput, Rating } from '../../../scripts/atlas/atlas-build.model';
-import { assemble, atlasRecordingOf, toRead, yearOf, yearsOf } from '../../../scripts/atlas/pick';
+import type { Chosen, KnownArtist, MergeInput, Rating } from '../../../scripts/atlas/atlas-build.model';
+import {
+  assemble,
+  atlasRecordingOf,
+  genresOfTags,
+  hitsOf,
+  mostListened,
+  seedArtists,
+  toRead,
+  yearOf,
+  yearsOf,
+} from '../../../scripts/atlas/pick';
 
 const SOUND: SoundFeatures = {
   valence: 0.2,
@@ -188,5 +199,132 @@ describe('Given the songs to give the readers of the words', () => {
         { m1: RATED },
       ).map(song => song.mbid),
     ).toEqual(['m2', 'm6']);
+  });
+});
+
+describe('Given the tags people gave an artist on MusicBrainz', () => {
+  it('Then its families and genres come from the tags given at least a quarter as often as the most given one', () => {
+    expect(
+      genresOfTags([
+        { tag: 'rock', count: 44 },
+        { tag: 'Hard Rock', count: 22 },
+        { tag: 'british', count: 15 },
+        { tag: 'pop rock', count: 10 },
+        { tag: 'classic rock', count: 8 },
+      ]),
+    ).toEqual({ families: ['rock'], styles: ['hardRock'] });
+  });
+
+  it("Then a tag that holds a family's or a genre's tag gives the family, with no genre", () => {
+    expect([
+      genresOfTags([{ tag: 'gothic metal', count: 16 }]),
+      genresOfTags([{ tag: 'pop rock', count: 5 }]),
+      genresOfTags([{ tag: 'italo house', count: 2 }]),
+      genresOfTags([{ tag: 'k-popular', count: 2 }]),
+    ]).toEqual([
+      { families: ['metal'], styles: [] },
+      { families: ['pop', 'rock'], styles: [] },
+      { families: ['electronic'], styles: [] },
+      { families: [], styles: [] },
+    ]);
+  });
+
+  it("Then a family's own tag gives the family with no genre, and tags of no genre give nothing", () => {
+    expect([
+      genresOfTags([{ tag: 'pop', count: 1 }]),
+      genresOfTags([
+        { tag: 'italian', count: 3 },
+        { tag: 'jazz', count: 0 },
+      ]),
+      genresOfTags([]),
+    ]).toEqual([
+      { families: ['pop'], styles: [] },
+      { families: [], styles: [] },
+      { families: [], styles: [] },
+    ]);
+  });
+});
+
+describe('Given the famous artists Wikidata finds', () => {
+  /** An artist ListenBrainz knows, from this country, with this one tag. */
+  const known = (area: string | null, tag = 'pop'): KnownArtist => ({
+    name: `Artist from ${area ?? 'nowhere'}`,
+    area,
+    tags: [{ tag, count: 3 }],
+  });
+
+  it('Then the Italian ones come first, then the others, each once, each with the genres of its tags', () => {
+    const seeds = seedArtists(['it1', 'fr1', 'it2'], ['us1', 'it1', 'us2'], {
+      it1: known('Italy'),
+      fr1: known('France'),
+      it2: known('Italy', 'rock'),
+      us1: known('United States', 'dance-pop'),
+      us2: known(null, 'jazz'),
+    });
+
+    expect(seeds).toEqual([
+      { mbid: 'it1', name: 'Artist from Italy', italian: true, families: ['pop'], styles: [] },
+      { mbid: 'it2', name: 'Artist from Italy', italian: true, families: ['rock'], styles: [] },
+      { mbid: 'us1', name: 'Artist from United States', italian: false, families: ['pop'], styles: ['dancePop'] },
+      { mbid: 'us2', name: 'Artist from nowhere', italian: false, families: ['jazz'], styles: [] },
+    ]);
+  });
+
+  it('Then an artist ListenBrainz does not know, or with no genre among its tags, is left out', () => {
+    expect(seedArtists(['a', 'b'], ['c'], { a: null, b: known('Italy', 'italian') })).toEqual([]);
+  });
+
+  it('Then each list stops at the number of the plan', () => {
+    const { italian, international } = ATLAS_PLAN.artists;
+    const italianIds = Array.from({ length: italian + 5 }, (_, index) => `it${index}`);
+    const otherIds = Array.from({ length: international + 5 }, (_, index) => `us${index}`);
+    const seeds = seedArtists(italianIds, otherIds, {
+      ...Object.fromEntries(italianIds.map(mbid => [mbid, known('Italy')])),
+      ...Object.fromEntries(otherIds.map(mbid => [mbid, known('United States')])),
+    });
+
+    expect([seeds.filter(seed => seed.italian).length, seeds.length]).toEqual([italian, italian + international]);
+  });
+});
+
+describe("Given the recordings of a famous artist's radios", () => {
+  /** A recording by Queen with this title and length. */
+  const recording = (mbid: string, title: string, lengthMs: number | null = 200_000): OpenRecording => ({
+    mbid,
+    title,
+    artist: 'Queen',
+    artistMbid: 'a-queen',
+    area: 'United Kingdom',
+    year: 1975,
+    lengthMs,
+    isrcs: [],
+  });
+
+  it('Then each recording counts once, the most listened first', () => {
+    expect(
+      mostListened([
+        { recording_mbid: 'r1', total_listen_count: 10 },
+        { recording_mbid: 'r2', total_listen_count: 30 },
+        { recording_mbid: 'r1', total_listen_count: 50 },
+        { total_listen_count: 99 },
+        { recording_mbid: 'r3' },
+      ]),
+    ).toEqual(['r1', 'r2', 'r3']);
+  });
+
+  it('Then its best known songs are each song once, without other versions, odd lengths or special titles', () => {
+    const metadata = Object.fromEntries(
+      [
+        recording('r1', 'Bohemian Rhapsody'),
+        recording('r2', 'Bohemian Rhapsody - Remastered 2011'),
+        recording('r3', 'Killer Queen (Live)'),
+        recording('r4', '[untitled]'),
+        recording('r5', 'Interlude', 30_000),
+        recording('r6', 'Under Pressure'),
+        recording('r7', 'Radio Ga Ga'),
+      ].map(song => [song.mbid, song]),
+    );
+
+    expect(hitsOf(['r1', 'r2', 'r3', 'r4', 'r5', 'r-unknown', 'r6', 'r7'], metadata, 2)).toEqual(['r1', 'r6']);
   });
 });

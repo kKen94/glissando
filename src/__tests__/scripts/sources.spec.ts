@@ -6,10 +6,13 @@ import {
   MUSICBRAINZ_API_URL,
   RECCOBEATS_API_URL,
   SIMILAR_ARTISTS_ALGORITHM,
+  WIKIDATA_SPARQL_URL,
+  WIKIDATA_TIMEOUT_MS,
 } from '@constants';
 import type { FeaturesRow, RecordingMetadata, SimilarArtistRow } from '@models';
 
-import type { Chosen, Radio } from '../../../scripts/atlas/atlas-build.model';
+import { fetchArtistCandidates, fetchArtists } from '../../../scripts/atlas/artists';
+import type { Chosen, Radio, SeedArtist } from '../../../scripts/atlas/atlas-build.model';
 import {
   fetchCandidates,
   fetchMetadata,
@@ -25,7 +28,7 @@ const net = vi.hoisted(() => {
   return {
     files,
     CACHE: '/cache',
-    getJson: vi.fn<(url: string, gapMs: number) => Promise<unknown>>(),
+    getJson: vi.fn<(url: string, gapMs: number, timeoutMs?: number) => Promise<unknown>>(),
     readCache: <T>(name: string, fallback: T): T =>
       files.has(name) ? (structuredClone(files.get(name)) as T) : fallback,
     writeCache: (name: string, value: unknown): void => {
@@ -223,5 +226,106 @@ describe('Given the chosen songs to date', () => {
 
     expect(requested()).toEqual([search(100, 200), search(200, 250)]);
     expect(Object.keys(net.files.get('years.json') as object)).toHaveLength(250);
+  });
+});
+
+describe('Given the famous artists of Wikidata', () => {
+  it('Then the Italian ones come first with the genres of their tags, and ListenBrainz is asked of each artist once', async () => {
+    expect.assertions(5);
+    net.getJson.mockImplementation(url => {
+      if (url.startsWith(WIKIDATA_SPARQL_URL)) {
+        const query = decodeURIComponent(url);
+        // With a label, Wikidata finds the second Italian artist; with a genre, the first, which has more articles.
+        const found: [string, string][] = query.includes('wdt:P27')
+          ? query.includes('wdt:P264')
+            ? [['it2', '50']]
+            : [['it1', '90']]
+          : [
+              ['us1', '300'],
+              ['it1', '90'],
+            ];
+        return Promise.resolve({
+          results: { bindings: found.map(([value, n]) => ({ mbid: { value }, n: { value: n } })) },
+        });
+      }
+      return Promise.resolve([
+        { artist_mbid: 'it1', name: 'Vasco Rossi', area: 'Italy', tag: { artist: [{ tag: 'rock', count: 3 }] } },
+        { artist_mbid: 'it2', name: 'Sophia Loren', area: 'Italy', tag: { artist: [{ count: 2 }] } },
+        { artist_mbid: 'us1', name: 'Madonna', area: 'United States', tag: { artist: [{ tag: 'pop' }] } },
+      ]);
+    });
+
+    const artists = await fetchArtists();
+
+    // Sophia Loren's only tag has no name, and Madonna's no count: neither gives a genre.
+    expect(artists).toEqual([{ mbid: 'it1', name: 'Vasco Rossi', italian: true, families: ['rock'], styles: [] }]);
+    expect(requested().filter(url => url.includes('/metadata/artist/'))).toEqual([
+      'https://api.listenbrainz.org/1/metadata/artist/?artist_mbids=it1,it2,us1&inc=tag',
+    ]);
+    expect(requested().filter(url => url.startsWith(WIKIDATA_SPARQL_URL))).toHaveLength(4);
+    expect(net.getJson.mock.calls[0]?.[2]).toBe(WIKIDATA_TIMEOUT_MS);
+
+    // Both answers are in the cache now: a second run asks nothing.
+    net.getJson.mockClear();
+    await fetchArtists();
+    expect(requested()).toEqual([]);
+  });
+});
+
+describe('Given the radios of the famous artists', () => {
+  const queen: SeedArtist = {
+    mbid: 'a-queen',
+    name: 'Queen',
+    italian: false,
+    families: ['rock'],
+    styles: ['hardRock'],
+  };
+
+  /** The details of a recording by Queen with this title. */
+  const details = (title: string): RecordingMetadata => ({
+    artist: { name: 'Queen', artists: [{ artist_mbid: 'a-queen', name: 'Queen', area: 'United Kingdom' }] },
+    recording: { name: title, length: 200_000, isrcs: [] },
+    release: { year: 1975 },
+  });
+
+  it('Then each artist gives its most listened songs, each once, with its genres, and its radios are asked once', async () => {
+    expect.assertions(3);
+    net.getJson.mockImplementation(url => {
+      if (url.includes('/lb-radio/artist/a-queen')) {
+        return Promise.resolve({
+          'a-queen': url.includes('pop_begin=99')
+            ? [
+                { recording_mbid: 'r1', total_listen_count: 1_650_286 },
+                { recording_mbid: 'r2', total_listen_count: 1_400_000 },
+              ]
+            : [
+                { recording_mbid: 'r3', total_listen_count: 1_338_249 },
+                { recording_mbid: 'r2', total_listen_count: 1_400_000 },
+              ],
+        });
+      }
+      return Promise.resolve({
+        r1: details('Don’t Stop Me Now'),
+        r2: details('Killer Queen (Live)'),
+        r3: details('Killer Queen'),
+      });
+    });
+
+    const candidates = await fetchArtistCandidates([queen]);
+
+    expect(candidates).toEqual(
+      ['r1', 'r3'].map(mbid => ({
+        mbid,
+        popularity: 100,
+        families: ['rock'],
+        styles: ['hardRock'],
+        italianRadio: false,
+      })),
+    );
+    expect(requested().filter(url => url.includes('/lb-radio/artist/'))).toHaveLength(ATLAS_PLAN.artistWindows.length);
+
+    net.getJson.mockClear();
+    await fetchArtistCandidates([queen]);
+    expect(requested()).toEqual([]);
   });
 });

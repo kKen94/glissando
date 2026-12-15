@@ -36,7 +36,7 @@ import type { Candidate, Chosen, LyricsState, MusicBrainzRecordingSearch, Radio 
 import { CACHE, getJson, readCache, say, writeCache, writeText } from './net';
 import { atlasRecordingOf, yearsOf } from './pick';
 
-const LB_GAP = 1100;
+export const LB_GAP = 1100;
 const RECCO_GAP = 1000;
 const LRCLIB_GAP = 750;
 /** MusicBrainz asks for one request a second at most. */
@@ -47,10 +47,12 @@ const ARTISTS_PER_CALL = 10;
 /** Recordings asked in one search of MusicBrainz: the most a page of its answer holds. */
 const RECORDINGS_PER_SEARCH = 100;
 
-const failed = (what: string, error: unknown): void =>
+/** Says on the terminal that a request failed, and goes on. */
+export const failed = (what: string, error: unknown): void =>
   say(`${what}: ${error instanceof Error ? error.message : String(error)}`);
 
-const chunks = <T>(items: readonly T[], size: number): T[][] =>
+/** The items in groups of `size`, the last one maybe shorter. */
+export const chunks = <T>(items: readonly T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
 
 /** The radios of every genre, and the Italian radios of each family. */
@@ -132,7 +134,7 @@ export const fetchCandidates = async (): Promise<Candidate[]> => {
 export const fetchMetadata = async (mbids: readonly string[]): Promise<Record<string, OpenRecording>> => {
   const known = readCache<Record<string, OpenRecording | null>>('metadata.json', {});
   const missing = chunks(
-    mbids.filter(mbid => !(mbid in known)),
+    [...new Set(mbids)].filter(mbid => !(mbid in known)),
     METADATA_BATCH,
   );
   for (const [index, batch] of missing.entries()) {

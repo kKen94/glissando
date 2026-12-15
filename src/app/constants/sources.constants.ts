@@ -10,6 +10,28 @@ export const LISTENBRAINZ_LABS_URL = 'https://labs.api.listenbrainz.org';
 export const SIMILAR_ARTISTS_ALGORITHM =
   'session_based_days_7500_session_300_contribution_3_threshold_10_limit_100_filter_True_skip_30';
 
+/** Wikidata's query service: the famous artists the atlas starts from, with their MusicBrainz ids. Its data is CC0. */
+export const WIKIDATA_SPARQL_URL = 'https://query.wikidata.org/sparql';
+
+/**
+ * How long the script waits for Wikidata's query service, in milliseconds: a query may run for a minute, and wait its
+ * turn before that when the service is busy.
+ */
+export const WIKIDATA_TIMEOUT_MS = 120_000;
+
+/**
+ * The items of Wikidata the famous artists are found by: as occupations, singer, singer-songwriter and rapper; as
+ * kinds of group, musical group, rock band, musical duo, boy band and girl group; and Italy, with the Kingdom of Italy,
+ * as a citizenship or a country of origin. An artist counts when Wikidata names its record label or its genre: an
+ * actor who once sang has neither, mostly. Each mark is a query of its own, since one query with both takes too long.
+ */
+export const WIKIDATA_ARTISTS = {
+  marks: ['P264', 'P136'],
+  occupations: ['Q177220', 'Q488205', 'Q2252262'],
+  groups: ['Q215380', 'Q5741069', 'Q9212979', 'Q216337', 'Q641066'],
+  italy: ['Q38', 'Q172579'],
+} as const;
+
 /** MusicBrainz's API, to find an artist's id from a typed name. */
 export const MUSICBRAINZ_API_URL = 'https://musicbrainz.org/ws/2';
 

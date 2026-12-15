@@ -25,12 +25,12 @@ export const say = (line: string): void => {
 };
 
 /**
- * A GET that answers JSON, at most one every `gapMs` on the same host.
+ * A GET that answers JSON, at most one every `gapMs` on the same host, waiting `timeoutMs` at most for each answer.
  *
  * @returns The answer, or null for a 404.
  * @throws On a timeout, at once, and on any other failure after the last try.
  */
-export const getJson = async <T>(url: string, gapMs: number): Promise<T | null> => {
+export const getJson = async <T>(url: string, gapMs: number, timeoutMs = TIMEOUT_MS): Promise<T | null> => {
   const host = new URL(url).host;
   for (let attempt = 1; ; attempt += 1) {
     const wait = (turns.get(host) ?? 0) - Date.now();
@@ -42,7 +42,7 @@ export const getJson = async <T>(url: string, gapMs: number): Promise<T | null> 
     try {
       const response = await fetch(url, {
         headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (response.status === 404) {
         return null;

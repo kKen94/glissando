@@ -3,7 +3,10 @@
  * ReccoBeats and what their words say, read from LRCLIB by readers who keep only the ten levels, never the words.
  *
  * Usage: `npm run atlas -- <phase>`, with ATLAS_CACHE naming a folder outside the repository for the answers.
- * - `fetch`: the candidates, their details and the choice, then the sound, the words and the neighbours side by side.
+ * - `artists`: the famous artists the atlas starts from, the most linked in Wikidata, Italian first, each with the
+ *   genres of its tags on MusicBrainz. Without this phase the atlas comes from the radios of the genres alone.
+ * - `fetch`: the candidates, from the radios of the genres and of the famous artists, their details and the choice,
+ *   then the sound, the words and the neighbours side by side.
  *   It can stop and start again: what it learned stays in the cache.
  * - `years`: for each chosen recording, the year of the first release MusicBrainz knows of it.
  * - `batches`: the chosen songs with a sound and words that no reader has rated yet, in groups of 50, for the readers
@@ -16,7 +19,8 @@ import { join } from 'node:path';
 
 import type { SoundFeatures } from '@models';
 
-import type { Candidate, Chosen, LyricsState, MergeInput, Rating } from './atlas-build.model';
+import { fetchArtistCandidates, fetchArtists } from './artists';
+import type { Candidate, Chosen, LyricsState, MergeInput, Rating, SeedArtist } from './atlas-build.model';
 import { CACHE, readCache, say, writeCache, writeText } from './net';
 import { assemble, choose, toRead } from './pick';
 import { fetchCandidates, fetchLyrics, fetchMetadata, fetchNeighbours, fetchSound, fetchYears } from './sources';
@@ -41,11 +45,23 @@ const required = <T>(name: string): T => {
   return value;
 };
 
+/** Phase `artists`: the famous artists the atlas starts from. */
+export const findArtists = async (): Promise<void> => {
+  const artists = await fetchArtists();
+  if (artists.length === 0) {
+    throw new Error('Wikidata or ListenBrainz gave no artist, so nothing is written: try again later.');
+  }
+  writeCache('artists.json', artists);
+  say(`${artists.length} artists, ${artists.filter(artist => artist.italian).length} of them Italian`);
+};
+
 /** Phase `fetch`: the candidates, the choice, then the sound, the words and the neighbours of the chosen songs. */
 const fetchAll = async (): Promise<void> => {
-  const candidates: Candidate[] = await fetchCandidates();
+  const fromGenres = await fetchCandidates();
+  const fromArtists = await fetchArtistCandidates(readCache<SeedArtist[]>('artists.json', []));
+  const candidates: Candidate[] = [...fromGenres, ...fromArtists];
   writeCache('candidates.json', candidates);
-  say(`${candidates.length} candidates`);
+  say(`${candidates.length} candidates, ${fromArtists.length} of them famous artists' songs`);
   const metadata = await fetchMetadata(candidates.map(candidate => candidate.mbid));
   const chosen = choose(candidates, metadata);
   writeCache('chosen.json', chosen);
@@ -134,6 +150,7 @@ export const merge = (): void => {
 };
 
 const PHASES: ReadonlyMap<string, () => Promise<void> | void> = new Map([
+  ['artists', findArtists],
   ['fetch', fetchAll],
   ['years', findYears],
   ['batches', writeBatches],
@@ -144,7 +161,7 @@ const PHASES: ReadonlyMap<string, () => Promise<void> | void> = new Map([
 if (import.meta.main) {
   const phase = PHASES.get(process.argv[2] ?? '');
   if (phase === undefined) {
-    say('Usage: npm run atlas -- fetch | years | batches | merge');
+    say('Usage: npm run atlas -- artists | fetch | years | batches | merge');
     process.exitCode = 1;
   } else {
     await phase();
