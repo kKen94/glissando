@@ -55,15 +55,6 @@ describe('Given the path from one mood to the other', () => {
     expect(path().stop({ feel: [], goal: [], size: 2 }, 1)).toEqual(NO_MOODS);
   });
 
-  it('Then each stop shows its strongest face, the earlier one on a tie', () => {
-    const way = { feel: levels({ sadness: 3 }), goal: levels({ peace: 3 }), size: 3 };
-
-    expect(path().face(way, 0)).toBe('😢');
-    expect(path().face(way, 1)).toBe('😢');
-    expect(path().face(way, 2)).toBe('😌');
-    expect(path().face({ feel: NO_MOODS, goal: NO_MOODS, size: 1 }, 0)).toBe('😞');
-  });
-
   describe('When a playlist is planned', () => {
     it('Then each stop takes the nearest song not used yet', () => {
       const sad = song('Sad', 'A', { sadness: 3 });

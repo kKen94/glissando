@@ -1,7 +1,16 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { MINUTES_PER_SONG, PLAYLIST_SIZE, SEARCH_CONCURRENCY, SPOTIFY_OPEN_URL, STORAGE_KEYS } from '@constants';
-import { clampSize, comparableName, isFamilyId, isRecord, songKey, stringsOf, strongestFaces } from '@helpers';
+import {
+  clampSize,
+  comparableName,
+  isFamilyId,
+  isRecord,
+  songFace,
+  songKey,
+  stringsOf,
+  strongestFaces,
+} from '@helpers';
 import {
   type AtlasSong,
   type Change,
@@ -76,7 +85,7 @@ export class PlaylistService {
       return {
         song,
         key,
-        face: this.path.face(request, index),
+        face: songFace(song.moods, this.path.stop(request, index)),
         liked: liked.has(key),
         track,
         link: track?.url ?? `${SPOTIFY_OPEN_URL}/search/${encodeURIComponent(`${song.title} ${song.artist}`)}`,

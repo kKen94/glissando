@@ -6,7 +6,7 @@ import type { SpotifyTrack } from './spotify-api.model';
 export interface PlannedSong {
   readonly song: AtlasSong;
   readonly key: string;
-  /** The face of its stop on the way. */
+  /** Its own strongest face, as the list shows it next to the song. */
   readonly face: string;
   readonly liked: boolean;
   /** The song on Spotify: undefined until it is looked up, null when Spotify does not have it. */

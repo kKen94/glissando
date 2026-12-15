@@ -25,6 +25,19 @@ export const strongestFaces = (levels: MoodLevels, count = 2): string =>
     .join('');
 
 /**
+ * The face shown next to a song: its strongest. On a tie, the one its stop is most about, so a song as sad as it is
+ * nostalgic shows 😢 on the way through sadness and 🥹 on the way through nostalgia; then the one earlier in the scale.
+ *
+ * @param song The song's levels, in the order of {@link MOODS}.
+ * @param stop The levels of the song's stop, possibly between two whole levels.
+ * @returns The face's emoji; for a song with no level above 0, the face its stop is most about.
+ */
+export const songFace = (song: MoodLevels, stop: readonly number[]): string =>
+  MOODS.map((mood, index) => ({ emoji: mood.emoji, own: song[index] ?? 0, stop: stop[index] ?? 0 })).reduce(
+    (best, face) => (face.own > best.own || (face.own === best.own && face.stop > best.stop) ? face : best),
+  ).emoji;
+
+/**
  * The color of a mood: the colors of its faces, mixed by their levels.
  *
  * @param levels Levels in the order of {@link MOODS}.

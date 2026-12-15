@@ -60,30 +60,10 @@ export class PathService {
    * @returns Ten levels, possibly between two whole levels.
    */
   stop(request: Pick<PathRequest, 'feel' | 'goal' | 'size'>, index: number): number[] {
-    return this.stopFaces(request, index).map(face => face.level);
-  }
-
-  /**
-   * The face a stop is about: the strongest of its levels, shown next to its song. On a tie, the face earlier in
-   * the order of the moods.
-   *
-   * @param request The moods and the size.
-   * @param index The stop, from 0.
-   * @returns The face's emoji.
-   */
-  face(request: Pick<PathRequest, 'feel' | 'goal' | 'size'>, index: number): string {
-    return this.stopFaces(request, index).reduce((best, face) => (face.level > best.level ? face : best)).emoji;
-  }
-
-  /** Each face of a stop with its level. */
-  private stopFaces(
-    request: Pick<PathRequest, 'feel' | 'goal' | 'size'>,
-    index: number,
-  ): { emoji: string; level: number }[] {
     const share = request.size <= 1 ? 1 : index / (request.size - 1);
-    return MOODS.map((mood, face) => {
+    return MOODS.map((_, face) => {
       const from = request.feel[face] ?? 0;
-      return { emoji: mood.emoji, level: from + ((request.goal[face] ?? 0) - from) * share };
+      return from + ((request.goal[face] ?? 0) - from) * share;
     });
   }
 

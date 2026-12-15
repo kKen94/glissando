@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MOODS, NEUTRAL_COLOR, NO_MOODS } from '@constants';
-import { hasMood, moodColor, strongestFaces } from '@helpers';
+import { hasMood, moodColor, songFace, strongestFaces } from '@helpers';
 
 const levels = (picked: Readonly<Record<string, number>>): number[] => MOODS.map(mood => picked[mood.id] ?? 0);
 
@@ -17,6 +17,26 @@ describe('Given the levels of a mood', () => {
       expect(strongestFaces(levels({ joy: 2 }))).toBe('😄');
       expect(strongestFaces(NO_MOODS)).toBe('');
       expect(strongestFaces(levels({ joy: 1, peace: 2, down: 3 }), 3)).toBe('😞😌😄');
+    });
+  });
+
+  describe('When a song of the playlist shows its face', () => {
+    it('Then it shows its own strongest face, not the face of its stop', () => {
+      expect(songFace(levels({ sadness: 3, nostalgia: 2 }), levels({ peace: 3 }))).toBe('😢');
+      expect(songFace(levels({ down: 1, joy: 2 }), levels({ down: 3 }))).toBe('😄');
+    });
+
+    it('Then a tie goes to the face its stop is most about, then to the face earlier in the scale', () => {
+      const torn = levels({ sadness: 3, nostalgia: 3 });
+
+      expect(songFace(torn, levels({ sadness: 1, nostalgia: 2 }))).toBe('🥹');
+      expect(songFace(torn, levels({ sadness: 2.5 }))).toBe('😢');
+      expect(songFace(torn, NO_MOODS)).toBe('😢');
+    });
+
+    it('Then a song without any face shows the face its stop is most about', () => {
+      expect(songFace(NO_MOODS, levels({ joy: 1.5, peace: 0.5 }))).toBe('😄');
+      expect(songFace([], [])).toBe('😞');
     });
   });
 
