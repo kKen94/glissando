@@ -53,6 +53,17 @@ describe('Given the songs chosen for the atlas', () => {
     expect(assemble(input(songs), '2026-12-15').songs.map(row => row.t)).toEqual(['Song m1']);
   });
 
+  it('Then a song whose words a reader found to be about suicide or self-harm is left out', () => {
+    const songs = [chosen('m1'), chosen('m2'), chosen('m3')];
+    const ratings = {
+      m1: { v: '0000000000', c: 2, l: 'en', harm: false },
+      m2: { v: '6400000000', c: 2, l: 'en', harm: true },
+      m3: { v: '0000000000', c: 2, l: 'en' },
+    };
+
+    expect(assemble(input(songs, { ratings }), '2026-12-15').songs.map(row => row.t)).toEqual(['Song m1', 'Song m3']);
+  });
+
   it('Then every song with a sound goes in, with no limit per artist or per family', () => {
     const songs = [
       ...['m1', 'm2', 'm3', 'm4', 'm5'].map(mbid => chosen(mbid, { families: ['latin'], italian: false })),

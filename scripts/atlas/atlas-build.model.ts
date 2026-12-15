@@ -44,6 +44,8 @@ export interface Rating {
   readonly c: number;
   /** The language of the words: it, en, es, fr, de, or another two-letter code. */
   readonly l: string;
+  /** Whether a reader found suicide or self-harm at the centre of the words: such a song stays out of the atlas. */
+  readonly harm?: boolean;
 }
 
 /** One recording of a MusicBrainz search, with the date of its first release: YYYY, YYYY-MM or YYYY-MM-DD. */

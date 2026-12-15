@@ -30,7 +30,9 @@ Option 3.
   ReccoBeats, the median of the releases of each ISRC; the mood of their words, read once from LRCLIB when the atlas is
   built, of which only the ten levels are kept, never the words. Two readers rate every song, in different groupings,
   and a third one the songs where they differ by 2 or more on a face; the atlas keeps the levels in halves, so two
-  readers one level apart meet halfway. A song whose words were not read is marked and counts less.
+  readers one level apart meet halfway. A song whose words were not read is marked and counts less. A song whose words a
+  reader finds to be about suicide or self-harm stays out of the atlas; the songs found live are not read, so this check
+  does not reach them.
 - **Live,** at each playlist: ListenBrainz radios for the artists the person types and the genres they pick, MusicBrainz
   to find a typed artist, ReccoBeats for the sound of the songs found. Each service has its time limit; a late or failed
   service means fewer new songs, and the page says which one.

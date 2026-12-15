@@ -176,7 +176,10 @@ const earlierYear = (first: number | null | undefined, second: number | null | u
  * @returns The file, with its version still empty: the caller names it by its content.
  */
 export const assemble = (input: MergeInput, built: string): AtlasFile => {
-  const songs = input.chosen.filter(song => input.sound[song.mbid] !== undefined && !isSpecialTitle(song.title));
+  const songs = input.chosen.filter(
+    song =>
+      input.sound[song.mbid] !== undefined && !isSpecialTitle(song.title) && input.ratings[song.mbid]?.harm !== true,
+  );
   // One artist per id and credit: two artists with one name stay apart, and each song keeps its own credit, a duet too.
   const keyOf = (song: Chosen): string => `${song.artistMbid}|${song.artist}`;
   const artists: AtlasFileArtist[] = [];
