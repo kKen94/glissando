@@ -244,12 +244,16 @@ export class JourneyService {
     const mode = value['mode'];
     const decades: unknown[] = Array.isArray(value['decades']) ? value['decades'] : [];
     const genres = genresOf(value['genres']);
+    // A taste stored with Spotify before the page kept where its families came from may hold the listening's: each
+    // family taken whole counts as from the listening, so it starts no radio and goes when the person disconnects.
+    const listened =
+      'familiesFromListening' in value || mode !== 'spotify' ? value['familiesFromListening'] : Object.keys(genres);
     return {
       mode: mode === 'spotify' || mode === 'atlas' ? mode : undefined,
       genres,
       // A taste stored before the mark existed counts as set when it has genres.
       genresSet: value['genresSet'] === true || Object.keys(genres).length > 0,
-      familiesFromListening: familiesFromListeningOf(value['familiesFromListening'], genres),
+      familiesFromListening: familiesFromListeningOf(listened, genres),
       artists: stringsOf(value['artists']).slice(0, MAX_ARTISTS),
       decades: decades.filter(isDecade),
       lyrics: stringsOf(value['lyrics']).filter(isLyrics),

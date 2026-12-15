@@ -186,6 +186,24 @@ describe('Given the way of a person through the page', () => {
         [],
       ]);
     });
+
+    it('Then a taste stored with Spotify before the page kept where families came from takes each whole family as from the listening', () => {
+      localStorage.setItem(
+        STORAGE_KEYS.taste,
+        JSON.stringify({ mode: 'spotify', genres: { rock: 'all', pop: 'all', jazz: ['genres.style.bebop'] } }),
+      );
+      const connection = connectedSpotify();
+
+      expect(journey().handPickedGenres()).toEqual({ jazz: ['genres.style.bebop'] });
+      connection.disconnect();
+      expect(journey().genres()).toEqual({ jazz: ['genres.style.bebop'] });
+    });
+
+    it('Then a taste stored without Spotify before then keeps its families as picked by hand', () => {
+      localStorage.setItem(STORAGE_KEYS.taste, JSON.stringify({ mode: 'atlas', genres: { rock: 'all' } }));
+
+      expect(journey().handPickedGenres()).toEqual({ rock: 'all' });
+    });
   });
 
   describe('When details are given', () => {
