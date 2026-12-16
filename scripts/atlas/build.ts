@@ -5,7 +5,7 @@
  * Usage: `npm run atlas -- <phase>`, with ATLAS_CACHE naming a folder outside the repository for the answers.
  * - `artists`: the famous artists the atlas starts from, the most linked in Wikidata, Italian first, each with the
  *   genres of its tags on MusicBrainz. Without this phase the atlas comes from the radios of the genres alone.
- * - `fetch`: the candidates, from the radios of the genres and of the famous artists, their details and the choice,
+ * - `fetch`: the candidates, from the radios of the genres and the hits of the famous artists, their details and the choice,
  *   then the sound, the words and the neighbours side by side.
  *   It can stop and start again: what it learned stays in the cache.
  * - `years`: for each chosen recording, the year of the first release MusicBrainz knows of it.

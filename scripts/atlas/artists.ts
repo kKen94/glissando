@@ -1,6 +1,7 @@
 /**
  * The phases of the atlas script that find the famous artists and their best known songs: Wikidata names the artists,
- * ListenBrainz gives their genres and, through each artist's radio, their most listened recordings.
+ * ListenBrainz gives their genres and their most listened recordings. Those come from ListenBrainz's popularity, which
+ * asks for a user token; without one, from each artist's radio, which leaves out some of the best known songs.
  */
 import {
   ATLAS_PLAN,
@@ -18,9 +19,10 @@ import type {
   KnownArtist,
   PopularityWindow,
   SeedArtist,
+  TopRecordingRow,
   WikidataAnswer,
 } from './atlas-build.model';
-import { getJson, readCache, say, writeCache } from './net';
+import { getJson, listenBrainzToken, readCache, say, writeCache } from './net';
 import { hitsOf, mostListened, seedArtists } from './pick';
 import { LB_GAP, chunks, failed, fetchMetadata } from './sources';
 
@@ -28,6 +30,8 @@ import { LB_GAP, chunks, failed, fetchMetadata } from './sources';
 const WIKIDATA_GAP = 2000;
 /** The most recordings a radio by artist gives, in each popularity window. */
 const ARTIST_RADIO_MAX = 50;
+/** The most listened recordings of the artists are saved in the cache once every so many artists. */
+const TOPS_SAVED_EVERY = 20;
 
 /** The query of Wikidata for the famous artists with a mark, a record label or a genre, the most linked first. */
 const artistsQuery = (italian: boolean, mark: string, limit: number): string => {
@@ -155,6 +159,58 @@ const fetchArtistRadios = async (artists: readonly SeedArtist[]): Promise<Record
   return answers;
 };
 
+/** The recordings of each artist's radios, in all the popularity windows, by artist. */
+const radioRows = async (artists: readonly SeedArtist[]): Promise<Record<string, ArtistRadioRow[]>> => {
+  const answers = await fetchArtistRadios(artists);
+  return Object.fromEntries(
+    artists.map(artist => [
+      artist.mbid,
+      ATLAS_PLAN.artistWindows.flatMap(window => answers[artistRadioKey(artist.mbid, window)] ?? []),
+    ]),
+  );
+};
+
+/**
+ * Each famous artist's most listened recordings, from ListenBrainz's popularity, the first ones the plan looks at,
+ * kept in the cache. The token goes only in the header of the request.
+ *
+ * @throws When ListenBrainz refuses the token, after saving what came before.
+ */
+const fetchArtistTops = async (
+  artists: readonly SeedArtist[],
+  token: string,
+): Promise<Record<string, TopRecordingRow[]>> => {
+  const answers = readCache<Record<string, TopRecordingRow[]>>('artist-tops.json', {});
+  const missing = artists.filter(artist => answers[artist.mbid] === undefined);
+  for (const [index, artist] of missing.entries()) {
+    try {
+      const answer = await getJson<TopRecordingRow[]>(
+        `${LISTENBRAINZ_API_URL}/popularity/top-recordings-for-artist/${artist.mbid}`,
+        LB_GAP,
+        undefined,
+        { Authorization: `Token ${token}` },
+      );
+      answers[artist.mbid] = (answer ?? []).slice(0, ATLAS_PLAN.lookedPerArtist).map(row => ({
+        recording_mbid: row.recording_mbid,
+        total_listen_count: row.total_listen_count,
+      }));
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('401 ')) {
+        writeCache('artist-tops.json', answers);
+        throw new Error('ListenBrainz refused the token: check it, or take it away to use the radios.', {
+          cause: error,
+        });
+      }
+      failed(`artist tops of ${artist.name}`, error);
+    }
+    if ((index + 1) % TOPS_SAVED_EVERY === 0 || index === missing.length - 1) {
+      writeCache('artist-tops.json', answers);
+      say(`artist tops ${index + 1}/${missing.length}`);
+    }
+  }
+  return answers;
+};
+
 /**
  * Phase 1 too: the best known songs of each famous artist, with the artist's families and genres.
  *
@@ -162,13 +218,15 @@ const fetchArtistRadios = async (artists: readonly SeedArtist[]): Promise<Record
  * @returns The candidates, the most listened songs of each artist.
  */
 export const fetchArtistCandidates = async (artists: readonly SeedArtist[]): Promise<Candidate[]> => {
-  const answers = await fetchArtistRadios(artists);
-  const looked = artists.map(artist =>
-    mostListened(ATLAS_PLAN.artistWindows.flatMap(window => answers[artistRadioKey(artist.mbid, window)] ?? [])).slice(
-      0,
-      ATLAS_PLAN.lookedPerArtist,
-    ),
+  const token = listenBrainzToken();
+  say(
+    token === null
+      ? 'no ListenBrainz token: the songs of the famous artists come from their radios, which miss some hits'
+      : 'the songs of the famous artists come from their most listened recordings',
   );
+  const rows: Record<string, readonly ArtistRadioRow[]> =
+    token === null ? await radioRows(artists) : await fetchArtistTops(artists, token);
+  const looked = artists.map(artist => mostListened(rows[artist.mbid] ?? []).slice(0, ATLAS_PLAN.lookedPerArtist));
   const metadata = await fetchMetadata(looked.flat());
   return artists.flatMap((artist, index) =>
     hitsOf(looked[index] ?? [], metadata, ATLAS_PLAN.perArtist).map(mbid => ({

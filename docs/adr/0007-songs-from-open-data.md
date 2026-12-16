@@ -27,18 +27,18 @@ Option 3.
 - **The atlas** (`public/atlas/<hash>.json`, built by `scripts/atlas`): songs from ListenBrainz radios by genre, with an
   Italian radio for each family, and the best known songs of famous artists. Those artists are the singers, rappers and
   groups that Wikidata links to MusicBrainz with a record label or a genre, the most linked first, so many Italian ones
-  first; each takes its families from the tags people gave it on MusicBrainz, and its songs are the most listened
-  recordings of its ListenBrainz radio, each song once. A tag-radio samples at random, often covers, so the famous songs
-  came in only this way. Their details from MusicBrainz (ISRC, year, language, country), the year being the earlier of
-  the first release MusicBrainz knows and the release ListenBrainz names; their sound from ReccoBeats, the median of the
-  releases of each ISRC; the mood of their words, read once from LRCLIB when the atlas is built, of which only the ten
-  levels are kept, never the words. The songs of the first builds were rated by two readers, in different groupings, and
-  by a third where they differed by 2 or more on a face. Since the trial of 15 December 2026 a reader that reasons
-  little rates each new song once, a second reader one song in ten, and a third the songs where those two differ by 2 or
-  more: on 200 songs rated before, such a reader stayed within half a level of the earlier rating on 92% of the faces,
-  and wrote a thirtieth of the tokens. The atlas keeps the levels in halves, so two readers one level apart meet
-  halfway. A song whose words were not read is marked and counts less. A song whose words a reader finds to be about
-  suicide or self-harm stays out of the atlas; the songs found live are not read, so this check does not reach them.
+  first; each takes its families from the tags people gave it on MusicBrainz, and its songs are its most listened
+  recordings on ListenBrainz, each song once. A tag-radio samples at random, often covers, so the famous songs came in
+  only this way. Their details from MusicBrainz (ISRC, year, language, country), the year being the earlier of the first
+  release MusicBrainz knows and the release ListenBrainz names; their sound from ReccoBeats, the median of the releases
+  of each ISRC; the mood of their words, read once from LRCLIB when the atlas is built, of which only the ten levels are
+  kept, never the words. The songs of the first builds were rated by two readers, in different groupings, and by a third
+  where they differed by 2 or more on a face. Since the trial of 15 December 2026 a reader that reasons little rates
+  each new song once, a second reader one song in ten, and a third the songs where those two differ by 2 or more: on 200
+  songs rated before, such a reader stayed within half a level of the earlier rating on 92% of the faces, and wrote a
+  thirtieth of the tokens. The atlas keeps the levels in halves, so two readers one level apart meet halfway. A song
+  whose words were not read is marked and counts less. A song whose words a reader finds to be about suicide or
+  self-harm stays out of the atlas; the songs found live are not read, so this check does not reach them.
 - **Live,** at each playlist: ListenBrainz radios for the artists the person types and the genres they pick, MusicBrainz
   to find a typed artist, ReccoBeats for the sound of the songs found. Each service has its time limit; a late or failed
   service means fewer new songs, and the page says which one.
@@ -60,7 +60,11 @@ Option 3.
   republishing its numbers. The words of the songs are never stored nor shown.
 - Growing the atlas means building it again: `npm run atlas -- artists` (more famous artists: raise
   `ATLAS_PLAN.artists`), then `fetch`, `years`, `batches`, the reading of the words, and `merge`. Wikidata ranks artists
-  by their Wikipedia articles in every language, so artists famous mostly in Italy, such as 883, need a longer list.
+  by their Wikipedia articles in every language, so artists famous mostly in Italy, such as 883, need a longer list. An
+  artist's most listened recordings come from ListenBrainz's popularity, which asks for a user token: the script reads
+  `LISTENBRAINZ_TOKEN`, or the file `~/.config/glissando/listenbrainz-token`, outside the repository, and sends it only
+  in the header of those requests. Without a token they come from the artist's radio, which leaves out some of the best
+  known songs, such as Bohemian Rhapsody.
 - **Accepted risks:** from 7 January 2027 the Developer Policy forbids an app integrated with content of another
   service; the page uses open services next to Spotify, so Spotify could revoke a key. ReccoBeats' numbers for older
   songs match Spotify's, so republishing them in the atlas could be challenged.

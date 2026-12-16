@@ -4,6 +4,7 @@
  * phase that stops can start again where it was.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 /** A generic client name: no project, no person. */
@@ -26,11 +27,17 @@ export const say = (line: string): void => {
 
 /**
  * A GET that answers JSON, at most one every `gapMs` on the same host, waiting `timeoutMs` at most for each answer.
+ * The `headers`, such as a token, are only sent: a message names the address alone.
  *
  * @returns The answer, or null for a 404.
  * @throws On a timeout, at once, and on any other failure after the last try.
  */
-export const getJson = async <T>(url: string, gapMs: number, timeoutMs = TIMEOUT_MS): Promise<T | null> => {
+export const getJson = async <T>(
+  url: string,
+  gapMs: number,
+  timeoutMs = TIMEOUT_MS,
+  headers: Readonly<Record<string, string>> = {},
+): Promise<T | null> => {
   const host = new URL(url).host;
   for (let attempt = 1; ; attempt += 1) {
     const wait = (turns.get(host) ?? 0) - Date.now();
@@ -41,7 +48,7 @@ export const getJson = async <T>(url: string, gapMs: number, timeoutMs = TIMEOUT
     let retryAfter = 0;
     try {
       const response = await fetch(url, {
-        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+        headers: { ...headers, 'User-Agent': USER_AGENT, Accept: 'application/json' },
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (response.status === 404) {
@@ -63,6 +70,22 @@ export const getJson = async <T>(url: string, gapMs: number, timeoutMs = TIMEOUT
     }
     await sleep(retryAfter > 0 ? retryAfter * 1000 : 3000 * attempt);
   }
+};
+
+/**
+ * The ListenBrainz user token of whoever builds the atlas: LISTENBRAINZ_TOKEN, or the file named by
+ * LISTENBRAINZ_TOKEN_FILE, by default `~/.config/glissando/listenbrainz-token`, which is outside the repository.
+ *
+ * @returns The token, or null when there is none.
+ */
+export const listenBrainzToken = (): string | null => {
+  const fromEnvironment = process.env['LISTENBRAINZ_TOKEN']?.trim() ?? '';
+  if (fromEnvironment !== '') {
+    return fromEnvironment;
+  }
+  const path = process.env['LISTENBRAINZ_TOKEN_FILE'] ?? join(homedir(), '.config', 'glissando', 'listenbrainz-token');
+  const fromFile = existsSync(path) ? readFileSync(path, 'utf8').trim() : '';
+  return fromFile === '' ? null : fromFile;
 };
 
 /** A file of the cache as JSON, or the fallback when it is not there yet. */

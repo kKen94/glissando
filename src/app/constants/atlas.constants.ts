@@ -10,11 +10,11 @@ export const ATLAS_PLAN = {
   /** The popularity percentiles the radios choose among: the better known half, and a little more. */
   popularity: { from: 40, to: 100 },
   /**
-   * The artists whose best known songs enter the atlas: the singers, rappers and groups with a record label that have
-   * the most Wikipedia articles, so many from Italy first, then so many others. Wikidata is asked for this many times
+   * The artists whose best known songs enter the atlas: the singers, rappers and groups with a record label or a genre
+   * that have the most Wikipedia articles, so many from Italy first, then so many others. Wikidata is asked for this many times
    * as many, since some are actors who sang, or have no genre on MusicBrainz.
    */
-  artists: { italian: 100, international: 50, asked: 2 },
+  artists: { italian: 1000, international: 2000, asked: 2 },
   /** The best known songs kept for each of those artists, and how many of its most listened recordings are looked at. */
   perArtist: 7,
   lookedPerArtist: 21,

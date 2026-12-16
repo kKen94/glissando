@@ -105,6 +105,12 @@ export interface MusicBrainzRecordingSearch {
   readonly recordings?: readonly MusicBrainzRecording[];
 }
 
+/** One of an artist's most listened recordings, from ListenBrainz's popularity: the fields the atlas reads. */
+export interface TopRecordingRow {
+  readonly recording_mbid?: string;
+  readonly total_listen_count?: number;
+}
+
 /** Everything the merge reads from the cache. */
 export interface MergeInput {
   readonly chosen: readonly Chosen[];

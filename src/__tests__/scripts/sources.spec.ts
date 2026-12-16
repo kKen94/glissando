@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ATLAS_PLAN,
+  LISTENBRAINZ_API_URL,
   LISTENBRAINZ_LABS_URL,
   MUSICBRAINZ_API_URL,
   RECCOBEATS_API_URL,
@@ -28,7 +29,11 @@ const net = vi.hoisted(() => {
   return {
     files,
     CACHE: '/cache',
-    getJson: vi.fn<(url: string, gapMs: number, timeoutMs?: number) => Promise<unknown>>(),
+    getJson:
+      vi.fn<
+        (url: string, gapMs: number, timeoutMs?: number, headers?: Readonly<Record<string, string>>) => Promise<unknown>
+      >(),
+    listenBrainzToken: vi.fn<() => string | null>(),
     readCache: <T>(name: string, fallback: T): T =>
       files.has(name) ? (structuredClone(files.get(name)) as T) : fallback,
     writeCache: (name: string, value: unknown): void => {
@@ -74,6 +79,9 @@ const features = (isrc: string): FeaturesRow => ({
 beforeEach(() => {
   net.files.clear();
   net.getJson.mockReset();
+  net.say.mockClear();
+  net.listenBrainzToken.mockReset();
+  net.listenBrainzToken.mockReturnValue(null);
 });
 
 describe('Given the radios the candidates come from', () => {
@@ -327,5 +335,60 @@ describe('Given the radios of the famous artists', () => {
     net.getJson.mockClear();
     await fetchArtistCandidates([queen]);
     expect(requested()).toEqual([]);
+  });
+
+  it('Then with a token each artist gives its most listened recordings, asked once with the token in a header', async () => {
+    expect.assertions(4);
+    net.listenBrainzToken.mockReturnValue('token-1');
+    net.getJson.mockImplementation(url =>
+      Promise.resolve(
+        url.includes('/popularity/top-recordings-for-artist/a-queen')
+          ? [
+              { recording_mbid: 'r0', total_listen_count: 2_265_390 },
+              { recording_mbid: 'r2', total_listen_count: 1_400_000 },
+              { recording_mbid: 'r3', total_listen_count: 1_338_249 },
+            ]
+          : { r0: details('Bohemian Rhapsody'), r2: details('Killer Queen (Live)'), r3: details('Killer Queen') },
+      ),
+    );
+
+    const candidates = await fetchArtistCandidates([queen]);
+
+    expect(candidates.map(candidate => candidate.mbid)).toEqual(['r0', 'r3']);
+    expect(
+      net.getJson.mock.calls.filter(([url]) => url.includes('/popularity/')).map(([, , , headers]) => headers),
+    ).toEqual([{ Authorization: 'Token token-1' }]);
+    expect(requested().filter(url => url.includes('/lb-radio/'))).toEqual([]);
+
+    net.getJson.mockClear();
+    await fetchArtistCandidates([queen]);
+    expect(requested()).toEqual([]);
+  });
+
+  it('Then a token ListenBrainz refuses stops the phase, and no message shows the token', async () => {
+    expect.assertions(2);
+    net.listenBrainzToken.mockReturnValue('token-1');
+    net.getJson.mockRejectedValue(
+      new Error(`401 for ${LISTENBRAINZ_API_URL}/popularity/top-recordings-for-artist/a-queen`),
+    );
+
+    await expect(fetchArtistCandidates([queen])).rejects.toThrow('refused the token');
+    expect(JSON.stringify(net.say.mock.calls)).not.toContain('token-1');
+  });
+
+  it('Then an artist whose recordings fail is logged without the token, and asked again on the next run', async () => {
+    expect.assertions(3);
+    net.listenBrainzToken.mockReturnValue('token-1');
+    net.getJson.mockRejectedValue(
+      new Error(`500 for ${LISTENBRAINZ_API_URL}/popularity/top-recordings-for-artist/a-queen`),
+    );
+
+    await fetchArtistCandidates([queen]);
+
+    expect(JSON.stringify(net.say.mock.calls)).toContain('artist tops of Queen: 500');
+    expect(JSON.stringify(net.say.mock.calls)).not.toContain('token-1');
+    net.getJson.mockClear();
+    await fetchArtistCandidates([queen]);
+    expect(requested().filter(url => url.includes('/popularity/'))).toHaveLength(1);
   });
 });
