@@ -239,8 +239,14 @@ describe('Given the chosen songs to date', () => {
 
 describe('Given the famous artists of Wikidata', () => {
   it('Then the Italian ones come first with the genres of their tags, and ListenBrainz is asked of each artist once', async () => {
-    expect.assertions(5);
+    expect.assertions(6);
     net.getJson.mockImplementation(url => {
+      if (url.startsWith(WIKIDATA_SPARQL_URL) && decodeURIComponent(url).includes('rdfs:label')) {
+        // Wikidata knows Madonna's genre, and none of Sophia Loren's.
+        return Promise.resolve({
+          results: { bindings: [{ mbid: { value: 'us1' }, label: { value: 'Pop music' } }] },
+        });
+      }
       if (url.startsWith(WIKIDATA_SPARQL_URL)) {
         const query = decodeURIComponent(url);
         // With a label, Wikidata finds the second Italian artist; with a genre, the first, which has more articles.
@@ -265,12 +271,21 @@ describe('Given the famous artists of Wikidata', () => {
 
     const artists = await fetchArtists();
 
-    // Sophia Loren's only tag has no name, and Madonna's no count: neither gives a genre.
-    expect(artists).toEqual([{ mbid: 'it1', name: 'Vasco Rossi', italian: true, families: ['rock'], styles: [] }]);
+    // Sophia Loren's only tag has no name, and Madonna's no count: neither gives a genre, so Wikidata is asked theirs.
+    expect(artists).toEqual([
+      { mbid: 'it1', name: 'Vasco Rossi', italian: true, families: ['rock'], styles: [] },
+      { mbid: 'us1', name: 'Madonna', italian: false, families: ['pop'], styles: [] },
+    ]);
     expect(requested().filter(url => url.includes('/metadata/artist/'))).toEqual([
       'https://api.listenbrainz.org/1/metadata/artist/?artist_mbids=it1,it2,us1&inc=tag',
     ]);
-    expect(requested().filter(url => url.startsWith(WIKIDATA_SPARQL_URL))).toHaveLength(4);
+    expect(requested().filter(url => url.startsWith(WIKIDATA_SPARQL_URL))).toHaveLength(5);
+    expect(
+      requested()
+        .map(url => decodeURIComponent(url))
+        .filter(query => query.includes('rdfs:label'))
+        .map(query => /VALUES \?mbid \{ ([^}]*) \}/u.exec(query)?.[1]),
+    ).toEqual(['"it2" "us1"']);
     expect(net.getJson.mock.calls[0]?.[2]).toBe(WIKIDATA_TIMEOUT_MS);
 
     // Both answers are in the cache now: a second run asks nothing.

@@ -27,6 +27,10 @@ export const WIKIDATA_TIMEOUT_MS = 120_000;
  */
 export const WIKIDATA_ARTISTS = {
   marks: ['P264', 'P136'],
+  /** The genre, which also gives its families to an artist with no genre among its tags on MusicBrainz. */
+  genre: 'P136',
+  /** How many artists one query for their genres names: the query goes in the address, which Wikidata keeps short. */
+  genresBatch: 80,
   occupations: ['Q177220', 'Q488205', 'Q2252262'],
   groups: ['Q215380', 'Q5741069', 'Q9212979', 'Q216337', 'Q641066'],
   italy: ['Q38', 'Q172579'],

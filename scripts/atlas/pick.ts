@@ -18,6 +18,7 @@ import type {
   AtlasFileArtist,
   AtlasFileSong,
   FamilyId,
+  Lyrics,
   OpenRecording,
   RecordingMetadata,
   SoundFeatures,
@@ -98,8 +99,12 @@ const songsOf = (candidates: readonly Candidate[], metadata: Readonly<Record<str
 export const choose = (candidates: readonly Candidate[], metadata: Readonly<Record<string, OpenRecording>>): Chosen[] =>
   [...songsOf(candidates, metadata)].sort(byPriority);
 
-/** Whether a tag holds a genre's tag as whole words, as "gothic metal" holds "metal" and "pop rock" holds "rock". */
-const holds = (tag: string, genre: string): boolean => ` ${tag} `.includes(` ${genre} `);
+/**
+ * Whether a tag holds a genre's tag as whole words, as "gothic metal" holds "metal" and "pop rock" holds "rock"; a hyphen
+ * counts as a space, so "hip-hop" holds "hip hop".
+ */
+const holds = (tag: string, genre: string): boolean =>
+  ` ${tag.replaceAll('-', ' ')} `.includes(` ${genre.replaceAll('-', ' ')} `);
 
 /**
  * The families and genres of an artist, from the tags people gave it on MusicBrainz: a tag counts when it was given at
@@ -144,11 +149,14 @@ export const seedArtists = (
   known: Readonly<Record<string, KnownArtist | null>>,
 ): SeedArtist[] => {
   const seeds: SeedArtist[] = [];
+  const fromWikidataItaly = new Set(italianIds);
   const take = (ids: readonly string[], count: number, fromItaly: boolean): void => {
     const start = seeds.length;
     for (const mbid of ids) {
       const artist = known[mbid];
-      const italian = AREA_LANGUAGES[artist?.area ?? ''] === 'it';
+      // Wikidata names the Italian artists: an area MusicBrainz gives as a city, or none, does not say otherwise.
+      const language: Lyrics | undefined = AREA_LANGUAGES[artist?.area ?? ''];
+      const italian = language === 'it' || (language === undefined && fromWikidataItaly.has(mbid));
       const genres = genresOfTags(artist?.tags ?? []);
       if (
         seeds.length - start < count &&

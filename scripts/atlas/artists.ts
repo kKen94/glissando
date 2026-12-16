@@ -23,7 +23,7 @@ import type {
   WikidataAnswer,
 } from './atlas-build.model';
 import { getJson, listenBrainzToken, readCache, say, writeCache } from './net';
-import { hitsOf, mostListened, seedArtists } from './pick';
+import { genresOfTags, hitsOf, mostListened, seedArtists } from './pick';
 import { LB_GAP, chunks, failed, fetchMetadata } from './sources';
 
 /** Wikidata asks for one query at a time; a pause between the two is polite. */
@@ -118,8 +118,68 @@ const fetchKnownArtists = async (mbids: readonly string[]): Promise<Record<strin
   return known;
 };
 
+/** The query of Wikidata for the English names of the genres of these artists. */
+const genresQuery = (mbids: readonly string[]): string =>
+  `SELECT ?mbid ?label WHERE { VALUES ?mbid { ${mbids.map(mbid => `"${mbid}"`).join(' ')} } ` +
+  `?artist wdt:P434 ?mbid ; wdt:${WIKIDATA_ARTISTS.genre} ?genre . ?genre rdfs:label ?label . ` +
+  `FILTER(LANG(?label) = "en") }`;
+
+/** The genres Wikidata gives these artists, by their English names, kept in the cache. */
+const fetchWikidataGenres = async (mbids: readonly string[]): Promise<Record<string, string[]>> => {
+  const genres = readCache<Record<string, string[]>>('wikidata-genres.json', {});
+  const missing = chunks(
+    mbids.filter(mbid => genres[mbid] === undefined),
+    WIKIDATA_ARTISTS.genresBatch,
+  );
+  for (const [index, batch] of missing.entries()) {
+    const url = `${WIKIDATA_SPARQL_URL}?format=json&query=${encodeURIComponent(genresQuery(batch))}`;
+    try {
+      const answer = await getJson<WikidataAnswer>(url, WIKIDATA_GAP, WIKIDATA_TIMEOUT_MS);
+      const found: Record<string, string[]> = Object.fromEntries(batch.map(mbid => [mbid, []]));
+      for (const row of answer?.results?.bindings ?? []) {
+        const mbid = row.mbid?.value;
+        const label = row.label?.value;
+        if (mbid !== undefined && label !== undefined) {
+          found[mbid]?.push(label.toLowerCase());
+        }
+      }
+      Object.assign(genres, found);
+      writeCache('wikidata-genres.json', genres);
+      say(`genres from Wikidata ${index + 1}/${missing.length}`);
+    } catch (error) {
+      failed('genres from Wikidata', error);
+    }
+  }
+  return genres;
+};
+
 /**
- * Phase `artists`: the famous artists the atlas starts from, from Wikidata, with their genres from ListenBrainz.
+ * The artists ListenBrainz knows, where those with no genre among their tags on MusicBrainz take the genres Wikidata
+ * gives them, as tags given once each.
+ */
+const withWikidataGenres = async (
+  mbids: readonly string[],
+  known: Readonly<Record<string, KnownArtist | null>>,
+): Promise<Record<string, KnownArtist | null>> => {
+  const untagged = [...new Set(mbids)].filter(mbid => {
+    const artist = known[mbid];
+    return artist !== undefined && artist !== null && genresOfTags(artist.tags).families.length === 0;
+  });
+  const genres = await fetchWikidataGenres(untagged);
+  return Object.fromEntries(
+    Object.entries(known).map(([mbid, artist]) => {
+      const names = untagged.includes(mbid) ? (genres[mbid] ?? []) : [];
+      return [
+        mbid,
+        artist !== null && names.length > 0 ? { ...artist, tags: names.map(tag => ({ tag, count: 1 })) } : artist,
+      ];
+    }),
+  );
+};
+
+/**
+ * Phase `artists`: the famous artists the atlas starts from, from Wikidata, with their genres from ListenBrainz, or
+ * from Wikidata when MusicBrainz has none.
  *
  * @returns The artists, the Italian ones first.
  * @throws {Error} When Wikidata does not answer: the phase writes nothing then.
@@ -128,7 +188,8 @@ export const fetchArtists = async (): Promise<SeedArtist[]> => {
   const { italian, international, asked } = ATLAS_PLAN.artists;
   const italianIds = await wikidataIds(true, italian * asked);
   const allIds = await wikidataIds(false, (italian + international) * asked);
-  return seedArtists(italianIds, allIds, await fetchKnownArtists([...italianIds, ...allIds]));
+  const ids = [...italianIds, ...allIds];
+  return seedArtists(italianIds, allIds, await withWikidataGenres(ids, await fetchKnownArtists(ids)));
 };
 
 /** The key of an artist radio's answer in the cache: the artist and the popularity window. */

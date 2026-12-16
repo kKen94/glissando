@@ -221,11 +221,13 @@ describe('Given the tags people gave an artist on MusicBrainz', () => {
       genresOfTags([{ tag: 'pop rock', count: 5 }]),
       genresOfTags([{ tag: 'italo house', count: 2 }]),
       genresOfTags([{ tag: 'k-popular', count: 2 }]),
+      genresOfTags([{ tag: 'hip-hop', count: 1 }]),
     ]).toEqual([
       { families: ['metal'], styles: [] },
       { families: ['pop', 'rock'], styles: [] },
       { families: ['electronic'], styles: [] },
       { families: [], styles: [] },
+      { families: ['hiphop'], styles: [] },
     ]);
   });
 
@@ -267,6 +269,23 @@ describe('Given the famous artists Wikidata finds', () => {
       { mbid: 'it2', name: 'Artist from Italy', italian: true, families: ['rock'], styles: [] },
       { mbid: 'us1', name: 'Artist from United States', italian: false, families: ['pop'], styles: ['dancePop'] },
       { mbid: 'us2', name: 'Artist from nowhere', italian: false, families: ['jazz'], styles: [] },
+    ]);
+  });
+
+  it('Then an Italian of Wikidata whose MusicBrainz area is a city, or none, is Italian; one from another country is not', () => {
+    const seeds = seedArtists(['it1', 'it2', 'fr1'], ['us1'], {
+      it1: known('Milano'),
+      it2: known(null),
+      fr1: known('France'),
+      us1: known(null),
+    });
+
+    // The French artist is on Wikidata's Italian list only, so it does not come in; one with no area on the other list
+    // is not Italian.
+    expect(seeds.map(seed => [seed.mbid, seed.italian])).toEqual([
+      ['it1', true],
+      ['it2', true],
+      ['us1', false],
     ]);
   });
 

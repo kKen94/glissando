@@ -54,12 +54,16 @@ export interface KnownArtist {
   readonly tags: readonly ArtistTag[];
 }
 
-/** An answer of Wikidata's query service: one row for each artist, with its MusicBrainz id and its sitelinks. */
+/**
+ * An answer of Wikidata's query service: one row for each artist, with its MusicBrainz id and its sitelinks, or one
+ * for each genre of an artist, with the genre's English name.
+ */
 export interface WikidataAnswer {
   readonly results?: {
     readonly bindings?: readonly {
       readonly mbid?: { readonly value?: string };
       readonly n?: { readonly value?: string };
+      readonly label?: { readonly value?: string };
     }[];
   };
 }
