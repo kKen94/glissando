@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 68" role="img" aria-labelledby="t">
+<title id="t">Try it in your browser</title>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#6d9ff2"/><stop offset=".5" stop-color="#4cc6ac"/><stop offset="1" stop-color="#f5c935"/></linearGradient></defs>
+<rect width="330" height="68" rx="34" fill="url(#g)"/>
+<text x="148" y="35" fill="#17161c" font-family="system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif" font-size="23" font-weight="600" text-anchor="middle" dominant-baseline="central">Try it in your browser</text>
+<path d="M279 34h20m-8-8 8 8-8 8" fill="none" stroke="#17161c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

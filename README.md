@@ -1,89 +1,95 @@
-# Glissando
+<p align="center">
+  <a href="https://kken94.github.io/glissando/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg" />
+      <img src="docs/images/hero-light.svg" alt="Glissando: a line that rises on a music staff, from a face that feels down to a happy one" width="100%" />
+    </picture>
+  </a>
+</p>
 
-A playlist that glides from how you feel to how you want to feel, one song at a time.
+<h3 align="center">A playlist that glides from how you feel to how you want to feel, one song at a time.</h3>
 
-You pick your mood now and the mood you want to reach, with ten faces; Glissando builds a playlist that moves between
-the two, song after song, and saves it to your Spotify. It runs entirely in your browser: there is no server of ours.
-What the page reads from Spotify stays in your browser; to find new songs, it asks open music services (ListenBrainz,
-MusicBrainz, ReccoBeats) with only the artists you type and the genres you pick.
+<p align="center">
+  <a href="https://kken94.github.io/glissando/"><img src="docs/images/try-it.svg" alt="Try it in your browser" width="250" /></a>
+</p>
 
-**Status:** early development. The whole journey works in five languages, without Spotify and with it; with Spotify it
-is tested so far against a stand-in, not yet against the real one. The songs come from an atlas built from open data and
-from new songs found live near your choices.
+<p align="center">Free and open source · no account needed · English, Italian, German, Spanish and French</p>
 
-**Try it:** <https://kken94.github.io/glissando/>
+<p align="center">
+  <a href="https://kken94.github.io/glissando/">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/demo-still-dark.png" />
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-still-light.png" />
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif" />
+      <img src="docs/images/demo-light.gif" alt="The page at work: a sad face, then a calm and a happy one, become a playlist of seven songs that starts sad and ends joyful" width="100%" />
+    </picture>
+  </a>
+</p>
 
-## Development
+## How it works
 
-Requirements: Node.js 26 (the exact version is in `.nvmrc`) and npm.
+1. **Say how you feel.** There are ten faces, each from a little to very much, and you can mix them: 😞 down, 😢
+   sadness, 🥹 nostalgia, 🥰 tenderness, 😌 peace, ✨ elsewhere, 🤩 wonder, 😄 joy, 💪 power, 😬 tension.
+2. **Say how you want to feel** when the playlist ends.
+3. **Get the playlist:** from 6 to 50 songs that start where you are and take you where you want to be.
+
+## What makes it different
+
+- **A path, not a pile.** Every song has its place: the first ones match how you feel, the last ones how you want to
+  feel, and those in between change the mood a little at a time.
+- **The words count, not only the sound.** A cheerful tune can be a sad song. For about seven songs in ten of its list,
+  Glissando also knows what the words say, and one with clearly sad words never lands where you asked for calm or joy.
+- **Your music, not the usual songs.** You pick the genres and up to three artists you love. With Spotify connected, it
+  starts from what you listen to, and at most one song in five is among those you play most or saved.
+- **It learns.** 👎 swaps a song at once and keeps it out of the next playlists; 👍 makes a song more likely to come
+  back.
+
+## With or without Spotify
+
+|                         | Without Spotify                                    | With Spotify                                                       |
+| ----------------------- | -------------------------------------------------- | ------------------------------------------------------------------ |
+| **What you need**       | Nothing, not even an account                       | A free key of your own: two minutes, once, and the page guides you |
+| **What you get**        | The list, with a link to find each song on Spotify | A private playlist in your Spotify, ready to play                  |
+| **What it starts from** | The genres and the artists you pick                | Also the artists and songs you play most, and your Liked Songs     |
+
+Spotify gives a key only to Premium accounts. If yours is not, someone who has Premium can add you to the five users of
+their key and send you their Glissando link.
+
+## Your data stays with you
+
+Glissando has no server, no cookies and no analytics. What it reads from Spotify stays in your browser's memory while
+the page is open, and goes nowhere else. To find new songs, the page asks open music services (ListenBrainz, MusicBrainz
+and ReccoBeats) with only the artists you type, the genres you pick and the codes of the songs found there.
+
+## What it does not do well yet
+
+- **Some faces are wrong.** On 550 well-known songs, each given its faces before looking at the result, the one shown
+  fits eight times out of ten: [how it is measured](docs/adr/0007-songs-from-open-data.md). If you find a wrong one,
+  [open an issue](https://github.com/kKen94/glissando/issues): it helps.
+- **The list is still small:** about 3,500 songs, most of them in English or Italian, so some moods have little choice
+  in some genres.
+- **New songs depend on free services** that are slow at times: the page then says so, and uses more of its own list.
+
+## For developers
+
+A static Angular app: no server to run and no key needed to start, only Node.js 26 (the exact version is in `.nvmrc`).
 
 ```sh
-npm ci              # install the exact versions of package-lock.json
-npm start           # development server at http://localhost:4200
-npm run verify      # every check the CI runs, in the same order
+npm ci
+npm start  # http://localhost:4200
 ```
 
-| Command                  | What it does                                                                             |
-| ------------------------ | ---------------------------------------------------------------------------------------- |
-| `npm run typecheck`      | TypeScript on the app (without Node's types) and on every other file                     |
-| `npm run lint`           | ESLint (with angular-eslint and rxjs-x) and Stylelint                                    |
-| `npm run format:check`   | Prettier; `npm run format` rewrites the files                                            |
-| `npm run secrets`        | secretlint: no keys or tokens in the files                                               |
-| `npm run check:circular` | madge: no circular imports                                                               |
-| `npm run knip`           | Knip: no unused files, exports or dependencies                                           |
-| `npm run audit:deps`     | npm audit on the packages that ship                                                      |
-| `npm test`               | Vitest, with the coverage thresholds; `npm run test:watch` while working                 |
-| `npm run build`          | the production build in `dist/glissando/browser`, for `/glissando/`                      |
-| `npm run e2e`            | Playwright on the production build, served as GitHub Pages serves it (run `build` first) |
-| `npm run smoke`          | only the `@smoke` tests; with `BASE_URL=https://…` they run against that address instead |
+[CONTRIBUTING.md](CONTRIBUTING.md) says how it is built, checked and published; [docs/adr](docs/adr/README.md) has the
+reasons behind each decision, such as [how a song gets its mood](docs/adr/0007-songs-from-open-data.md).
 
-The first `npm run e2e` on a machine needs the browsers: `npx playwright install` (about 300 MB).
+## Credits and licence
 
-## How it is built
-
-- **Angular 22**, without zone.js: standalone components with `OnPush`, signals and `inject()`.
-- **One folder per role** in `src/app`, each with a barrel and a path alias: `@models` (every type, interface and class
-  that is not a component or a service), `@constants` (values only), `@helpers` (every function), `@services`, `@guards`
-  (one per route rule), `@views` (`components/views`, one screen each). A component or a service file holds its imports
-  and its class, nothing else, and a guard file its imports and its function. A layer imports only the layers before it;
-  the architecture specs in `src/__tests__/architecture` check it, with the file names, the declarations and the
-  translation keys.
-- **Five languages:** `public/i18n/{it,en,de,es,fr}.json`, flat keys such as `welcome.text`. Every file has the same
-  keys; a new text goes into all five in the same change. The page starts in the language picked before, else the
-  browser's, else English.
-- **Tests:** unit and architecture tests in `src/__tests__` (Vitest, mirroring `src/app`); end-to-end tests in `e2e`
-  (Playwright), which import `test` from `e2e/fixtures.ts`: a request for another site that no fake answers fails the
-  test, so no test reaches the internet. Elements are found by their `data-automation` attribute.
-- **Each screen has its address,** such as `/glissando/playlist`. GitHub Pages answers an address with no file of its
-  own with `404.html`, which the build copies from `index.html`: a reload or a shared address opens the page, with the
-  status 404.
-- **Spotify** is reached from the browser, with each person's own key: see
-  [ADR 0005](docs/adr/0005-spotify-from-the-browser.md). With Spotify connected, the page reads the artists and songs
-  the person plays most, in the browser and in memory only, to pick the genres and favour known songs: see
-  [ADR 0006](docs/adr/0006-taste-from-listening.md).
-- **The songs** come from an atlas of open data, built by `scripts/atlas` into `public/atlas`, and from new songs found
-  live near the artists and genres the person picks: see [ADR 0007](docs/adr/0007-songs-from-open-data.md).
-- **Decisions** are in [docs/adr](docs/adr/README.md), one page each.
-
-## Contributing
-
-Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), such as
-`feat(welcome): Add the language picker`. The hooks check the staged files and the message before each commit; the CI
-runs `npm run verify` and the end-to-end tests on every push and pull request.
-
-## Deploy and rollback
-
-Every push to `main` that passes the checks and the end-to-end tests is published to GitHub Pages by the CI, and the
-`@smoke` tests then run against the published page. To roll back, revert the commit (`git revert <sha>`) and push: the
-CI publishes the previous version.
-
-## Privacy
-
-The page shows its terms of use and its privacy policy next to every Spotify sign-in, and in the settings. It has no
-server, no cookies and no analytics; what it keeps stays in the browser's storage.
-
-## License
+Songs and artists come from [MusicBrainz](https://musicbrainz.org), [ListenBrainz](https://listenbrainz.org) and
+[Wikidata](https://www.wikidata.org), the sound from [ReccoBeats](https://reccobeats.com). The words were read on
+[LRCLIB](https://lrclib.net): only their mood is kept, never the text.
 
 The code is under the [MIT](LICENSE) licence. The atlas (`public/atlas/`) uses MusicBrainz and ListenBrainz data: CC0,
 except the genre tags, which are [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/); so the atlas is
 published under CC BY-NC-SA 3.0, with credit to MusicBrainz and ListenBrainz.
+
+Glissando is an independent project: Spotify neither makes nor endorses it.
