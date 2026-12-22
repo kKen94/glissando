@@ -13,6 +13,7 @@ export * from './mood-path.helper';
 export * from './moods.helper';
 export * from './open-data.helper';
 export * from './path-cost.helper';
+export * from './path-faces.helper';
 export * from './path.helper';
 export * from './pkce.helper';
 export * from './playlist.helper';

@@ -7,8 +7,15 @@
  */
 export const PATH = {
   /**
-   * How much the other faces of a family count toward a face: sadness and down are near, sadness and joy are not. A
-   * quarter, so that a love song does not pass for a calm one: at a half, tenderness 2 counted as peace 1.
+   * How much a face the stop has not counts in the distance of a song from it, against 1 for a face it has: a person
+   * says what they feel, not what they do not. On 550 well-known songs, each given its faces from memory, the songs
+   * nearest to a mood are the right ones more often than with every face at 1, and more often than when the faces of a
+   * family also lent each other weight.
+   */
+  extra: 0.5,
+  /**
+   * How much the other faces of a family count toward a face from a song to the next: going from sadness to down is a
+   * smaller move than going from sadness to joy.
    */
   kappa: 0.25,
   /**
@@ -24,11 +31,14 @@ export const PATH = {
   gate: 0.75,
   gateRelaxed: 0.94,
   /**
-   * How much an unsure mood counts as distance: a song whose levels nobody checked is never a perfect match. A mood from
-   * the sound alone adds at most 0.06, no more than taste can take off, so the mood comes first and a surer song wins
-   * only among songs about as near.
+   * How much an unsure mood counts as distance: a song whose words nobody read is never a perfect match, and it is taken
+   * where the songs that were read are far. A mood from the sound alone counts as 0.48 away from itself, a little less
+   * than it is from the mood with the words: 0.6, on 1,431 songs read for sure. That is for the songs of the atlas; a
+   * song the person asked for, by an artist they typed or with their like, has no doubt, and one by an artist they play
+   * or near theirs, or found live, a quarter of it. So about two songs in twenty are found live: with the whole doubt
+   * none ever was.
    */
-  doubt: 0.1,
+  doubt: { asked: 0, near: 0.2, other: 0.8 },
   /** The songs kept for each stop, and the partial playlists kept at each step. */
   candidates: 60,
   beam: 64,
@@ -59,6 +69,12 @@ export const PATH = {
   knownShare: 0.2,
   /** The songs that stay at the arrival before the list ends. */
   endStay: 2,
+  /**
+   * How much each song costs at an end where several faces were picked, beyond the share of its face there: of five
+   * songs at an arrival of peace and power, three show one face and two the other, and not all five the same. At 1 the
+   * shares hold however many times the same playlist is made; at a half, one time in four a face lost a place.
+   */
+  crowd: 1,
 } as const;
 
 /** The families of the faces, in the order of MOODS: a face is near the others of its family. */

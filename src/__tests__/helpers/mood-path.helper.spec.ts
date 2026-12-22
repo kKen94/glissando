@@ -8,11 +8,13 @@ import {
   foreignLead,
   isHeavy,
   leadsWith,
+  missesStop,
   moodDistance,
   pathStops,
   seededRandom,
   smoothLevels,
   startStay,
+  stopDistance,
   valenceOf,
 } from '@helpers';
 
@@ -67,6 +69,37 @@ describe('Given a song and the faces of a mood', () => {
     // The last trace of the start is a face of the stop from the floor up.
     expect(foreignLead(levels({ tension: 1 }), levels({ tension: PATH.faceFloor - 0.01, peace: 2 }))).toBe(1);
     expect(foreignLead(levels({ tension: 1 }), levels({ tension: PATH.faceFloor, peace: 2 }))).toBe(0);
+  });
+});
+
+describe('Given a song and the mood of a stop', () => {
+  const SAD = levels({ sadness: 2 });
+
+  it('Then a face the stop has not counts half as much as one it has', () => {
+    expect(stopDistance(SAD, SAD)).toBe(0);
+    expect(stopDistance(levels({}), SAD)).toBeCloseTo(Math.sqrt(4 / 10));
+    expect(stopDistance(levels({ sadness: 2, nostalgia: 2 }), SAD)).toBeCloseTo(Math.sqrt((PATH.extra * 4) / 10));
+    // A trace of a face, under the floor, is not a face the stop has.
+    expect(stopDistance(SAD, levels({ sadness: 2, peace: 0.2 }))).toBeCloseTo(Math.sqrt((PATH.extra * 0.04) / 10));
+  });
+
+  it.each([
+    ['the face at its level', { peace: 2 }, { peace: 2 }, false],
+    ['the face at half its level', { peace: 1 }, { peace: 2 }, false],
+    ['the face under half its level', { peace: 0.9 }, { peace: 2 }, true],
+    ['another face', { power: 3 }, { peace: 1 }, true],
+    ['the face, and another a level above it', { peace: 1.5, sadness: 2.5 }, { peace: 2 }, true],
+    ['one of the two faces', { power: 3 }, { peace: 3, power: 3 }, false],
+    ['nothing, where the stop has nothing either', {}, {}, false],
+  ])('Then a song with %s misses the stop, or not', (_, song, stop, misses) => {
+    expect(missesStop(levels(song), levels(stop))).toBe(misses);
+  });
+
+  it('Then a song that has the face and another is nearer than a song that has the face only faintly', () => {
+    const sadAndDown = levels({ sadness: 2, down: 2 });
+    const faint = levels({ sadness: 0.5 });
+
+    expect(stopDistance(sadAndDown, SAD)).toBeLessThan(stopDistance(faint, SAD));
   });
 });
 

@@ -1,13 +1,15 @@
 import {
+  CALM_LIMIT,
   MOODS,
   MOOD_CONFIDENCE,
   SOUND_FACES,
+  SOUND_HOLDS,
   SOUND_SIGMA,
   SPOKEN_LIMIT,
   TOP_LEVEL,
   WORDS_SURE,
   WORDS_UNDERSTOOD,
-  WORDS_WEIGHTS,
+  WORDS_WEIGHT,
   WORDS_WIN,
 } from '@constants';
 import type { Language, Lyrics, MoodLevels, SoundFace, SoundFeatures, SoundReading } from '@models';
@@ -71,10 +73,11 @@ export const wordsTrust = (confidence: number, lyrics: Lyrics | null, language: 
 };
 
 /**
- * The mood of a song from its sound and its words. Each face moves from the sound toward the words by the face's weight
- * times the trust; when the words are sure and far from the sound, the faces that live in the words stay within 1 of
- * them; down and peace cannot be high in an excited song. A face the sound cannot tell, wonder, comes from the words
- * alone, as much as they are trusted. Example: a song with a cheerful sound and sad, sure words comes out sad.
+ * The mood of a song from its sound and its words. Each face moves from the sound toward the words by the weight of the
+ * words times the trust, and joy and power less when the words would lower them ({@link SOUND_HOLDS}); when the words
+ * are sure and far from the sound, the faces that live in the words stay within 1 of them; down and peace cannot be high
+ * in an excited song. A face the sound cannot tell, wonder, comes from the words alone, as much as they are trusted.
+ * Example: a song with a cheerful sound and sad, sure words comes out sad.
  *
  * @param sound What the sound says.
  * @param words The levels the words express, or null when nobody read them.
@@ -91,20 +94,21 @@ export const fusedLevels = (sound: SoundReading, words: MoodLevels | null, trust
     } else if (heard === null) {
       level = said * trust;
     } else {
-      level = heard + (WORDS_WEIGHTS[face] as number) * trust * (said - heard);
+      const holds = said < heard && (SOUND_HOLDS.faces as readonly string[]).includes(mood.id);
+      level = heard + (holds ? SOUND_HOLDS.weight : WORDS_WEIGHT) * trust * (said - heard);
       if ((WORDS_WIN as readonly string[]).includes(mood.id) && trust >= WORDS_SURE && Math.abs(said - heard) >= 2) {
         level = clamp(level, said - 1, said + 1);
       }
     }
     if (mood.id === 'down' || mood.id === 'peace') {
-      level = Math.min(level, 0.5 + 3 * (1 - sound.energy));
+      level = Math.min(level, CALM_LIMIT[mood.id] + TOP_LEVEL * (1 - sound.energy));
     }
     return clamp(level, 0, TOP_LEVEL);
   });
 
 /**
- * How sure the mood of a song is, from 0 to 1: the sound alone is the least sure, music with no words is told by its
- * sound well enough, and read words add as much as they are trusted.
+ * How sure the mood of a song is, from 0 to 1: the sound alone is the least sure, music with no words a little more, and
+ * read words add as much as they are trusted.
  *
  * @param trust The trust in the words, 0 when nobody read them.
  * @param instrumental Whether the song has no words.

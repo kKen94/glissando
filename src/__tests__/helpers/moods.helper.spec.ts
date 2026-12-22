@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MOODS, NEUTRAL_COLOR, NO_MOODS } from '@constants';
-import { hasMood, moodColor, songFace, strongestFaces } from '@helpers';
+import { hasMood, moodColor, shownFace, songFace, strongestFaces } from '@helpers';
 
 const levels = (picked: Readonly<Record<string, number>>): number[] => MOODS.map(mood => picked[mood.id] ?? 0);
 
@@ -37,6 +37,13 @@ describe('Given the levels of a mood', () => {
     it('Then a song without any face shows the face its stop is most about', () => {
       expect(songFace(NO_MOODS, levels({ joy: 1.5, peace: 0.5 }))).toBe('😄');
       expect(songFace([], [])).toBe('😞');
+    });
+
+    it('Then its place among the faces is the one the planner counts', () => {
+      const torn = levels({ sadness: 2, nostalgia: 2 });
+
+      expect(MOODS[shownFace(torn, levels({ nostalgia: 2 }))]?.id).toBe('nostalgia');
+      expect(MOODS[shownFace(torn, levels({ sadness: 2 }))]?.id).toBe('sadness');
     });
   });
 

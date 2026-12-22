@@ -87,7 +87,7 @@ describe('Given the atlas file', () => {
     const [italian] = atlasSongs(file(row()), 'de');
     const [unread] = atlasSongs(file(row({ m: '', c: 0 })), 'it');
 
-    expect(italian?.confidence).toBeCloseTo(0.4 + 0.6 * 0.4);
+    expect(italian?.confidence).toBeCloseTo(0.4 + 0.6 * 0.6);
     expect(unread).toMatchObject({ read: false, confidence: 0.4 });
   });
 
@@ -95,7 +95,7 @@ describe('Given the atlas file', () => {
     const [instrumental] = atlasSongs(file(row({ l: 'none', m: '', c: 0 })), 'en');
     const [other] = atlasSongs(file(row({ l: '' })), 'en');
 
-    expect(instrumental).toMatchObject({ lyrics: 'none', confidence: 0.7 });
+    expect(instrumental).toMatchObject({ lyrics: 'none', confidence: 0.55 });
     expect(other?.lyrics).toBeNull();
   });
 

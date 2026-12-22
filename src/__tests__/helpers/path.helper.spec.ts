@@ -4,10 +4,12 @@ import { PATH, UNPLEASANT_FACES } from '@constants';
 import {
   fitsEnd,
   moodDistance,
+  pathStops,
   planPath,
   poolOf,
   replacementFor,
   smoothLevels,
+  songFace,
   songKey,
   targetsOf,
   trackPair,
@@ -196,6 +198,47 @@ describe('Given a request for a playlist', () => {
       ['Sad', false, 0],
       ['Loud', true, 1],
     ]);
+  });
+});
+
+describe('Given two faces picked for an end', () => {
+  const NUMBER = 20;
+  const many = (title: string, faces: Record<string, number>, energy: number): AtlasSong[] =>
+    Array.from({ length: NUMBER }, (_, variant) => testSong(`${title} ${variant}`, levels(faces), { energy }));
+  // Every strong song has some peace, so it is nearer to peace and power than a song that is only calm.
+  const songs = [
+    ...many('Tense', { tension: 2 }, 0.6),
+    ...many('Sad', { sadness: 2 }, 0.55),
+    ...many('Tense and strong', { tension: 1, power: 1 }, 0.6),
+    ...many('Strong', { power: 2, peace: 1 }, 0.6),
+    ...many('Calm', { peace: 2 }, 0.5),
+  ];
+  const both = request({
+    feel: levels({ tension: 2, sadness: 2 }),
+    goal: levels({ peace: 2, power: 2 }),
+    size: NUMBER,
+  });
+  const titles = (list: readonly PathStop[]): string[] => list.map(({ song }) => song.title.replace(/ \d+$/, ''));
+
+  it('Then both show there, about half of the songs each, at the start as at the arrival', () => {
+    const stops = pathStops(both.feel, both.goal, both.size);
+    const faces = planPath(both, songs).map(({ song, stop }) => songFace(song.moods, stops[stop] as number[]));
+
+    const songsWith = (part: readonly string[], face: string): number => part.filter(other => other === face).length;
+
+    // Of five songs, two show one face and three the other.
+    expect([songsWith(faces.slice(0, 5), '😢'), songsWith(faces.slice(0, 5), '😬')].sort()).toEqual([2, 3]);
+    expect([songsWith(faces.slice(-5), '😌'), songsWith(faces.slice(-5), '💪')].sort()).toEqual([2, 3]);
+  });
+
+  it('Then a song changed at the arrival gives way to one of the face that has room', () => {
+    const list = planPath(both, songs);
+    const place = titles(list).lastIndexOf('Calm');
+    const strong = titles(list).lastIndexOf('Strong');
+
+    expect(replacementFor(both, songs, list, place)?.song.title).toMatch(/^Calm/);
+    // Three strong songs and two calm ones: a third calm one has room too, and a strong one is nearer.
+    expect(replacementFor(both, songs, list, strong)?.song.title).toMatch(/^Strong/);
   });
 });
 

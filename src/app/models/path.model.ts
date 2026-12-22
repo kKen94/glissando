@@ -42,7 +42,7 @@ export interface PathRequest {
 /** One song of a planned path, with what it took to place it. */
 export interface PathStop {
   readonly song: AtlasSong;
-  /** Its mood was farther from its stop than the gate allows: no nearer song was left. */
+  /** It has little of the faces of its stop: no nearer song was left. */
   readonly approximate: boolean;
   /**
    * The stop it takes, from 0: a stop no song could fill is left out of the list, so from there on a song's stop is
@@ -51,11 +51,25 @@ export interface PathStop {
   readonly stop: number;
 }
 
-/** One candidate of one stop: the song, its place in the pool, and its own cost there. */
+/** One candidate of one stop: the song, its place in the pool, its own cost there, and the face it shows. */
 export interface StopCandidate {
   readonly index: number;
   readonly cost: number;
   readonly approximate: boolean;
+  /** The place in MOODS of the face the song shows at the stop. */
+  readonly face: number;
+}
+
+/** The songs of a list so far, as far as the faces of its ends go: the stop of each, and the face it shows there. */
+export interface ShownFaces {
+  readonly stops: readonly number[];
+  readonly faces: readonly number[];
+}
+
+/** The faces picked for one end of a list, when there are several: the stops of the end, and the level of each face. */
+export interface SharedFaces {
+  readonly stops: number;
+  readonly levels: MoodLevels;
 }
 
 /** What the planner knows of each song of the pool, computed once per plan. */
@@ -69,16 +83,18 @@ export interface PoolSong {
    * artist's MusicBrainz id and with its artist's name.
    */
   readonly identities: readonly string[];
-  /** The levels after the faces of a family lend each other weight. */
+  /** The levels after the faces of a family lend each other weight, for the moves from a song to the next. */
   readonly smooth: readonly number[];
   readonly taste: number;
+  /** How far from itself its mood may be, as nobody is sure of it: see PATH.doubt. */
+  readonly doubt: number;
   readonly known: boolean;
   /** How many lists ago it was in a playlist: 0 for the last one; undefined when it was not. */
   readonly age: number | undefined;
 }
 
 /** A partial playlist of the beam search: the songs in order, and what they cost. */
-export interface BeamState {
+export interface BeamState extends ShownFaces {
   readonly picks: readonly number[];
   /** The stop of each song: a stop no song could fill is left out of the list. */
   readonly stops: readonly number[];
@@ -86,11 +102,10 @@ export interface BeamState {
   readonly cost: number;
 }
 
-/** A stop of the path: its smoothed levels and its energy, and how both change from the stop before. */
+/** A stop of the path: its levels and its energy, and how both change from the stop before. */
 export interface PathTarget {
   /** The levels of the stop, possibly between two whole levels. */
   readonly levels: readonly number[];
-  readonly smooth: readonly number[];
   readonly energy: number;
   readonly step: { readonly energy: number; readonly mood: number } | undefined;
   /** Whether the stop is calm or joyful without sadness: no song whose words are clearly down or sad takes it. */

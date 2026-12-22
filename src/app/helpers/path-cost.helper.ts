@@ -18,13 +18,17 @@ import {
   fitsEnd,
   foreignLead,
   leadsWith,
+  missesStop,
   moodDistance,
   pathStops,
   seededRandom,
   smoothLevels,
   startStay,
+  stopDistance,
   valenceOf,
 } from './mood-path.helper';
+import { shownFace } from './moods.helper';
+import { byTurns, sharedFaces } from './path-faces.helper';
 
 /** Whether a song is in the genres picked: any song when none is, and a song found through a typed artist. */
 const inGenres = (song: AtlasSong, genres: GenreChoice): boolean =>
@@ -39,26 +43,41 @@ const inGenres = (song: AtlasSong, genres: GenreChoice): boolean =>
     );
   });
 
-/** How much a song suits the person's taste, from 0 to 1: see {@link TASTE}. */
-const tasteOf = (song: AtlasSong, artist: string, liked: boolean, preferences: PathPreferences): number => {
-  const typed = preferences.artists.some(name => {
+/** Whether a song is by an artist the person typed. */
+const isTyped = (artist: string, typed: readonly string[]): boolean =>
+  typed.some(name => {
     const wanted = comparableName(name);
     return wanted.length >= MIN_ARTIST_TEXT && artist.includes(wanted);
   });
-  if (typed || liked) {
-    return TASTE.typed;
+
+/**
+ * How much a song suits the person's taste, from 0 to 1, see {@link TASTE}, and how much the doubt on its mood counts,
+ * see {@link PATH.doubt}.
+ */
+const tasteOf = (
+  song: AtlasSong,
+  artist: string,
+  liked: boolean,
+  preferences: PathPreferences,
+): { taste: number; doubt: number } => {
+  const unsure = 1 - song.confidence;
+  if (liked || isTyped(artist, preferences.artists)) {
+    return { taste: TASTE.typed, doubt: PATH.doubt.asked * unsure };
   }
-  let taste: number = TASTE.base;
+  let near: number | undefined;
   if (preferences.nearTyped.has(artist)) {
-    taste = TASTE.nearTyped;
+    near = TASTE.nearTyped;
   } else if (preferences.listenedArtists.has(artist)) {
-    taste = TASTE.listened;
+    near = TASTE.listened;
   } else if (preferences.nearListened.has(artist)) {
-    taste = TASTE.nearListened;
+    near = TASTE.nearListened;
   }
   const genre = Object.keys(preferences.genres).length > 0 && inGenres(song, preferences.genres) ? TASTE.style : 0;
   const decade = song.decade !== null && preferences.decades.has(song.decade) ? TASTE.decade : 0;
-  return Math.min(1, taste + genre + decade);
+  return {
+    taste: Math.min(1, (near ?? TASTE.base) + genre + decade),
+    doubt: (near === undefined && song.origin === 'atlas' ? PATH.doubt.other : PATH.doubt.near) * unsure,
+  };
 };
 
 /**
@@ -118,7 +137,7 @@ export const poolOf = (songs: readonly AtlasSong[], preferences: PathPreferences
       artist,
       identities: own,
       smooth: smoothLevels(song.moods),
-      taste: tasteOf(
+      ...tasteOf(
         song,
         artist,
         own.some(name => liked.has(name)),
@@ -141,24 +160,25 @@ export const targetsOf = (request: PathRequest, pool: readonly PoolSong[]): Path
     Math.min(1, Math.max(0, fit.base + fit.slope * arousalOf(levels)));
   const stops = pathStops(request.feel, request.goal, request.size);
   return stops.map((levels, index) => {
-    const smooth = smoothLevels(levels);
     const before = stops[index - 1];
     return {
       levels,
-      smooth,
       energy: energy(levels),
       step:
         before === undefined
           ? undefined
-          : { energy: energy(levels) - energy(before), mood: moodDistance(smooth, smoothLevels(before)) },
+          : {
+              energy: energy(levels) - energy(before),
+              mood: moodDistance(smoothLevels(levels), smoothLevels(before)),
+            },
       sadFree: isSadFree(levels),
     };
   });
 };
 
-/** What a song costs at a stop: its distance in mood, made larger when its mood is unsure. */
+/** What a song costs at a stop: its distance in mood, made larger by the doubt on its mood. */
 export const moodCost = (entry: PoolSong, target: PathTarget): number =>
-  Math.hypot(moodDistance(entry.smooth, target.smooth), PATH.doubt * (1 - entry.song.confidence));
+  Math.hypot(stopDistance(entry.song.moods, target.levels), entry.doubt);
 
 /**
  * Builds the function that tells a song's own cost at a stop: its mood, more when it leads with a face the stop has not,
@@ -183,10 +203,11 @@ export const unaryOf = (request: PathRequest): ((entry: PoolSong, target: PathTa
 /**
  * The songs worth trying at one stop: those within the gate of its mood and fitting the guarded ends, the cheapest
  * first. At the start and in the last quarter, only songs that lead with a face picked for that end, while at least
- * {@link PATH.fewest} do that no list has taken: no love song at an arrival of peace and power. When fewer than that
- * are within the gate, the wider gate, then every song, marked as approximate; and every song when asked, for a stop
- * whose near songs are all taken. A song whose words are clearly down or sad is never one of a calm or joyful stop, not
- * even the last one left: see {@link SAD_WORDS}.
+ * {@link PATH.fewest} do that no list has taken: no love song at an arrival of peace and power. An end where several
+ * faces were picked has the wider gate, as a song with one of them is far from the others, and tries them by turns. When
+ * too few songs are within the gate, the wider gate, then every song; and every song when asked, for a stop whose near
+ * songs are all taken. A song that misses the stop is marked as approximate: see {@link missesStop}. A song whose words are clearly
+ * down or sad is never one of a calm or joyful stop, not even the last one left: see {@link SAD_WORDS}.
  *
  * @param request The request.
  * @param pool The pool.
@@ -210,6 +231,7 @@ export const stopCandidates = (
 ): StopCandidate[] => {
   const first = startStay(request.feel, request.size);
   const guardEnd = Math.ceil(request.size / 4);
+  const shared = sharedFaces(request, stop);
   const open = pool.flatMap((entry, index) => (target.sadFree && entry.song.sadWords ? [] : [{ entry, index }]));
   const guarded = open.filter(
     ({ entry }) =>
@@ -229,14 +251,22 @@ export const stopCandidates = (
   }));
   let chosen = scored;
   if (!every) {
-    const within = scored.filter(candidate => candidate.mood <= PATH.gate);
+    const within = scored.filter(candidate => candidate.mood <= (shared === undefined ? PATH.gate : PATH.gateRelaxed));
     const wider = scored.filter(candidate => candidate.mood <= PATH.gateRelaxed);
     chosen = within.length >= PATH.fewest ? within : wider.length >= PATH.fewest ? wider : scored;
   }
-  return chosen
+  const candidates = chosen
     .sort((a, b) => a.cost - b.cost)
-    .slice(0, limit)
-    .map(candidate => ({ index: candidate.index, cost: candidate.cost, approximate: candidate.mood > PATH.gate }));
+    .map(({ index, cost }) => {
+      const { moods } = (pool[index] as PoolSong).song;
+      return {
+        index,
+        cost,
+        approximate: missesStop(moods, target.levels),
+        face: shownFace(moods, target.levels),
+      };
+    });
+  return byTurns(candidates, shared, limit);
 };
 
 /** What going from one song to the next costs: an energy or a mood that jumps more than the path does. */

@@ -46,9 +46,17 @@ Option 3.
 - **What goes to the open services** is only what the person types and picks, and the codes found on those services.
   Nothing read from Spotify (names, IDs, ISRCs) goes there, and the genres the listening suggests start no radio.
 - **The mood of a song** is its sound moved toward its words, as far as the words are trusted:
-  `F = S + W · trust · (T − S)`.
+  `F = S + W · trust · (T − S)`. On 22 December 2026 the weights were tuned on 550 well-known songs of the atlas, each
+  given one to four faces from memory before looking at its levels, so the measure does not come from the numbers it
+  judges. The face shown suited the song 54% of the times from the sound alone and 71% with the first weights, taken
+  from research on sound and lyrics, which let the words say little about power and peace: "We Are the Champions" came
+  out joyful and sad. With one weight for every face, and words that lower joy and power less than they raise them, it
+  is 80%, and as much on each half of the songs, split by artist.
 - **The way through the moods** is planned on the whole playlist at once (a beam search): the mood first, then the
-  taste, with a limit on how far a song may stray from its stop, no artist too often, and few songs the person knows.
+  taste, with a limit on how far a song may stray from its stop, no artist too often, and few songs the person knows. A
+  face the person did not pick counts half in the distance; a song of the atlas whose words nobody read counts as
+  farther, one found live only a little, so about two songs in twenty are new, and one by an artist the person typed not
+  at all; and where several faces are picked for an end, each has its share of the songs there.
 - **Terms and privacy:** the page shows its terms of use and its privacy policy, with the minimum terms Spotify asks
   (Developer Terms V.11 and V.12), next to every sign-in and in the settings. Disconnecting forgets at once what came
   from Spotify: the listening, the genres it suggested, the songs found there and the link of the playlist saved.

@@ -20,8 +20,26 @@ export const smoothLevels = (levels: MoodLevels): number[] =>
   );
 
 /**
- * How far two smoothed moods are: the root of the mean squared difference of their faces. Peace 2 and peace 3 are
- * 0.34 apart, joy 3 and peace 3 are 1.44.
+ * How far a song is from the mood of a stop: the root of the mean squared difference of their faces, where a face the
+ * stop has not counts {@link PATH.extra}. A face is the stop's from {@link PATH.faceFloor}. At a stop of sadness 2, a
+ * song with sadness 2 and nostalgia 2 is 0.45 away, one with nostalgia 2 alone 0.77.
+ *
+ * @param song The song's levels.
+ * @param stop The levels of the stop, possibly between two whole levels.
+ * @returns The distance.
+ */
+export const stopDistance = (song: MoodLevels, stop: readonly number[]): number => {
+  // Both have a level for each face, so the place of one is the place of the other.
+  const sum = song.reduce((total, level, face) => {
+    const wanted = stop[face] as number;
+    return total + (wanted >= PATH.faceFloor ? 1 : PATH.extra) * (level - wanted) ** 2;
+  }, 0);
+  return Math.sqrt(sum / MOODS.length);
+};
+
+/**
+ * How far two smoothed moods are, for the move from a song to the next: the root of the mean squared difference of their
+ * faces. Peace 2 and peace 3 are 0.34 apart, joy 3 and peace 3 are 1.44.
  *
  * @param a Smoothed levels.
  * @param b Smoothed levels.
@@ -73,6 +91,20 @@ export const foreignLead = (song: MoodLevels, stop: readonly number[]): number =
     }
   });
   return Math.max(0, foreign - own);
+};
+
+/**
+ * Whether a song misses what its stop is about, so the page says it is only the nearest one left: none of the faces of
+ * the stop is in the song half as strong as the strongest of the stop, or another face leads the song by a whole level.
+ * At an arrival of peace 3 and power 3, a song with power 3 alone does not miss it, and a song with joy 2 does.
+ *
+ * @param song The song's levels.
+ * @param stop The levels of the stop, possibly between two whole levels.
+ * @returns True when it does.
+ */
+export const missesStop = (song: MoodLevels, stop: readonly number[]): boolean => {
+  const own = Math.max(0, ...song.filter((_, face) => (stop[face] as number) >= PATH.faceFloor));
+  return own < Math.max(...stop) / 2 || foreignLead(song, stop) >= 1;
 };
 
 /**

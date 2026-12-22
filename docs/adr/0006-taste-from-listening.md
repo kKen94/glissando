@@ -43,8 +43,8 @@ Option 1: it uses what Spotify knows without sending it anywhere.
   forgets it at once.
 - The families read are applied only while the person has picked nothing; once they pick, the families wait for "Use
   these". No family known means the person picks, as before.
-- In the playlist, a known song or artist counts more (`PATH_WEIGHTS.listenedSong`, `listenedArtist`) and is marked.
-  Growing the atlas is what brings more of a person's own songs.
+- In the playlist, a known song or artist counts more (`PATH.known`, `TASTE.listened`) and is marked. Growing the atlas
+  is what brings more of a person's own songs.
 - **Accepted risk:** the Developer Policy asks not to analyse Spotify Content to build profiles of users (III.13). The
   page reads the listening only for the person who connected, in their browser and for the time of the tab, and keeps
   nothing. If Spotify reads it otherwise, the reading is switched off with its permission and the page asks again.
