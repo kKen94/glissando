@@ -88,6 +88,8 @@ export interface BeamState {
 
 /** A stop of the path: its smoothed levels and its energy, and how both change from the stop before. */
 export interface PathTarget {
+  /** The levels of the stop, possibly between two whole levels. */
+  readonly levels: readonly number[];
   readonly smooth: readonly number[];
   readonly energy: number;
   readonly step: { readonly energy: number; readonly mood: number } | undefined;

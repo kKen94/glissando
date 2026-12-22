@@ -134,7 +134,7 @@ export const planPath = (request: PathRequest, songs: readonly AtlasSong[]): Pat
         if (pool.length - taken < request.size - stop) {
           return [];
         }
-        candidates[stop] = stopCandidates(request, pool, target, stop, unary, PATH.candidates + taken, true);
+        candidates[stop] = stopCandidates(request, pool, target, stop, unary, PATH.candidates + taken, true, taken);
         return expand(pool, beam, candidates[stop], stop, target, request.size, false);
       },
     ];
@@ -190,7 +190,16 @@ export const replacementFor = (
   for (const every of [false, true]) {
     let best: PathStop | undefined;
     let bestCost = Number.POSITIVE_INFINITY;
-    for (const option of stopCandidates(request, pool, target, stop, unary, pool.length, every)) {
+    for (const option of stopCandidates(
+      request,
+      pool,
+      target,
+      stop,
+      unary,
+      pool.length,
+      every,
+      every ? list.length : 0,
+    )) {
       const entry = pool[option.index] as PoolSong;
       if (!entry.identities.some(name => taken.has(name)) && fitsAt(pool, picks, place, option.index, request.size)) {
         const changed = picks.map((pick, other) => (other === place ? option.index : pick));

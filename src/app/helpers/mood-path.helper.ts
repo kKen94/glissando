@@ -21,7 +21,7 @@ export const smoothLevels = (levels: MoodLevels): number[] =>
 
 /**
  * How far two smoothed moods are: the root of the mean squared difference of their faces. Peace 2 and peace 3 are
- * 0.42 apart, joy 3 and peace 3 are 1.71.
+ * 0.34 apart, joy 3 and peace 3 are 1.44.
  *
  * @param a Smoothed levels.
  * @param b Smoothed levels.
@@ -37,6 +37,42 @@ const weighted = (levels: MoodLevels, weights: readonly number[]): number => {
   const total = levels.reduce((all, level) => all + level, 0);
   const sum = levels.reduce((all, level, face) => all + level * (weights[face] as number), 0);
   return total === 0 ? 0 : sum / total;
+};
+
+/**
+ * Whether a song's strongest face is one of the faces of a mood; a tie counts. A love song with some power, tenderness
+ * 2.5 and power 1.5, does not lead with a face of peace and power.
+ *
+ * @param song The song's levels.
+ * @param levels The levels of the mood, such as the arrival a person picked.
+ * @returns True when a face of the mood is as strong in the song as its strongest face.
+ */
+export const leadsWith = (song: MoodLevels, levels: readonly number[]): boolean => {
+  const top = Math.max(...song);
+  return levels.some((level, face) => level > 0 && (song[face] as number) >= top);
+};
+
+/**
+ * How far a song leads with a face its stop has not: how much its strongest such face is above the strongest face of the
+ * stop it has. A face is the stop's from {@link PATH.faceFloor}. At a stop of peace and power, the love song with
+ * tenderness 2.5 and power 1.5 leads by 1.
+ *
+ * @param song The song's levels.
+ * @param stop The levels of the stop, possibly between two whole levels.
+ * @returns The lead; 0 when the song's strongest face is one of the stop's.
+ */
+export const foreignLead = (song: MoodLevels, stop: readonly number[]): number => {
+  let own = 0;
+  let foreign = 0;
+  // Both have a level for each face, so the place of one is the place of the other.
+  song.forEach((level, face) => {
+    if ((stop[face] as number) >= PATH.faceFloor) {
+      own = Math.max(own, level);
+    } else {
+      foreign = Math.max(foreign, level);
+    }
+  });
+  return Math.max(0, foreign - own);
 };
 
 /**

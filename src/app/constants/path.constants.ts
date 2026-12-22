@@ -2,11 +2,24 @@
  * How the path is planned: a beam search, which keeps the best few partial playlists at each stop instead of only the
  * best one, over the songs whose mood is near each stop. The values come from the research on the planner, with the
  * corrections of its review: a straight glide, small preferences, and at most a fifth of songs the person knows.
- * First values, to be tuned on real playlists.
+ * First values, to be tuned on real playlists: the first one, from down and tension to peace and power, ended on love
+ * songs, so the faces of a family now count less and a song leads with a face its stop has.
  */
 export const PATH = {
-  /** How much the other faces of a family count toward a face: sadness and down are near, sadness and joy are not. */
-  kappa: 0.5,
+  /**
+   * How much the other faces of a family count toward a face: sadness and down are near, sadness and joy are not. A
+   * quarter, so that a love song does not pass for a calm one: at a half, tenderness 2 counted as peace 1.
+   */
+  kappa: 0.25,
+  /**
+   * How much a song costs for each level its strongest face, one its stop has not, is above the strongest face of the
+   * stop it has: see `foreignLead`.
+   */
+  foreign: 0.3,
+  /** The least level of a face at a stop for the face to be one of the stop's. */
+  faceFloor: 0.25,
+  /** The fewest songs a stop needs before a rule gives way: the gate, then the faces picked for an end. */
+  fewest: 3,
   /** The farthest a song's mood may be from its stop, and the farthest when too few songs are that near. */
   gate: 0.75,
   gateRelaxed: 0.94,
@@ -32,8 +45,12 @@ export const PATH = {
   /** Energy may jump at most this much from a song to the next, or one and a half times the step of the path. */
   energyCap: 0.25,
   energyWeight: 4,
-  /** The mood may jump at most this much from a song to the next, or twice the step of the path. */
-  moodCap: 1.5,
+  /**
+   * The mood may jump at most this much from a song to the next, or twice the step of the path: from a full face to a
+   * full face of another family, as from sadness 3 to joy 3 (1.40 apart), is refused; within a family, as from peace 3
+   * to tenderness 3 (1.01), is not.
+   */
+  moodCap: 1.35,
   moodWeight: 1,
   moodSlack: 0.25,
   /** An artist comes back after at least this many songs. */

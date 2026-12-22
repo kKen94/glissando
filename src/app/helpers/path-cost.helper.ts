@@ -16,6 +16,8 @@ import {
   arousalOf,
   energyFit,
   fitsEnd,
+  foreignLead,
+  leadsWith,
   moodDistance,
   pathStops,
   seededRandom,
@@ -142,6 +144,7 @@ export const targetsOf = (request: PathRequest, pool: readonly PoolSong[]): Path
     const smooth = smoothLevels(levels);
     const before = stops[index - 1];
     return {
+      levels,
       smooth,
       energy: energy(levels),
       step:
@@ -157,14 +160,18 @@ export const targetsOf = (request: PathRequest, pool: readonly PoolSong[]): Path
 export const moodCost = (entry: PoolSong, target: PathTarget): number =>
   Math.hypot(moodDistance(entry.smooth, target.smooth), PATH.doubt * (1 - entry.song.confidence));
 
-/** Builds the function that tells a song's own cost at a stop: its mood, less a little for taste, plus a little chance. */
+/**
+ * Builds the function that tells a song's own cost at a stop: its mood, more when it leads with a face the stop has not,
+ * less a little for taste, plus a little chance.
+ */
 export const unaryOf = (request: PathRequest): ((entry: PoolSong, target: PathTarget, stop: number) => number) => {
   const random = seededRandom(request.seed);
   const first = startStay(request.feel, request.size);
   return (entry, target, stop) => {
     const atEnds = stop < first || stop >= request.size - PATH.endStay;
     return (
-      moodCost(entry, target) -
+      moodCost(entry, target) +
+      PATH.foreign * foreignLead(entry.song.moods, target.levels) -
       PATH.taste * entry.taste -
       (entry.known ? (atEnds ? PATH.knownAtEnds : PATH.known) : 0) +
       (entry.age === undefined ? 0 : (PATH.recent[entry.age] ?? 0)) +
@@ -175,9 +182,11 @@ export const unaryOf = (request: PathRequest): ((entry: PoolSong, target: PathTa
 
 /**
  * The songs worth trying at one stop: those within the gate of its mood and fitting the guarded ends, the cheapest
- * first. When fewer than three are within the gate, the wider gate, then every song, marked as approximate; and every
- * song when asked, for a stop whose near songs are all taken. A song whose words are clearly down or sad is never one
- * of a calm or joyful stop, not even the last one left: see {@link SAD_WORDS}.
+ * first. At the start and in the last quarter, only songs that lead with a face picked for that end, while at least
+ * {@link PATH.fewest} do that no list has taken: no love song at an arrival of peace and power. When fewer than that
+ * are within the gate, the wider gate, then every song, marked as approximate; and every song when asked, for a stop
+ * whose near songs are all taken. A song whose words are clearly down or sad is never one of a calm or joyful stop, not
+ * even the last one left: see {@link SAD_WORDS}.
  *
  * @param request The request.
  * @param pool The pool.
@@ -186,6 +195,7 @@ export const unaryOf = (request: PathRequest): ((entry: PoolSong, target: PathTa
  * @param unary The cost of a song at a stop, from {@link unaryOf}.
  * @param limit How many to keep.
  * @param every Whether to keep every song that fits the stop, however far, and not only the nearest ones.
+ * @param taken How many songs each list has taken, any of which may lead with a face picked for an end.
  * @returns The candidates.
  */
 export const stopCandidates = (
@@ -196,6 +206,7 @@ export const stopCandidates = (
   unary: ReturnType<typeof unaryOf>,
   limit: number,
   every = false,
+  taken = 0,
 ): StopCandidate[] => {
   const first = startStay(request.feel, request.size);
   const guardEnd = Math.ceil(request.size / 4);
@@ -205,7 +216,13 @@ export const stopCandidates = (
       (stop >= first || fitsEnd(entry.song.moods, request.feel)) &&
       (stop < request.size - guardEnd || fitsEnd(entry.song.moods, request.goal)),
   );
-  const scored = (guarded.length > 0 ? guarded : open).map(({ entry, index }) => ({
+  const led = guarded.filter(
+    ({ entry }) =>
+      (stop >= first || leadsWith(entry.song.moods, request.feel)) &&
+      (stop < request.size - guardEnd || leadsWith(entry.song.moods, request.goal)),
+  );
+  const fitting = led.length >= PATH.fewest + taken ? led : guarded;
+  const scored = (fitting.length > 0 ? fitting : open).map(({ entry, index }) => ({
     index,
     mood: moodCost(entry, target),
     cost: unary(entry, target, stop),
@@ -214,7 +231,7 @@ export const stopCandidates = (
   if (!every) {
     const within = scored.filter(candidate => candidate.mood <= PATH.gate);
     const wider = scored.filter(candidate => candidate.mood <= PATH.gateRelaxed);
-    chosen = within.length >= 3 ? within : wider.length >= 3 ? wider : scored;
+    chosen = within.length >= PATH.fewest ? within : wider.length >= PATH.fewest ? wider : scored;
   }
   return chosen
     .sort((a, b) => a.cost - b.cost)

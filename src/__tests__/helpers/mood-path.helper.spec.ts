@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { PATH } from '@constants';
 import {
   arousalOf,
   energyFit,
   fitsEnd,
+  foreignLead,
   isHeavy,
+  leadsWith,
   moodDistance,
   pathStops,
   seededRandom,
@@ -16,9 +19,11 @@ import {
 import { levels } from '../_atlas';
 
 describe('Given the levels of a mood', () => {
-  it('Then each face lends half of itself to the other faces of its family', () => {
-    expect(smoothLevels(levels({ sadness: 2 }))).toEqual(levels({ sadness: 2, down: 1 }));
-    expect(smoothLevels(levels({ peace: 2 }))).toEqual(levels({ peace: 2, nostalgia: 1, tenderness: 1, elsewhere: 1 }));
+  it('Then each face lends a quarter of itself to the other faces of its family', () => {
+    expect(smoothLevels(levels({ sadness: 2 }))).toEqual(levels({ sadness: 2, down: 0.5 }));
+    expect(smoothLevels(levels({ peace: 2 }))).toEqual(
+      levels({ peace: 2, nostalgia: 0.5, tenderness: 0.5, elsewhere: 0.5 }),
+    );
     expect(smoothLevels(levels({ tension: 3 }))).toEqual(levels({ tension: 3 }));
   });
 
@@ -42,6 +47,26 @@ describe('Given the levels of a mood', () => {
     expect(isHeavy(levels({ sadness: 2, peace: 1 }))).toBe(true);
     expect(isHeavy(levels({ tension: 2 }))).toBe(true);
     expect(isHeavy(levels({ peace: 2, sadness: 1 }))).toBe(false);
+  });
+});
+
+describe('Given a song and the faces of a mood', () => {
+  const ARRIVAL = levels({ peace: 2, power: 2 });
+  const LOVE_SONG = levels({ tenderness: 2.5, power: 1.5 });
+
+  it('Then the song leads with a face of the mood when that face is its strongest, or as strong', () => {
+    expect(leadsWith(levels({ power: 2, tenderness: 1 }), ARRIVAL)).toBe(true);
+    expect(leadsWith(levels({ power: 2, tenderness: 2 }), ARRIVAL)).toBe(true);
+    expect(leadsWith(LOVE_SONG, ARRIVAL)).toBe(false);
+    expect(leadsWith(levels({ power: 2 }), levels({}))).toBe(false);
+  });
+
+  it('Then a song leads with a face its stop has not by how much that face is above the faces the stop has', () => {
+    expect(foreignLead(LOVE_SONG, ARRIVAL)).toBe(1);
+    expect(foreignLead(levels({ power: 2, tenderness: 1 }), ARRIVAL)).toBe(0);
+    // The last trace of the start is a face of the stop from the floor up.
+    expect(foreignLead(levels({ tension: 1 }), levels({ tension: PATH.faceFloor - 0.01, peace: 2 }))).toBe(1);
+    expect(foreignLead(levels({ tension: 1 }), levels({ tension: PATH.faceFloor, peace: 2 }))).toBe(0);
   });
 });
 

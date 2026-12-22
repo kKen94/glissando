@@ -205,7 +205,7 @@ describe('Given the stops of a playlist', () => {
     expect(unsure && target ? moodCost(unsure, target) : -1).toBeCloseTo(PATH.doubt * 0.6);
   });
 
-  it('Then the mood comes first: a song at its stop costs less than a surer one a fifth of the gate away', () => {
+  it('Then the mood comes first: a song at its stop costs less than a surer one a third of the gate away', () => {
     const [target] = targetsOf(request({ feel: levels({ peace: 3 }), goal: levels({ peace: 3 }) }), pool);
     const [heard] = poolOf(
       [testSong('Heard', levels({ peace: 3 }), { read: false, confidence: MOOD_CONFIDENCE.sound })],
@@ -223,7 +223,7 @@ describe('Given the stops of a playlist', () => {
     );
     const cost = (entry: typeof heard): number => (entry && target ? moodCost(entry, target) : Number.NaN);
 
-    expect(instrumental && target ? moodDistance(instrumental.smooth, target.smooth) : -1).toBeCloseTo(0.29, 2);
+    expect(instrumental && target ? moodDistance(instrumental.smooth, target.smooth) : -1).toBeCloseTo(0.24, 2);
     expect(cost(heard)).toBeLessThan(cost(instrumental));
     // Never more than taste can take off a song.
     expect(PATH.doubt * (1 - MOOD_CONFIDENCE.sound)).toBeLessThanOrEqual(PATH.taste * (TASTE.typed - TASTE.base));
@@ -243,6 +243,20 @@ describe('Given the stops of a playlist', () => {
       free({ down: 1, joy: 3 }),
       free({}),
     ]).toEqual([[true], [true], [false], [false], [false]]);
+  });
+
+  it('Then a song that leads with a face its stop has not costs more, by how much it leads', () => {
+    const arrival = request({ feel: levels({ tension: 2 }), goal: levels({ peace: 2, power: 2 }) });
+    const [power, love] = poolOf(
+      [testSong('Power', levels({ power: 2, peace: 0.5 })), testSong('Love', levels({ tenderness: 2.5, power: 1.5 }))],
+      prefs(),
+    );
+    const target = targetsOf(arrival, pool)[7] as PathTarget;
+    // The same seed gives each song the same chance, so only the mood and the lead tell them apart.
+    const extra = (entry: typeof power): number =>
+      entry === undefined ? Number.NaN : unaryOf({ ...arrival, seed: 5 })(entry, target, 7) - moodCost(entry, target);
+
+    expect(extra(love) - extra(power)).toBeCloseTo(PATH.foreign);
   });
 
   it('Then a known song costs less, more so at the ends, and a recent one costs more', () => {
@@ -279,17 +293,18 @@ describe('Given the songs worth trying at a stop', () => {
   });
 
   it('Then with few songs within the gate the wider one, then the nearest ones, marked as approximate', () => {
-    // Sadness 3 is 0 from the stop, sadness 1 with joy or wonder about 0.81, power 3 about 1.57.
+    // Sadness 3 is 0 from the stop, sadness 1 with joy or wonder 1.5 about 0.82, power 3 about 1.40.
     const few = poolOf(
       [
         testSong('Near', levels({ sadness: 3 })),
-        testSong('Wide joy', levels({ sadness: 1, joy: 1 })),
-        testSong('Wide wonder', levels({ sadness: 1, wonder: 1 })),
+        testSong('Wide joy', levels({ sadness: 1, joy: 1.5 })),
+        testSong('Wide wonder', levels({ sadness: 1, wonder: 1.5 })),
         testSong('Far', levels({ power: 3 })),
       ],
       prefs(),
     );
     const sad: PathTarget = {
+      levels: levels({ sadness: 3 }),
       smooth: smoothLevels(levels({ sadness: 3 })),
       energy: 0.3,
       step: undefined,
@@ -308,6 +323,7 @@ describe('Given the songs worth trying at a stop', () => {
   });
 
   it('Then, asked for every song, they are all the songs that fit the stop, however far, the nearest first', () => {
+    // At the start, a song that leads with another face comes once the lists may have taken those that lead with peace.
     const near = [0, 1, 2].map(variant => testSong(`Peace ${variant}`, levels({ peace: 3 })));
     const calm = request({ feel: levels({ peace: 3 }), goal: levels({ peace: 3 }) });
     const few = poolOf(
@@ -315,14 +331,36 @@ describe('Given the songs worth trying at a stop', () => {
       prefs(),
     );
     const [first] = targetsOf(calm, few);
-    const titles = (every: boolean): (string | undefined)[] =>
-      stopCandidates(calm, few, first as PathTarget, 0, unaryOf(calm), 9, every).map(
+    const titles = (every: boolean, taken = 0): (string | undefined)[] =>
+      stopCandidates(calm, few, first as PathTarget, 0, unaryOf(calm), 9, every, taken).map(
         candidate => few[candidate.index]?.song.title,
       );
 
     expect(titles(false).sort()).toEqual(['Peace 0', 'Peace 1', 'Peace 2']);
+    expect(titles(true).sort()).toEqual(['Peace 0', 'Peace 1', 'Peace 2']);
     // The sad song does not fit the start of a calm path.
-    expect(titles(true).slice(3)).toEqual(['Joy']);
+    expect(titles(true, 1).slice(3)).toEqual(['Joy']);
+  });
+
+  it('Then at the start and near the arrival they lead with a face picked for that end, while three songs do', () => {
+    const arrival = request({ feel: levels({ tension: 2 }), goal: levels({ peace: 2, power: 2 }) });
+    // A love song with power is within the gate of peace and power, and leads with tenderness.
+    const loves = [0, 1].map(variant => testSong(`Love ${variant}`, levels({ tenderness: 2.2, power: 2 })));
+    const powers = [0, 1, 2].map(variant => testSong(`Power ${variant}`, levels({ power: 2, peace: 0.5 })));
+    const titles = (songs: readonly AtlasSong[], stop: number): (string | undefined)[] => {
+      const few = poolOf(songs, prefs());
+      const target = targetsOf(arrival, few)[stop] as PathTarget;
+      return stopCandidates(arrival, few, target, stop, unaryOf(arrival), 9)
+        .map(candidate => few[candidate.index]?.song.title)
+        .sort();
+    };
+    const tense = [0, 1, 2].map(variant => testSong(`Tense ${variant}`, levels({ tension: 2 })));
+    const sadder = testSong('Sadder', levels({ sadness: 2.2, tension: 2 }));
+
+    expect(titles([...loves, ...powers], 7)).toEqual(['Power 0', 'Power 1', 'Power 2']);
+    expect(titles([...loves, ...powers.slice(1)], 7)).toEqual(['Love 0', 'Love 1', 'Power 1', 'Power 2']);
+    expect(titles([sadder, ...tense], 0)).toEqual(['Tense 0', 'Tense 1', 'Tense 2']);
+    expect(titles([sadder, ...tense.slice(1)], 0)).toEqual(['Sadder', 'Tense 1', 'Tense 2']);
   });
 
   it('Then a song whose words are clearly sad is never one of a calm or joyful stop, not even the last one', () => {
@@ -347,6 +385,7 @@ describe('Given two songs in a row', () => {
   );
   const [calm, loud] = pool;
   const target: PathTarget = {
+    levels: levels({ peace: 3 }),
     smooth: smoothLevels(levels({ peace: 3 })),
     energy: 0.1,
     step: { energy: 0, mood: 0.1 },
