@@ -6,23 +6,20 @@ import { ATLAS_TIMEOUT_MS, ATLAS_URL } from '@constants';
 import { atlasSongs, comparableName } from '@helpers';
 import type { AtlasFile, AtlasFileArtist, AtlasSong } from '@models';
 
-import { LanguageService } from './language.service';
-
 /**
- * The atlas: the songs a playlist starts from, built offline from open data with the mood of their sound and of their
- * words (`scripts/atlas`). It is a file of the page, downloaded once a visit, when a screen first needs it.
+ * The atlas: the songs a playlist starts from, built offline from open data, with what listeners feel with each
+ * (`scripts/atlas`). It is a file of the page, downloaded once a visit, when a screen first needs it.
  */
 @Injectable({ providedIn: 'root' })
 export class AtlasService {
   private readonly http = inject(HttpClient);
-  private readonly language = inject(LanguageService);
   private readonly file = signal<AtlasFile | undefined>(undefined);
   private loading: Promise<void> | undefined;
 
-  /** The songs, with the mood a person reading the page in its language can trust; none until the atlas is loaded. */
+  /** The songs; none until the atlas is loaded. */
   readonly songs = computed<readonly AtlasSong[]>(() => {
     const file = this.file();
-    return file === undefined ? [] : atlasSongs(file, this.language.current());
+    return file === undefined ? [] : atlasSongs(file);
   });
 
   private readonly artists = computed(

@@ -1,4 +1,4 @@
-import { CORRECTED_MOOD, MOODS, SAD_WORDS } from '@constants';
+import { CORRECTED_MOOD, MOODS, SAD_SONGS } from '@constants';
 import type { AtlasSong, PathRequest, PathStop } from '@models';
 
 import { songKey } from './atlas.helper';
@@ -8,8 +8,7 @@ import { isRecord } from './storage.helper';
 
 /**
  * A song as the person feels it, with the face they gave it: that face leads, and the others stay as shades. Nothing is
- * surer than what the person said, and it settles the words too: a song they call calm may take a calm stop, however
- * sad its words are.
+ * surer than what the person said: a song they call calm may take a calm stop, however sad others feel it.
  *
  * @param song The song.
  * @param face The face, by its place in {@link MOODS}.
@@ -21,7 +20,7 @@ export const correctedSong = (song: AtlasSong, face: number): AtlasSong => {
     ...song,
     moods: song.moods.map((level, other) => (other === face ? top : Math.min(level, top * CORRECTED_MOOD.shade))),
     confidence: 1,
-    sadWords: SAD_WORDS.faces.some(sad => sad === face),
+    sad: SAD_SONGS.faces.some(sad => sad === face),
   };
 };
 

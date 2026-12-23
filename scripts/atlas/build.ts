@@ -1,6 +1,7 @@
 /**
- * Builds the atlas the page downloads: songs chosen from Wikidata and the open radios of ListenBrainz, with their sound from
- * ReccoBeats and what their words say, read from LRCLIB by readers who keep only the ten levels, never the words.
+ * Builds the atlas the page downloads: songs chosen from Wikidata and the open radios of ListenBrainz, with their sound
+ * from ReccoBeats and what listeners feel with them, as readers estimate it. The readers get the words from LRCLIB, and
+ * keep only the ten levels, never the words.
  *
  * Usage: `npm run atlas -- <phase>`, with ATLAS_CACHE naming a folder outside the repository for the answers.
  * - `artists`: the famous artists the atlas starts from, the most linked in Wikidata, Italian first, each with the
@@ -9,8 +10,7 @@
  *   of the genres and the best known songs of the famous artists; then the sound and the words of the new ones and the
  *   neighbours, side by side. It can stop and start again: what it learned stays in the cache.
  * - `years`: for each chosen recording, the year of the first release MusicBrainz knows of it.
- * - `batches`: the chosen songs with a sound and words that no reader has rated yet, in groups of 50, for the readers
- *   of the words.
+ * - `batches`: the chosen songs with a sound that no reader has rated yet, in groups of 50, for the readers.
  * - `merge`: the atlas, from the cache and the readers' `ratings.json`, into `public/atlas/` and the constant that
  *   names it. It stops, writing nothing, when a file of the cache is missing or the atlas would have no songs.
  */
@@ -97,7 +97,7 @@ export const findYears = async (): Promise<void> => {
   );
 };
 
-/** Phase `batches`: the songs no reader has rated yet, in groups. */
+/** Phase `batches`: the songs no reader has rated yet, in groups, each with the file of its words when they were found. */
 export const writeBatches = (): void => {
   const unread = toRead(
     required<Chosen[]>('chosen.json'),
@@ -106,12 +106,9 @@ export const writeBatches = (): void => {
     readCache<Record<string, Rating>>('ratings.json', {}),
   );
   for (let start = 0; start < unread.length; start += BATCH) {
-    const batch = unread.slice(start, start + BATCH).map(song => ({
-      id: song.mbid,
-      title: song.title,
-      artist: song.artist,
-      year: song.year,
-      file: join(CACHE, 'lyrics', `${song.mbid}.txt`),
+    const batch = unread.slice(start, start + BATCH).map(({ words, ...song }) => ({
+      ...song,
+      file: words ? join(CACHE, 'lyrics', `${song.id}.txt`) : null,
     }));
     writeCache(join('batches', `${String(start / BATCH + 1).padStart(3, '0')}.json`), batch);
   }
@@ -150,10 +147,10 @@ export const merge = (): void => {
       '',
     ].join('\n'),
   );
-  const rated = atlas.songs.filter(song => song.m !== '').length;
+  const read = atlas.songs.filter(song => song.m !== '').length;
   const dated = input.chosen.filter(song => song.mbid in input.sound && typeof input.years[song.mbid] === 'number');
   say(
-    `atlas ${version}: ${atlas.songs.length} songs, ${rated} with their words read, ${dated.length} dated by their ` +
+    `atlas ${version}: ${atlas.songs.length} songs, ${read} rated by a reader, ${dated.length} dated by their ` +
       `first release, ${atlas.artists.length} artists, ${text.length} bytes`,
   );
 };

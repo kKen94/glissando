@@ -6,7 +6,7 @@ import type { AddedSongs } from './models/added-songs.model';
 import { RECORDINGS } from './open-data';
 
 /**
- * Takes the words of every song away from the atlas the page downloads, so each one is known by its sound alone, and
+ * Takes what listeners feel away from the atlas the page downloads, so each song is known by its sound alone, and
  * adds songs by one artist if asked, with the sound of the invented recordings of the open services. A song read by
  * nobody has its mood in doubt, more than one found live or by an artist the person plays: one of these reaches the
  * playlist whatever songs the real atlas holds, and whatever luck they have.

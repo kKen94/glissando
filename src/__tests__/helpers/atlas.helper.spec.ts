@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { MOODS, WORDS_FOREIGN, WORDS_LEVELS } from '@constants';
-import { atlasSongs, comparableName, decadeOf, liveSong, songKey, soundOfRow } from '@helpers';
+import { FELT_LEVELS, MOODS, MOOD_CONFIDENCE, SOUND_SHARE } from '@constants';
+import { atlasSongs, comparableName, decadeOf, liveSong, songKey, soundLevels, soundOfRow } from '@helpers';
 import type { AtlasFile, AtlasFileSong, OpenRecording, SoundFeatures } from '@models';
 
 const SOUND: readonly number[] = [20, 30, 40, 50, 0, 5, 0];
@@ -14,7 +14,7 @@ const row = (change: Partial<AtlasFileSong> = {}): AtlasFileSong => ({
   f: ['pop', 'polka'],
   s: ['italoDisco'],
   snd: SOUND,
-  m: '0460000000',
+  m: '1492101430',
   c: 2,
   i: 'ITB009500001',
   ...change,
@@ -56,8 +56,8 @@ describe('Given the sound of a song as the atlas keeps it', () => {
 });
 
 describe('Given the atlas file', () => {
-  it('Then each row becomes a song, its mood joining its sound and its words, as sure as the words are', () => {
-    const [song] = atlasSongs(file(row()), 'it');
+  it('Then each row becomes a song, as sure of its mood as its reader knew it', () => {
+    const [song] = atlasSongs(file(row()));
 
     expect(song).toMatchObject({
       title: 'Gli anni',
@@ -65,7 +65,9 @@ describe('Given the atlas file', () => {
       artistId: 'mbid-883',
       isrc: 'ITB009500001',
       energy: 0.3,
+      confidence: 1,
       read: true,
+      sad: false,
       families: ['pop'],
       styles: ['italoDisco'],
       decade: 1990,
@@ -73,46 +75,39 @@ describe('Given the atlas file', () => {
       origin: 'atlas',
     });
     expect(song?.moods).toHaveLength(MOODS.length);
-    expect(song?.confidence).toBe(1);
+    expect(atlasSongs(file(row({ c: 0 })))[0]?.confidence).toBeLessThan(1);
   });
 
-  it('Then its words are read in halves of a level, and a face gains as much as they give it', () => {
-    const wonder = (digits: string): number => atlasSongs(file(row({ m: digits })), 'it')[0]?.moods[6] ?? Number.NaN;
+  it('Then what listeners feel is read three digits to a level, and leads its mood', () => {
+    const [low, high] = ['0000003000', '0000006000'].map(m => atlasSongs(file(row({ m })))[0]?.moods[6] ?? Number.NaN);
 
-    expect(wonder('0000006000') - wonder('0000003000')).toBeCloseTo(1.5 * (WORDS_LEVELS[6]?.[1] ?? 0));
+    expect((high ?? 0) - (low ?? 0)).toBeCloseTo((1 - SOUND_SHARE) * (FELT_LEVELS[6]?.[1] ?? 0));
   });
 
-  it('Then words in a language the reader may not know are trusted less, and unread words not at all', () => {
-    const [italian] = atlasSongs(file(row()), 'de');
-    const [unread] = atlasSongs(file(row({ m: '', c: 0 })), 'it');
+  it('Then a song no reader estimated has the mood of its sound, and is the least sure', () => {
+    const [heard] = atlasSongs(file(row({ m: '', c: 0 })));
 
-    expect(italian?.confidence).toBeCloseTo(0.4 + 0.6 * WORDS_FOREIGN);
-    expect(unread).toMatchObject({ read: false, confidence: 0.4 });
+    expect(heard).toMatchObject({ read: false, sad: false, confidence: MOOD_CONFIDENCE.sound });
+    expect(heard?.moods).toEqual(soundLevels(soundOfRow(SOUND) as SoundFeatures));
   });
 
-  it('Then an instrumental song is surer than one whose words nobody read, and an unknown language is null', () => {
-    const [instrumental] = atlasSongs(file(row({ l: 'none', m: '', c: 0 })), 'en');
-    const [other] = atlasSongs(file(row({ l: '' })), 'en');
-
-    expect(instrumental).toMatchObject({ lyrics: 'none', confidence: 0.55 });
-    expect(other?.lyrics).toBeNull();
+  it('Then an unknown language is null, and a row with no artist or no sound is left out', () => {
+    expect(atlasSongs(file(row({ l: '' })))[0]?.lyrics).toBeNull();
+    expect(atlasSongs(file(row({ l: 'none' })))[0]?.lyrics).toBe('none');
+    expect(atlasSongs(file(row({ a: 3 }), row({ snd: [1] })))).toEqual([]);
   });
 
-  it('Then a row with no artist or no sound is left out', () => {
-    expect(atlasSongs(file(row({ a: 3 }), row({ snd: [1] })), 'en')).toEqual([]);
-  });
+  it('Then a song listeners feel as down or sad is marked', () => {
+    const sad = (m: string): boolean | undefined => atlasSongs(file(row({ m })))[0]?.sad;
 
-  it('Then words read as down or sad at 2 or more, with some confidence, mark the song in any page language', () => {
-    const sad = (m: string, c: number): boolean | undefined => atlasSongs(file(row({ m, c })), 'de')[0]?.sadWords;
-
-    expect([
-      sad('0460000000', 2),
-      sad('4000000000', 1),
-      sad('0300000000', 2),
-      sad('0400000000', 0),
-      sad('0060000000', 2),
-      sad('', 0),
-    ]).toEqual([true, true, false, false, false, false]);
+    expect(['3865111011', '6540000000', '1492101430', '0043040000', '3300000000', ''].map(sad)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });
 
@@ -145,7 +140,7 @@ describe('Given a song found while the playlist is made', () => {
       energy: 0.7,
       confidence: 0.4,
       read: false,
-      sadWords: false,
+      sad: false,
       families: ['rock'],
       decade: 1970,
       lyrics: 'it',

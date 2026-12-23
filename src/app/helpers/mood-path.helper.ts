@@ -1,13 +1,4 @@
-import {
-  AROUSAL,
-  ASKED,
-  ENERGY_OF_AROUSAL,
-  FACE_FAMILIES,
-  MOODS,
-  PATH,
-  UNPLEASANT_FACES,
-  VALENCE_SIGNS,
-} from '@constants';
+import { AROUSAL, ASKED, ENERGY_OF_AROUSAL, FACE_FAMILIES, MOODS, PATH, UNPLEASANT_FACES } from '@constants';
 import type { MoodLevels } from '@models';
 
 /**
@@ -75,8 +66,8 @@ const weighted = (levels: MoodLevels, weights: readonly number[]): number => {
  * @returns True when a face of the mood is as strong in the song as its strongest face.
  */
 export const leadsWith = (song: MoodLevels, levels: readonly number[]): boolean => {
-  const top = Math.max(...song);
-  return levels.some((level, face) => level > 0 && (song[face] as number) >= top);
+  const least = Math.max(...song) - PATH.tie;
+  return levels.some((level, face) => level > 0 && (song[face] as number) >= least);
 };
 
 /**
@@ -117,12 +108,27 @@ export const missesStop = (song: MoodLevels, stop: readonly number[]): boolean =
 };
 
 /**
- * How pleasant a mood is, from -1 to 1: the levels weighted by the sign of each face.
+ * How far the strongest pleasant face of a mood is above its strongest unpleasant one. The weaker faces do not count:
+ * almost every song has a little nostalgia and a little joy, and adding them up a song of sadness 2.7 and nostalgia 2
+ * would come out pleasant.
+ */
+const pleasantLead = (levels: MoodLevels): number => {
+  const strongest = (pleasant: boolean): number =>
+    Math.max(...levels.filter((_, face) => UNPLEASANT_FACES.includes(face) !== pleasant));
+  return strongest(true) - strongest(false);
+};
+
+/**
+ * How pleasant a mood is, from -1 to 1: how far its strongest pleasant face is above its strongest unpleasant one, as a
+ * share of its strongest face.
  *
  * @param levels The ten levels.
  * @returns The valence; 0 for no mood.
  */
-export const valenceOf = (levels: MoodLevels): number => weighted(levels, VALENCE_SIGNS);
+export const valenceOf = (levels: MoodLevels): number => {
+  const top = Math.max(...levels);
+  return top === 0 ? 0 : pleasantLead(levels) / top;
+};
 
 /**
  * How excited a mood is, from -1 to 1: the levels weighted by the arousal of each face.
@@ -145,8 +151,9 @@ export const isHeavy = (levels: MoodLevels): boolean => {
 };
 
 /**
- * Whether a song fits a stop near one end of the path: near an end that is clearly pleasant, no unpleasant song and no
- * bittersweet one, with an unpleasant face at 2 or more; near an end that is clearly unpleasant, no pleasant song.
+ * Whether a song fits a stop near one end of the path: near an end that is clearly pleasant, no song with an unpleasant
+ * face stronger than the others, nor at 2 or more; near an end that is clearly unpleasant, no song whose pleasant faces
+ * are all stronger than its unpleasant ones.
  *
  * @param song The song's levels.
  * @param end The levels of that end.
@@ -157,11 +164,8 @@ export const fitsEnd = (song: MoodLevels, end: MoodLevels): boolean => {
   if (Math.abs(wanted) < 0.3) {
     return true;
   }
-  const own = valenceOf(song);
-  if (own * wanted < 0) {
-    return false;
-  }
-  return wanted < 0 || UNPLEASANT_FACES.every(face => (song[face] as number) < 2);
+  const lead = pleasantLead(song);
+  return wanted < 0 ? lead <= PATH.tie : lead >= 0 && UNPLEASANT_FACES.every(face => (song[face] as number) < 2);
 };
 
 /**

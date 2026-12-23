@@ -291,5 +291,5 @@
   "legal.credits.title": "Sources des données",
   "legal.credits.songs": "Les morceaux et les artistes viennent de MusicBrainz et ListenBrainz (CC0) ; les genres, de MusicBrainz sous licence CC BY-NC-SA 3.0, qui vaut aussi pour la liste de morceaux de Glissando. Le son vient de ReccoBeats.",
   "legal.credits.songsLink": "Licence des données de MusicBrainz",
-  "legal.credits.moods": "Les humeurs des paroles viennent de LRCLIB : la liste n'en garde que les niveaux, jamais les mots, et la page ne télécharge ni n'affiche jamais de paroles."
+  "legal.credits.moods": "Les humeurs sont estimées par un modèle d'intelligence artificielle, qui imagine ce que ressentent les gens en écoutant chaque morceau et lit ses paroles sur LRCLIB, quand elles y sont : la liste n'en garde que les niveaux, jamais les mots, et la page ne télécharge ni n'affiche jamais de paroles."
 }

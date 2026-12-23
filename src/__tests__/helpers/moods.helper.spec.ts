@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MOODS, NEUTRAL_COLOR, NO_MOODS } from '@constants';
+import { MOODS, NEUTRAL_COLOR, NO_MOODS, PATH } from '@constants';
 import { hasMood, moodColor, shownFace, strongestFaces } from '@helpers';
 
 const levels = (picked: Readonly<Record<string, number>>): number[] => MOODS.map(mood => picked[mood.id] ?? 0);
@@ -36,6 +36,10 @@ describe('Given the levels of a mood', () => {
       expect(faceOf(torn, levels({ sadness: 1, nostalgia: 2 }))).toBe('🥹');
       expect(faceOf(torn, levels({ sadness: 2.5 }))).toBe('😢');
       expect(faceOf(torn, NO_MOODS)).toBe('😢');
+      // Nearly as strong is as strong: the sound moves a face by less than a reader can tell apart.
+      expect(faceOf(levels({ sadness: 3, nostalgia: 3 - PATH.tie / 2 }), levels({ nostalgia: 2 }))).toBe('🥹');
+      expect(faceOf(levels({ sadness: 3, nostalgia: 3 - PATH.tie / 2 }), NO_MOODS)).toBe('😢');
+      expect(faceOf(levels({ sadness: 3, nostalgia: 3 - 2 * PATH.tie }), levels({ nostalgia: 2 }))).toBe('😢');
     });
 
     it('Then a song without any face shows the face its stop is most about', () => {

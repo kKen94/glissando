@@ -110,6 +110,6 @@ export interface PathTarget {
   readonly levels: readonly number[];
   readonly energy: number;
   readonly step: { readonly energy: number; readonly mood: number } | undefined;
-  /** Whether the stop is calm or joyful without sadness: no song whose words are clearly down or sad takes it. */
+  /** Whether the stop is calm or joyful without sadness: no song listeners feel as down or sad takes it. */
   readonly sadFree: boolean;
 }

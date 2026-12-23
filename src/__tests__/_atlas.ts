@@ -8,7 +8,7 @@ import { AtlasService, DiscoveryService } from '@services';
 const FAMILIES: readonly FamilyId[] = ['pop', 'rock', 'songwriters', 'jazz'];
 
 /**
- * A song of the test atlas: read, sure of its mood, with words that are not sad, in English, from the 2000s.
+ * A song of the test atlas: sure of its mood, not a sad one, in English, from the 2000s.
  *
  * @param title Its title, which also names its artist.
  * @param moods Its ten levels.
@@ -27,7 +27,7 @@ export const testSong = (title: string, moods: readonly number[], change: Partia
     energy: 0.5 + 0.5 * arousal,
     confidence: 1,
     read: true,
-    sadWords: false,
+    sad: false,
     families: ['pop'],
     styles: [],
     decade: 2000,

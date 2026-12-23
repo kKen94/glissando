@@ -39,11 +39,11 @@ describe('Given a song whose face the person corrected', () => {
     expect(missesStop(faint.moods, levels({ peace: 3 }))).toBe(false);
   });
 
-  it('Then the face settles how sad its words are, and corrected again with the same face it does not change', () => {
-    const calm = correctedSong({ ...song, sadWords: true }, PEACE);
+  it('Then the face settles whether it is a sad song, and corrected again with the same face it does not change', () => {
+    const calm = correctedSong({ ...song, sad: true }, PEACE);
     const sad = correctedSong(song, SADNESS);
 
-    expect([calm.sadWords, sad.sadWords]).toEqual([false, true]);
+    expect([calm.sad, sad.sad]).toEqual([false, true]);
     expect(correctedSong(sad, SADNESS)).toEqual(sad);
     expect(shownFace(correctedSong(sad, PEACE).moods, levels({ sadness: 3 }))).toBe(PEACE);
   });

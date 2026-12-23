@@ -1,6 +1,6 @@
 /**
  * The choices of the script that builds the atlas, with no network: which candidates become songs, the year of each,
- * which songs the readers of the words still have to read, and the file.
+ * which songs the readers still have to rate, and the file.
  */
 import {
   AREA_LANGUAGES,
@@ -36,13 +36,14 @@ import type {
   Rating,
   SeedArtist,
   SongRecording,
+  SongToRead,
   TopRecordingRow,
   WikidataAnswer,
 } from './atlas-build.model';
 
 const CREDITS =
   'Songs and artists: MusicBrainz and ListenBrainz (CC0; genre tags CC BY-NC-SA 3.0). Sound: ReccoBeats. ' +
-  'Words read from LRCLIB by readers who kept only the levels.';
+  'Moods: estimated by a language model, which read the words on LRCLIB and kept only the levels.';
 
 /** How many artists of the atlas each artist lists as its neighbours, the closest first. */
 const NEAR_KEPT = 15;
@@ -396,29 +397,6 @@ export const yearsOf = (
   return Object.fromEntries(asked.map(mbid => [mbid, found.get(mbid) ?? null]));
 };
 
-/**
- * The songs for the readers of the words: those with a sound and words that no reader has rated yet.
- *
- * @param chosen The chosen songs.
- * @param sound Their sound, null when none was found.
- * @param lyrics What LRCLIB had for each.
- * @param ratings What the readers said, by id.
- * @returns The songs to read, in the order they were chosen.
- */
-export const toRead = (
-  chosen: readonly Chosen[],
-  sound: Readonly<Record<string, SoundFeatures | null>>,
-  lyrics: Readonly<Record<string, LyricsState>>,
-  ratings: Readonly<Record<string, Rating>>,
-): Chosen[] =>
-  chosen.filter(
-    song =>
-      sound[song.mbid] !== undefined &&
-      sound[song.mbid] !== null &&
-      lyrics[song.mbid] === 'text' &&
-      ratings[song.mbid] === undefined,
-  );
-
 /** The sound in hundredths, and the key as 0 or 1. */
 const soundRow = (sound: SoundFeatures): number[] => [
   ...[
@@ -431,6 +409,38 @@ const soundRow = (sound: SoundFeatures): number[] => [
   ].map(value => Math.round(value * 100)),
   sound.mode,
 ];
+
+/**
+ * The songs for the readers: those with a sound that no reader has rated yet, whether their words were found or not.
+ *
+ * @param chosen The chosen songs.
+ * @param sound Their sound, null when none was found.
+ * @param lyrics What LRCLIB had for each.
+ * @param ratings What the readers said, by id.
+ * @returns The songs to read, in the order they were chosen.
+ */
+export const toRead = (
+  chosen: readonly Chosen[],
+  sound: Readonly<Record<string, SoundFeatures | null>>,
+  lyrics: Readonly<Record<string, LyricsState>>,
+  ratings: Readonly<Record<string, Rating>>,
+): SongToRead[] =>
+  chosen.flatMap(song => {
+    const heard = sound[song.mbid];
+    return heard === undefined || heard === null || ratings[song.mbid] !== undefined
+      ? []
+      : [
+          {
+            id: song.mbid,
+            title: song.title,
+            artist: song.artist,
+            year: song.year,
+            genres: song.styles.length > 0 ? song.styles : song.families,
+            sound: soundRow(heard),
+            words: lyrics[song.mbid] === 'text',
+          },
+        ];
+  });
 
 /**
  * The atlas: every chosen song that has a sound, with its artists and, for each artist, the artists of the atlas that
@@ -476,8 +486,8 @@ export const assemble = (input: MergeInput, built: string): AtlasFile => {
       f: song.families,
       s: song.styles,
       snd: soundRow(input.sound[song.mbid] as SoundFeatures),
-      m: !instrumental && rating !== undefined && rating.v.length === MOODS.length ? rating.v : '',
-      c: instrumental ? 0 : (rating?.c ?? 0),
+      m: rating?.v.length === MOODS.length ? rating.v : '',
+      c: rating?.c ?? 0,
       i: song.isrcs[0] ?? '',
     };
   });

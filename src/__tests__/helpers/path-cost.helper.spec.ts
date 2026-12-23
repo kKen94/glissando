@@ -225,7 +225,7 @@ describe('Given the stops of a playlist', () => {
     expect(unsure && target ? moodCost(unsure, target) : -1).toBeCloseTo(PATH.doubt.other * 0.6);
   });
 
-  it('Then a song whose words were read wins over one nobody read, when its face is one level off and not two', () => {
+  it('Then a song a reader knew wins over one known from its sound, when its face is one level off and not two', () => {
     const [target] = targetsOf(request({ feel: levels({ peace: 3 }), goal: levels({ peace: 3 }) }), pool);
     // How much a song costs whose peace is this far from the one the stop looks for.
     const cost = (off: number, change: Partial<AtlasSong> = {}): number => {
@@ -241,7 +241,7 @@ describe('Given the stops of a playlist', () => {
     // One found live has a place among the songs that were read: it wins when they are half a level off.
     expect(found).toBeGreaterThan(cost(0));
     expect(found).toBeLessThan(cost(0.5));
-    expect(cost(0, { read: false, confidence: MOOD_CONFIDENCE.instrumental })).toBeLessThan(heard);
+    expect(cost(0, { confidence: MOOD_CONFIDENCE.felt[0] })).toBeLessThan(heard);
   });
 
   it.each([
@@ -263,7 +263,7 @@ describe('Given the stops of a playlist', () => {
     expect(poolOf([unread], prefs(liked))[0]?.doubt).toBeCloseTo(share * (1 - MOOD_CONFIDENCE.sound));
   });
 
-  it('Then a stop is free of sad words when it is calm or joyful, and its sadness under the least one picks', () => {
+  it('Then a stop is free of sad songs when it is calm or joyful, and its sadness under the least one picks', () => {
     const glide = targetsOf(request({ feel: levels({ sadness: 3 }), goal: levels({ joy: 3 }), size: 7 }), pool);
     const free = (feel: Record<string, number>): boolean[] =>
       targetsOf(request({ feel: levels(feel), goal: levels(feel), size: 1 }), pool).map(target => target.sadFree);
@@ -381,7 +381,7 @@ describe('Given the songs worth trying at a stop', () => {
   it('Then at the start and near the arrival they lead with a face picked for that end, while three songs do', () => {
     const arrival = request({ feel: levels({ tension: 2 }), goal: levels({ peace: 2, power: 2 }) });
     // A love song with power is within the wider gate of peace and power, and leads with tenderness.
-    const loves = [0, 1].map(variant => testSong(`Love ${variant}`, levels({ tenderness: 2.2, power: 2 })));
+    const loves = [0, 1].map(variant => testSong(`Love ${variant}`, levels({ tenderness: 2.4, power: 2 })));
     const powers = [0, 1, 2].map(variant => testSong(`Power ${variant}`, levels({ power: 2, peace: 0.5 })));
     const titles = (songs: readonly AtlasSong[], stop: number): (string | undefined)[] => {
       const few = poolOf(songs, prefs());
@@ -391,7 +391,7 @@ describe('Given the songs worth trying at a stop', () => {
         .sort();
     };
     const tense = [0, 1, 2].map(variant => testSong(`Tense ${variant}`, levels({ tension: 2 })));
-    const sadder = testSong('Sadder', levels({ sadness: 2.2, tension: 2 }));
+    const sadder = testSong('Sadder', levels({ sadness: 2.4, tension: 2 }));
 
     expect(titles([...loves, ...powers], 7)).toEqual(['Power 0', 'Power 1', 'Power 2']);
     expect(titles([...loves, ...powers.slice(1)], 7)).toEqual(['Love 0', 'Love 1', 'Power 1', 'Power 2']);
@@ -400,7 +400,7 @@ describe('Given the songs worth trying at a stop', () => {
   });
 
   it('Then where two faces share an end, a song with one of them is near enough, and both faces are there', () => {
-    // Strong songs are about 0.32 from peace and power, and calm ones about 0.79: beyond the gate, within the wider one.
+    // Strong songs are about 0.42 from peace and power, and calm ones about 0.79: beyond the gate, within the wider one.
     const calm = levels({ peace: 1.5, tenderness: 1.4, nostalgia: 1.4 });
     const both = poolOf(
       [
@@ -410,7 +410,7 @@ describe('Given the songs worth trying at a stop', () => {
       ],
       prefs(),
     );
-    const asked = request({ feel: levels({ tension: 2 }), goal: levels({ peace: 2, power: 2 }) });
+    const asked = request({ feel: levels({ tension: 2 }), goal: levels({ peace: 3, power: 3 }) });
     const last = targetsOf(asked, both)[7] as PathTarget;
     const tried = stopCandidates(asked, both, last, 7, unaryOf(asked), 4).map(({ index }) => both[index]?.song.title);
 
@@ -422,16 +422,16 @@ describe('Given the songs worth trying at a stop', () => {
     expect(tried).toHaveLength(4);
   });
 
-  it('Then a song whose words are clearly sad is never one of a calm or joyful stop, not even the last one', () => {
+  it('Then a song listeners feel as sad is never one of a calm or joyful stop, not even the last one', () => {
     const joyful = request({ feel: levels({ joy: 3 }), goal: levels({ joy: 3 }) });
-    const gliAnni = poolOf([testSong('Gli anni', levels({ joy: 3 }), { sadWords: true })], prefs());
-    const [stop] = targetsOf(joyful, gliAnni);
+    const someone = poolOf([testSong('Someone Like You', levels({ joy: 3 }), { sad: true })], prefs());
+    const [stop] = targetsOf(joyful, someone);
     const torn = request({ feel: levels({ sadness: 2, joy: 2 }), goal: levels({ sadness: 2, joy: 2 }) });
 
     expect(stop?.sadFree).toBe(true);
-    expect(stopCandidates(joyful, gliAnni, stop as PathTarget, 3, unaryOf(joyful), 9)).toEqual([]);
-    expect(stopCandidates(joyful, gliAnni, stop as PathTarget, 3, unaryOf(joyful), 9, true)).toEqual([]);
-    expect(stopCandidates(torn, gliAnni, targetsOf(torn, gliAnni)[3] as PathTarget, 3, unaryOf(torn), 9)).toHaveLength(
+    expect(stopCandidates(joyful, someone, stop as PathTarget, 3, unaryOf(joyful), 9)).toEqual([]);
+    expect(stopCandidates(joyful, someone, stop as PathTarget, 3, unaryOf(joyful), 9, true)).toEqual([]);
+    expect(stopCandidates(torn, someone, targetsOf(torn, someone)[3] as PathTarget, 3, unaryOf(torn), 9)).toHaveLength(
       1,
     );
   });

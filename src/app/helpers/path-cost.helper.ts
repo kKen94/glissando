@@ -1,4 +1,4 @@
-import { MIN_ARTIST_TEXT, PATH, POOL_MIN, SAD_WORDS, STYLE_KEY_PREFIX, TASTE } from '@constants';
+import { MIN_ARTIST_TEXT, PATH, POOL_MIN, SAD_SONGS, STYLE_KEY_PREFIX, TASTE } from '@constants';
 import type {
   AtlasSong,
   GenreChoice,
@@ -162,9 +162,9 @@ export const poolOf = (songs: readonly AtlasSong[], preferences: PathPreferences
   });
 };
 
-/** Whether a stop is calm or joyful without sadness: pleasant, its down and sadness under {@link SAD_WORDS}. */
+/** Whether a stop is calm or joyful without sadness: pleasant, its down and sadness under {@link SAD_SONGS}. */
 const isSadFree = (levels: MoodLevels): boolean =>
-  valenceOf(levels) > 0 && SAD_WORDS.faces.every(face => (levels[face] as number) < SAD_WORDS.stopSadness);
+  valenceOf(levels) > 0 && SAD_SONGS.faces.every(face => (levels[face] as number) < SAD_SONGS.stopSadness);
 
 /** The stops of a request, with their energy from the songs of the pool. */
 export const targetsOf = (request: PathRequest, pool: readonly PoolSong[]): PathTarget[] => {
@@ -218,8 +218,8 @@ export const unaryOf = (request: PathRequest): ((entry: PoolSong, target: PathTa
  * {@link PATH.fewest} do that no list has taken: no love song at an arrival of peace and power. An end where several
  * faces were picked has the wider gate, as a song with one of them is far from the others, and tries them by turns. When
  * too few songs are within the gate, the wider gate, then every song; and every song when asked, for a stop whose near
- * songs are all taken. A song that misses the stop is marked as approximate: see {@link missesStop}. A song whose words are clearly
- * down or sad is never one of a calm or joyful stop, not even the last one left: see {@link SAD_WORDS}.
+ * songs are all taken. A song that misses the stop is marked as approximate: see {@link missesStop}. A song listeners
+ * feel as sad is never one of a calm or joyful stop, not even the last one left: see {@link SAD_SONGS}.
  *
  * @param request The request.
  * @param pool The pool.
@@ -244,7 +244,7 @@ export const stopCandidates = (
   const first = startStay(request.feel, request.size);
   const guardEnd = Math.ceil(request.size / 4);
   const shared = sharedFaces(request, stop);
-  const open = pool.flatMap((entry, index) => (target.sadFree && entry.song.sadWords ? [] : [{ entry, index }]));
+  const open = pool.flatMap((entry, index) => (target.sadFree && entry.song.sad ? [] : [{ entry, index }]));
   const guarded = open.filter(
     ({ entry }) =>
       (stop >= first || fitsEnd(entry.song.moods, request.feel)) &&

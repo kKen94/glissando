@@ -291,5 +291,5 @@
   "legal.credits.title": "Fonti dei dati",
   "legal.credits.songs": "Canzoni e artisti vengono da MusicBrainz e ListenBrainz (CC0); i generi da MusicBrainz, con licenza CC BY-NC-SA 3.0, che vale anche per l'elenco di canzoni di Glissando. Il suono viene da ReccoBeats.",
   "legal.credits.songsLink": "Licenza dei dati di MusicBrainz",
-  "legal.credits.moods": "Gli stati d'animo dei testi vengono da LRCLIB: l'elenco ne conserva solo i livelli, mai le parole, e la pagina non scarica né mostra testi."
+  "legal.credits.moods": "Gli stati d'animo li stima un'intelligenza artificiale, che immagina che cosa prova chi ascolta ogni canzone e ne legge il testo su LRCLIB, quando c'è: l'elenco conserva solo i livelli, mai le parole, e la pagina non scarica né mostra testi."
 }

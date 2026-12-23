@@ -1,4 +1,4 @@
-import { MOODS, NEUTRAL_COLOR, NO_MOODS, TOP_LEVEL } from '@constants';
+import { MOODS, NEUTRAL_COLOR, NO_MOODS, PATH, TOP_LEVEL } from '@constants';
 import type { MoodLevels } from '@models';
 
 /**
@@ -33,9 +33,10 @@ export const strongestFaces = (levels: MoodLevels, count = 2): string =>
  * @returns The place of the face in {@link MOODS}; for a song with no level above 0, the face its stop is most about.
  */
 export const shownFace = (song: MoodLevels, stop: readonly number[]): number =>
-  MOODS.map((_, face) => ({ face, own: song[face] ?? 0, stop: stop[face] ?? 0 })).reduce((best, next) =>
-    next.own > best.own || (next.own === best.own && next.stop > best.stop) ? next : best,
-  ).face;
+  MOODS.map((_, face) => ({ face, own: song[face] ?? 0, stop: stop[face] ?? 0 }))
+    .filter(({ own }) => own >= Math.max(...song) - PATH.tie)
+    .reduce((best, next) => (next.stop > best.stop || (next.stop === best.stop && next.own > best.own) ? next : best))
+    .face;
 
 /**
  * The color of a mood: the colors of its faces, mixed by their levels.

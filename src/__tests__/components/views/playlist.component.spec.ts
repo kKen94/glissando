@@ -602,13 +602,13 @@ describe('Given the screen of the playlist', () => {
       );
     });
 
-    it('Then a song whose words nobody read says its mood comes from the sound, and a far one that it is the nearest', async () => {
+    it('Then a song found live says its mood comes from the sound, and a far one that it is the nearest', async () => {
       expect.assertions(2);
 
       const atlas = new FakeAtlas();
       atlas.songs.set([
         testSong('Sad', levels({ sadness: 3 }), { read: false }),
-        testSong('Loud', levels({ power: 3 }), { read: false, lyrics: 'none' }),
+        testSong('Loud', levels({ power: 3 })),
       ]);
       const { page } = await playlistScreen(undefined, false, undefined, atlas);
 

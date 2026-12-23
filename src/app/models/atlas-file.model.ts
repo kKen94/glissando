@@ -1,6 +1,6 @@
 /**
  * The atlas as the page downloads it: the songs, built offline from open data by `scripts/atlas`, with the numbers of
- * their sound and of their words. Short keys keep the file small; `AtlasSong` is the song the page works with.
+ * their sound and of what listeners feel. Short keys keep the file small; `AtlasSong` is the song the page works with.
  */
 export interface AtlasFile {
   readonly version: string;
@@ -36,11 +36,11 @@ export interface AtlasFileSong {
   /** Sound: valence, energy, danceability, acousticness, instrumentalness, speechiness and mode, in hundredths. */
   readonly snd: readonly number[];
   /**
-   * What the words say: ten digits from 0 to 6, the levels in halves (5 is 2.5), in the order of MOODS; '' when nobody
-   * read them.
+   * How strongly listeners feel each face, as a reader estimated: ten digits from 0 to 9, three to a level, in the order
+   * of MOODS; '' when nobody did.
    */
   readonly m: string;
-  /** How sure the reading of the words is: 0, 1 or 2. */
+  /** How well that reader knew the song: 0 not at all, 1 its artist or its style, 2 the recording. */
   readonly c: number;
   /** Its international code; '' when unknown. */
   readonly i: string;

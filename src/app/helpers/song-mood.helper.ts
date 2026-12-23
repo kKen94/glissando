@@ -1,13 +1,13 @@
 import {
+  FELT_LEVELS,
   MOOD_CONFIDENCE,
+  SAD_SONGS,
   SOUND_FEATURES,
   SOUND_LEVELS,
+  SOUND_SHARE,
   TOP_LEVEL,
-  WORDS_FOREIGN,
-  WORDS_LEVELS,
-  WORDS_TRUST,
 } from '@constants';
-import type { Language, Lyrics, MoodLevels, SoundFeatures } from '@models';
+import type { MoodLevels, SoundFeatures } from '@models';
 
 const onScale = (level: number): number => Math.min(TOP_LEVEL, Math.max(0, level));
 
@@ -23,49 +23,40 @@ export const soundLevels = (sound: SoundFeatures): number[] =>
   );
 
 /**
- * How much the reading of the words can be trusted, from 0 to 1: how sure the reader was, and whether the person reads
- * the language of the words.
- *
- * @param confidence How sure the reader was: 0 not at all, 1 fairly, 2 sure.
- * @param lyrics The language of the words.
- * @param language The language of the page.
- * @returns The trust.
- */
-export const wordsTrust = (confidence: number, lyrics: Lyrics | null, language: Language): number =>
-  (WORDS_TRUST[confidence] ?? 0) * (lyrics === language || lyrics === 'en' ? 1 : WORDS_FOREIGN);
-
-/**
- * The mood of a song from its sound and its words: from the sound alone toward what the two say together, see
- * {@link WORDS_LEVELS}, as far as the words are trusted.
+ * The mood of a song: what listeners feel with it, see {@link FELT_LEVELS}, and a little of what its sound says, see
+ * {@link SOUND_SHARE}.
  *
  * @param sound The features of the sound.
- * @param words The levels the words express, or null when nobody read them.
- * @param trust How much the words can be trusted, from 0 to 1.
+ * @param felt How strongly listeners feel each face, from 0 to 3, or null when nobody estimated it.
  * @returns A level per face, from 0 to 3.
  */
-export const songLevels = (sound: SoundFeatures, words: MoodLevels | null, trust: number): number[] => {
+export const songLevels = (sound: SoundFeatures, felt: MoodLevels | null): number[] => {
   const heard = soundLevels(sound);
-  if (words === null) {
-    return heard;
-  }
-  return WORDS_LEVELS.map(([start, own, valence, energy], face) => {
-    // The three lists have a level for each face, so the place of one is the place of the others.
-    const said = onScale(start + own * (words[face] as number) + valence * sound.valence + energy * sound.energy);
-    return (heard[face] as number) + trust * (said - (heard[face] as number));
-  });
+  return felt === null
+    ? heard
+    : FELT_LEVELS.map(
+        ([start, each], face) =>
+          SOUND_SHARE * (heard[face] as number) + (1 - SOUND_SHARE) * onScale(start + each * (felt[face] as number)),
+      );
 };
 
 /**
- * How sure the mood of a song is, from 0 to 1: the sound alone is the least sure, music with no words a little more, and
- * read words add as much as they are trusted.
+ * Whether listeners feel a song as sad: see {@link SAD_SONGS}.
  *
- * @param trust The trust in the words, 0 when nobody read them.
- * @param instrumental Whether the song has no words.
+ * @param felt How strongly they feel each face, from 0 to 3.
+ * @returns True when they do.
+ */
+export const isSadSong = (felt: MoodLevels): boolean => {
+  const strongest = (faces: readonly number[]): number => Math.max(...faces.map(face => felt[face] as number));
+  const sadness = strongest(SAD_SONGS.faces);
+  return sadness >= SAD_SONGS.level && sadness >= strongest(SAD_SONGS.against);
+};
+
+/**
+ * How sure the mood of a song is, from 0 to 1: see {@link MOOD_CONFIDENCE}.
+ *
+ * @param known How well the reader who estimated it knew the song, from 0 to 2, or null when nobody did.
  * @returns The confidence.
  */
-export const moodConfidence = (trust: number, instrumental: boolean): number => {
-  if (instrumental) {
-    return MOOD_CONFIDENCE.instrumental;
-  }
-  return trust === 0 ? MOOD_CONFIDENCE.sound : MOOD_CONFIDENCE.read + (1 - MOOD_CONFIDENCE.read) * trust;
-};
+export const moodConfidence = (known: number | null): number =>
+  known === null ? MOOD_CONFIDENCE.sound : (MOOD_CONFIDENCE.felt[known] ?? MOOD_CONFIDENCE.sound);

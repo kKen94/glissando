@@ -291,5 +291,5 @@
   "legal.credits.title": "Data sources",
   "legal.credits.songs": "Songs and artists come from MusicBrainz and ListenBrainz (CC0); genres come from MusicBrainz under the CC BY-NC-SA 3.0 licence, which also covers Glissando's list of songs. The sound comes from ReccoBeats.",
   "legal.credits.songsLink": "MusicBrainz data licence",
-  "legal.credits.moods": "The moods of the lyrics come from LRCLIB: the list keeps only their levels, never the words, and the page never downloads or shows lyrics."
+  "legal.credits.moods": "The moods are estimated by an AI model, which imagines what people feel when they hear each song and reads its lyrics on LRCLIB, when they are there: the list keeps only the levels, never the words, and the page never downloads or shows lyrics."
 }

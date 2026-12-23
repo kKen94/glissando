@@ -64,7 +64,7 @@ describe('Given the songs chosen for the atlas', () => {
     expect(assemble(input(songs), '2026-12-15').songs.map(row => row.t)).toEqual(['Song m1']);
   });
 
-  it('Then a song whose words a reader found to be about suicide or self-harm is left out', () => {
+  it('Then a song a reader found to have suicide or self-harm at its centre is left out', () => {
     const songs = [chosen('m1'), chosen('m2'), chosen('m3')];
     const ratings = {
       m1: { v: '0000000000', c: 2, l: 'en', harm: false },
@@ -187,8 +187,8 @@ describe('Given the dates MusicBrainz gives', () => {
   });
 });
 
-describe('Given the songs to give the readers of the words', () => {
-  it('Then they are the songs with a sound and words that no reader has rated yet, in the order chosen', () => {
+describe('Given the songs to give the readers', () => {
+  it('Then they are the songs with a sound that no reader has rated yet, in the order chosen', () => {
     const songs = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'].map(mbid => chosen(mbid));
 
     expect(
@@ -197,8 +197,29 @@ describe('Given the songs to give the readers of the words', () => {
         { m1: SOUND, m2: SOUND, m3: null, m5: SOUND, m6: SOUND },
         { m1: 'text', m2: 'text', m3: 'text', m4: 'text', m5: 'instrumental', m6: 'text' },
         { m1: RATED },
-      ).map(song => song.mbid),
-    ).toEqual(['m2', 'm6']);
+      ).map(({ id, words }) => [id, words]),
+    ).toEqual([
+      ['m2', true],
+      ['m5', false],
+      ['m6', true],
+    ]);
+  });
+
+  it('Then each comes with what its reader needs: its genres, or its families without any, and its sound', () => {
+    const songs = [chosen('m1', { styles: ['italoDisco'] }), chosen('m2')];
+
+    expect(toRead(songs, { m1: SOUND, m2: SOUND }, { m1: 'text' }, {})).toEqual([
+      {
+        id: 'm1',
+        title: 'Song m1',
+        artist: 'Lucio Dalla',
+        year: 1986,
+        genres: ['italoDisco'],
+        sound: [20, 30, 40, 50, 0, 5, 1],
+        words: true,
+      },
+      expect.objectContaining({ id: 'm2', genres: ['songwriters'], words: false }),
+    ]);
   });
 });
 

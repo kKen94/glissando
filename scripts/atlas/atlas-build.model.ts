@@ -118,15 +118,32 @@ export interface SeedArtist {
 /** What LRCLIB had for a song: its words, saved in a file of the cache; no words; or nothing found. */
 export type LyricsState = 'text' | 'instrumental' | 'missing';
 
-/** What a reader of the words said of one song: the ten levels as digits, how sure, and the language. */
+/** A song for the readers: what they need to estimate what listeners feel with it. */
+export interface SongToRead {
+  readonly id: string;
+  readonly title: string;
+  readonly artist: string;
+  readonly year: number | null;
+  /** Its genres, or its families when it has none. */
+  readonly genres: readonly string[];
+  /** As the atlas keeps it: valence, energy, danceability, acousticness, instrumentalness, speechiness and mode. */
+  readonly sound: readonly number[];
+  /** Whether its words were found. */
+  readonly words: boolean;
+}
+
+/**
+ * What a reader said of one song: how strongly thirty listeners who understand its language would feel each face, how
+ * well the reader knew it, and the language it is sung in.
+ */
 export interface Rating {
-  /** Ten digits from 0 to 6, the levels in halves (5 is 2.5), in the order of MOODS. */
+  /** Ten digits from 0 to 9, three to a level, in the order of MOODS. */
   readonly v: string;
-  /** 0, 1 or 2. */
+  /** 0 not at all, 1 its artist or its style, 2 the recording. */
   readonly c: number;
-  /** The language of the words: it, en, es, fr, de, or another two-letter code. */
+  /** it, en, es, fr, de, or another two-letter code; `none` for a song nobody sings. */
   readonly l: string;
-  /** Whether a reader found suicide or self-harm at the centre of the words: such a song stays out of the atlas. */
+  /** Whether suicide or self-harm is at the centre of the song: such a song stays out of the atlas. */
   readonly harm?: boolean;
 }
 

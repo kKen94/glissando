@@ -90,8 +90,8 @@ export const ALTERNATE_VERSION_WORDS = [
 ] as const;
 
 /**
- * The language a song's words are likely in, from the country of its artist, while nobody has read them: an
- * assumption, as an Italian band may sing in English. The reading of the words replaces it.
+ * The language a song's words are likely in, from the country of its artist, while no reader has said it: an
+ * assumption, as an Italian band may sing in English.
  */
 export const AREA_LANGUAGES: Readonly<Record<string, Lyrics>> = {
   Italy: 'it',

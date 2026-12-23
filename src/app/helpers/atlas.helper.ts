@@ -1,9 +1,9 @@
-import { AREA_LANGUAGES, MOODS, SAD_WORDS, SOUND_FEATURES, WORDS_DIGITS_PER_LEVEL } from '@constants';
-import type { AtlasFile, AtlasSong, Decade, FamilyId, Language, OpenRecording, SoundFeatures } from '@models';
+import { AREA_LANGUAGES, FELT_PER_LEVEL, MOODS, SOUND_FEATURES } from '@constants';
+import type { AtlasFile, AtlasSong, Decade, FamilyId, OpenRecording, SoundFeatures } from '@models';
 
 import { isDecade, isLyrics } from './details.helper';
 import { isFamilyId } from './genres.helper';
-import { moodConfidence, songLevels, soundLevels, wordsTrust } from './song-mood.helper';
+import { isSadSong, moodConfidence, songLevels, soundLevels } from './song-mood.helper';
 
 /**
  * The decade of a year, or null when the page does not offer it.
@@ -40,51 +40,42 @@ export const soundOfRow = (row: readonly number[]): SoundFeatures | null => {
 };
 
 /**
- * The songs of the atlas, with the mood of each from its sound and from its words, as much as a person reading the
- * page in this language can trust them, and whether its words are clearly down or sad ({@link SAD_WORDS}).
+ * The songs of the atlas, with the mood of each from what listeners feel with it and from its sound.
  *
  * @param file The atlas.
- * @param language The language of the page.
  * @returns The songs; a row with no artist or no sound is left out.
  */
-export const atlasSongs = (file: AtlasFile, language: Language): AtlasSong[] =>
+export const atlasSongs = (file: AtlasFile): AtlasSong[] =>
   file.songs.flatMap(row => {
     const artist = file.artists[row.a];
     const sound = soundOfRow(row.snd);
     if (artist === undefined || sound === null) {
       return [];
     }
-    const lyrics = isLyrics(row.l) ? row.l : null;
-    const words =
-      row.m.length === MOODS.length ? [...row.m].map(digit => Number(digit) / WORDS_DIGITS_PER_LEVEL) : null;
-    const trust = words === null ? 0 : wordsTrust(row.c, lyrics, language);
+    const felt = row.m.length === MOODS.length ? [...row.m].map(digit => Number(digit) / FELT_PER_LEVEL) : null;
     return [
       {
         title: row.t,
         artist: artist.n,
         artistId: artist.id,
         isrc: row.i,
-        moods: songLevels(sound, words, trust),
+        moods: songLevels(sound, felt),
         energy: sound.energy,
-        confidence: moodConfidence(trust, lyrics === 'none'),
-        read: words !== null,
-        // Whatever language the page is in: the words are as sad when the person does not follow them.
-        sadWords:
-          words !== null &&
-          row.c >= SAD_WORDS.confidence &&
-          SAD_WORDS.faces.some(face => (words[face] as number) >= SAD_WORDS.level),
+        confidence: moodConfidence(felt === null ? null : row.c),
+        read: felt !== null,
+        sad: felt !== null && isSadSong(felt),
         families: row.f.filter(isFamilyId),
         styles: row.s,
         decade: decadeOf(row.y),
-        lyrics,
+        lyrics: isLyrics(row.l) ? row.l : null,
         origin: 'atlas' as const,
       },
     ];
   });
 
 /**
- * A song found while the playlist is made: nobody read its words, so its mood comes from its sound alone, and the
- * language of its words is guessed from the artist's country.
+ * A song found while the playlist is made: nobody estimated what listeners feel with it, so its mood comes from its
+ * sound alone, and the language of its words is guessed from the artist's country.
  *
  * @param recording The recording.
  * @param sound Its sound.
@@ -104,9 +95,9 @@ export const liveSong = (
   isrc: recording.isrcs[0] ?? '',
   moods: soundLevels(sound),
   energy: sound.energy,
-  confidence: moodConfidence(0, false),
+  confidence: moodConfidence(null),
   read: false,
-  sadWords: false,
+  sad: false,
   families,
   styles,
   decade: decadeOf(recording.year),

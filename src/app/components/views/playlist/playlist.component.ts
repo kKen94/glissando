@@ -114,9 +114,7 @@ export class PlaylistComponent {
       .map(planned =>
         [
           planned.familiar === undefined ? undefined : this.language.text(FAMILIARITY_TEXTS[planned.familiar]),
-          planned.song.read || planned.song.lyrics === 'none' || planned.corrected
-            ? undefined
-            : this.language.text('playlist.soundOnly'),
+          planned.song.read || planned.corrected ? undefined : this.language.text('playlist.soundOnly'),
           planned.approximate ? this.language.text('playlist.approximate') : undefined,
           planned.track === null ? this.language.text('playlist.missing') : undefined,
         ]

@@ -10,7 +10,7 @@ describe('Given a song read back from the browser', () => {
       origin: 'live',
       isrc: 'USSM19100001',
       styles: ['grunge'],
-      sadWords: true,
+      sad: true,
     });
 
     expect(storedSong(JSON.parse(JSON.stringify(song)))).toEqual(song);
@@ -38,7 +38,7 @@ describe('Given a song read back from the browser', () => {
       energy: 0.5,
       confidence: 1,
       read: false,
-      sadWords: false,
+      sad: false,
       families: ['rock'],
       styles: [],
       decade: null,

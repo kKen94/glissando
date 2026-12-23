@@ -24,7 +24,7 @@ export const storedSong = (value: unknown): AtlasSong | undefined => {
   if (!isRecord(value)) {
     return undefined;
   }
-  const { title, artist, artistId, isrc, moods, energy, confidence, read, sadWords, decade, lyrics, origin } = value;
+  const { title, artist, artistId, isrc, moods, energy, confidence, read, sad, decade, lyrics, origin } = value;
   const levels =
     isList(moods) &&
     moods.length === MOODS.length &&
@@ -49,7 +49,7 @@ export const storedSong = (value: unknown): AtlasSong | undefined => {
     energy,
     confidence,
     read: read === true,
-    sadWords: sadWords === true,
+    sad: sad === true,
     families: stringsOf(value['families']).filter(isFamilyId),
     styles: stringsOf(value['styles']),
     decade: isDecade(decade) ? decade : null,

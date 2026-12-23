@@ -1,4 +1,4 @@
-import type { SoundLine, WordsLine } from '@models';
+import type { FeltLine, SoundLine } from '@models';
 
 /** The features of the sound, in the order the atlas keeps them. */
 export const SOUND_FEATURES = [
@@ -12,65 +12,56 @@ export const SOUND_FEATURES = [
 ] as const;
 
 /**
- * The level of each face, in the order of MOODS, in a song whose words were read: a start, then what it gains for each
- * level the words give the same face, for the valence of the sound and for its energy. A cheerful sound raises joy and
- * lowers sadness, a loud one raises power and tension and lowers the calm faces. "Gli anni" by 883 sounds cheerful,
- * valence 0.61 and energy 0.86, and comes out nostalgic for its words.
- *
- * Learned on 23 December 2026 from 534 well-known songs, each given one to four faces from memory before looking at its
- * levels, with the few songs of the rare faces counting more. Tried on artists it had not learned from, the strongest
- * face was one of the song's 87% of the times; with one weight for the words of every face, 81%.
- */
-export const WORDS_LEVELS: readonly WordsLine[] = [
-  [0.47, 0.71, -0.53, -0.99],
-  [0.96, 0.67, -0.84, -0.66],
-  [0.87, 0.63, -0.24, -0.66],
-  [0.62, 0.68, -0.75, -0.94],
-  [0.34, 0.6, 0.5, -0.79],
-  [0.18, 0.52, 0.31, -0.47],
-  [0.41, 0.44, -0.45, -0.08],
-  [-0.6, 0.59, 1.46, 0.36],
-  [-0.53, 0.49, -0.02, 1.67],
-  [-0.44, 0.58, -0.35, 1.05],
-];
-
-/**
  * The level of each face, in the order of MOODS, from the sound alone: a start, then a number for each of
- * {@link SOUND_FEATURES}. Learned the same way from 785 songs, 251 of them with no words or with words nobody read. On
- * those the strongest face was right 59% of the times, against 42% for a formula taken from the research on sound and
- * mood: the sound alone says much less than the words.
+ * {@link SOUND_FEATURES}. Fitted by least squares on what listeners feel with the 3,519 songs of the atlas, then put on
+ * the scale of {@link FELT_LEVELS}.
  */
 export const SOUND_LEVELS: readonly SoundLine[] = [
-  [1.4, -0.75, -0.87, -0.08, -0.54, -0.61, -0.45, -0.1],
-  [1.94, -1.09, -0.73, 0.2, -0.25, -0.81, -1.32, -0.1],
-  [1.08, -0.1, -0.71, -0.01, 0.16, -0.27, -0.99, 0.07],
-  [1.36, -0.93, -0.61, 0.27, 0.16, -0.98, -1.19, 0.14],
-  [0.85, -0.07, -1.47, 0.67, 0.01, 0.6, -0.12, 0.06],
-  [1.67, -0.52, -1, -0.65, -0.45, 0.6, 0.1, -0.21],
-  [0.59, -0.39, 0.27, -0.64, -0.02, 0.24, -0.51, 0.13],
-  [-1.29, 2.21, 0.37, 0.9, 0.53, 0.01, 1.2, 0.25],
-  [0.18, -0.02, 1.66, -0.36, -0.17, 0.01, 0.86, -0.09],
-  [0.65, -0.67, 1.29, -0.56, -0.21, 0.44, 0.72, -0.27],
+  [1, -0.55, -0.19, -0.25, -0.11, -0.15, -0.14, -0.08],
+  [1.64, -0.72, -0.58, -0.38, 0.09, -0.51, -0.8, -0.07],
+  [1.56, 0, -0.72, -0.24, 0.26, -0.42, -1.37, 0.04],
+  [1.32, -0.17, -0.73, -0.14, 0.36, -0.65, -1.18, 0.06],
+  [1.29, -0.16, -1.14, 0, 0.22, 0.27, -0.49, 0.03],
+  [1.38, -0.47, -0.37, -0.67, 0.02, 0.2, -0.59, -0.01],
+  [0.92, -0.03, -0.17, -0.5, 0.08, 0.12, -0.57, 0.03],
+  [-0.69, 1.61, 0.71, 0.89, 0.03, 0.09, 0.22, 0.09],
+  [0.28, -0.14, 1.51, -0.47, -0.38, 0.06, 0.62, 0],
+  [0.7, -0.69, 0.89, -0.58, -0.32, 0.28, 1.01, -0.11],
+];
+
+/** The atlas writes how strongly listeners feel each face from 0 to 9, three to a level: 6, most feel it clearly, is 2. */
+export const FELT_PER_LEVEL = 3;
+
+/**
+ * The level of each face, in the order of MOODS, from how strongly listeners feel it: a start, then a number for each
+ * level felt. A song gives joy more easily than wonder, so each face goes a quarter of the way to a scale of its own,
+ * from the mean and the spread it has in the atlas. Without that a list toward down or wonder ended on songs that lead
+ * with another face; all the way, a song took the face it has more than other songs, not the one people feel most.
+ */
+export const FELT_LEVELS: readonly FeltLine[] = [
+  [0.06, 1.13],
+  [0.03, 0.99],
+  [-0.1, 1.01],
+  [0.01, 0.98],
+  [0.01, 1.01],
+  [0.01, 1.05],
+  [-0.02, 1.11],
+  [0, 0.9],
+  [-0.01, 0.96],
+  [0.06, 0.98],
 ];
 
 /**
- * How much the words count, from the sound alone at 0 to {@link WORDS_LEVELS} at 1, by how sure the reader was: not at
- * all, fairly, sure. Even a fairly sure reading was right 81% of the times, where the sound alone was at 64%.
+ * How much of the mood of a song of the atlas comes from its sound, and the rest from what listeners feel with it. The
+ * sound tells apart songs with the same digits, and corrects the reader a little: with a fifth of it, fewer songs lead
+ * with the face opposite to the one people feel, 5% against 7%. With more, fewer lead with a right one: of 785 well-known
+ * songs, 88% without it, 86% with a fifth, 83% with three tenths.
  */
-export const WORDS_TRUST = [0.5, 0.9, 1] as const;
+export const SOUND_SHARE = 0.2;
 
 /**
- * How much of that is left when the words are neither in the language of the page nor in English: they reach the person
- * a little less. A choice, not a measure: the songs were judged knowing what their words say.
+ * How sure a mood is, from 0 to 1: from the sound alone, and from what listeners feel, by how well the reader who
+ * estimated it knew the song: not at all, only its artist or its style, the recording itself. On 320 songs
+ * of a study, the first face was right for 77% of the recordings the reader knew and for 73% of the others.
  */
-export const WORDS_FOREIGN = 0.8;
-
-/** The atlas writes the levels of the words in halves, so two readers who differ by one level meet halfway: 5 is 2.5. */
-export const WORDS_DIGITS_PER_LEVEL = 2;
-
-/**
- * How sure a mood is, from 0 to 1: from the sound alone, of music with no words, and the least of a read song. Music
- * with no words is a little surer than a song nobody read, as no words can say something else, and no more than that:
- * a slow, quiet piece sounds sad to the numbers, and is often only calm.
- */
-export const MOOD_CONFIDENCE = { sound: 0.4, instrumental: 0.55, read: 0.4 } as const;
+export const MOOD_CONFIDENCE = { sound: 0.4, felt: [0.6, 0.8, 1] } as const;

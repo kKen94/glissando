@@ -198,8 +198,8 @@ describe('Given an atlas the page already uses', () => {
   });
 });
 
-describe('Given the batches for the readers of the words', () => {
-  it('Then they hold only the songs with a sound and words that no reader has rated yet', () => {
+describe('Given the batches for the readers', () => {
+  it('Then they hold the songs with a sound that no reader has rated yet, with the file of their words if any', () => {
     fillCache();
     net.files.set('chosen.json', [chosen('m1'), chosen('m2'), chosen('m3'), chosen('m4')]);
     net.files.set('sound.json', { m1: SOUND, m2: SOUND, m3: SOUND, m4: null });
@@ -207,13 +207,15 @@ describe('Given the batches for the readers of the words', () => {
 
     writeBatches();
 
+    const about = { artist: 'Artist a-dalla', year: 1986, genres: ['songwriters'], sound: [20, 30, 40, 50, 0, 5, 1] };
     expect(net.files.get(join('batches', '001.json'))).toEqual([
-      { id: 'm2', title: 'Song m2', artist: 'Artist a-dalla', year: 1986, file: join('/cache', 'lyrics', 'm2.txt') },
+      { id: 'm2', title: 'Song m2', ...about, file: join('/cache', 'lyrics', 'm2.txt') },
+      { id: 'm3', title: 'Song m3', ...about, file: null },
     ]);
     expect(net.files.has(join('batches', '002.json'))).toBe(false);
   });
 
-  it('Then before any reading every song with a sound and words is in them, fifty a batch', () => {
+  it('Then before any reading every song with a sound is in them, fifty a batch', () => {
     const songs = Array.from({ length: 51 }, (_, index) => chosen(`m${index}`));
     net.files.set('chosen.json', songs);
     net.files.set('sound.json', Object.fromEntries(songs.map(song => [song.mbid, SOUND])));

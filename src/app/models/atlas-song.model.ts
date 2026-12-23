@@ -5,8 +5,7 @@ import type { MoodLevels } from './mood-levels.type';
 
 /**
  * A song a playlist can take: who it is, the mood of each face, and what a person can prefer it for. It comes from the
- * atlas, or from the open sources while the playlist is made: then nobody read its words, and its mood comes from the
- * sound alone.
+ * atlas, or from the open sources while the playlist is made: then its mood comes from the sound alone.
  */
 export interface AtlasSong {
   readonly title: string;
@@ -21,13 +20,10 @@ export interface AtlasSong {
   readonly energy: number;
   /** How sure its mood is, from 0 to 1: a mood from the sound alone is the least sure. */
   readonly confidence: number;
-  /** Whether someone read its words: false when its mood comes from the sound alone, or it has no words. */
+  /** Whether a reader estimated what listeners feel with it: false when its mood comes from the sound alone. */
   readonly read: boolean;
-  /**
-   * Whether its words are clearly down or sad, as the readers read them with some confidence (SAD_WORDS): such a song
-   * never takes a calm or joyful stop, however its sound fits. False when nobody read its words.
-   */
-  readonly sadWords: boolean;
+  /** Whether listeners feel it as sad (SAD_SONGS): such a song never takes a calm or joyful stop. */
+  readonly sad: boolean;
   readonly families: readonly FamilyId[];
   /** Its genres, as the last part of their translation key, such as `classicRock`. */
   readonly styles: readonly string[];

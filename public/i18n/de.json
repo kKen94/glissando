@@ -291,5 +291,5 @@
   "legal.credits.title": "Datenquellen",
   "legal.credits.songs": "Songs und Künstler stammen von MusicBrainz und ListenBrainz (CC0); die Genres von MusicBrainz unter der Lizenz CC BY-NC-SA 3.0, die auch für die Songliste von Glissando gilt. Der Klang stammt von ReccoBeats.",
   "legal.credits.songsLink": "Datenlizenz von MusicBrainz",
-  "legal.credits.moods": "Die Stimmungen der Songtexte stammen von LRCLIB: Die Liste behält nur ihre Stufen, nie die Worte, und die Seite lädt oder zeigt nie Songtexte."
+  "legal.credits.moods": "Die Stimmungen schätzt ein KI-Modell, das sich vorstellt, was Menschen beim Hören jedes Songs fühlen, und seinen Text auf LRCLIB liest, wenn es ihn dort gibt: Die Liste behält nur die Stufen, nie die Worte, und die Seite lädt oder zeigt nie Songtexte."
 }

@@ -37,8 +37,9 @@
 
 - **A path, not a pile.** Every song has its place: the first ones match how you feel, the last ones how you want to
   feel, and those in between change the mood a little at a time.
-- **The words count, not only the sound.** A cheerful tune can be a sad song. For about seven songs in ten of its list,
-  Glissando also knows what the words say, and one with clearly sad words never lands where you asked for calm or joy.
+- **What people feel, not only the sound.** A cheerful tune can be a sad song, and a song about a killer can make you
+  dance. An AI model has estimated how strongly listeners feel each of the ten moods with every song of its list, and
+  one most people find sad never lands where you asked for calm or joy.
 - **Your music, not the usual songs.** You pick the genres, the decades and up to three artists you love. With Spotify
   connected, it starts from what you listen to, and at most one song in five is among those you play most or saved.
 - **New every time.** Ask for the same trip again and you get other songs: it remembers the last ten playlists.
@@ -65,8 +66,10 @@ type, the genres you pick and the codes of the songs found there.
 
 ## What it does not do well yet
 
-- **Some faces are wrong.** On 785 well-known songs, each given its faces before looking at the result, the one shown
-  fits 87 times in 100 when the words are known, and 59 from the sound alone:
+- **Some faces are wrong.** The moods are an AI model's estimate, not a vote. Checked against the votes of 867 listeners
+  on 320 songs, from a
+  [study of the University of Innsbruck](https://link.springer.com/article/10.3758/s13428-024-02336-0), the first face
+  is one they felt strongly 76 times in 100, and the opposite of what they felt 5 times:
   [how it is measured](docs/adr/0007-songs-from-open-data.md). If you find a wrong one,
   [open an issue](https://github.com/kKen94/glissando/issues): it helps.
 - **The list is still small:** about 3,500 songs, most of them in English or Italian, so some moods have little choice
@@ -88,8 +91,8 @@ reasons behind each decision, such as [how a song gets its mood](docs/adr/0007-s
 ## Credits and licence
 
 Songs and artists come from [MusicBrainz](https://musicbrainz.org), [ListenBrainz](https://listenbrainz.org) and
-[Wikidata](https://www.wikidata.org), the sound from [ReccoBeats](https://reccobeats.com). The words were read on
-[LRCLIB](https://lrclib.net): only their mood is kept, never the text.
+[Wikidata](https://www.wikidata.org), the sound from [ReccoBeats](https://reccobeats.com). An AI model estimated the
+moods, reading the words on [LRCLIB](https://lrclib.net) where they were: only its numbers are kept, never the text.
 
 The code is under the [MIT](LICENSE) licence. The atlas (`public/atlas/`) uses MusicBrainz and ListenBrainz data: CC0,
 except the genre tags, which are [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/); so the atlas is

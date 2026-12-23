@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ATLAS_URL } from '@constants';
 import type { AtlasFile, AtlasFileSong } from '@models';
-import { AtlasService, LanguageService } from '@services';
+import { AtlasService } from '@services';
 
 import { clearStorage } from '../_dom';
 import { provideTestTranslations } from '../_translations';
@@ -63,19 +63,6 @@ describe('Given the atlas of songs', () => {
     expect(atlas.songs().map(song => [song.title, song.artist])).toEqual([['Gli anni', '883']]);
     await atlas.ready();
     expect(atlas.songs()).toHaveLength(1);
-  });
-
-  it('Then the mood of words in Italian is trusted more when the page is in Italian', async () => {
-    expect.assertions(2);
-
-    const loading = atlas.ready();
-    http.expectOne(ATLAS_URL).flush(FILE);
-    await loading;
-    const english = atlas.songs()[0]?.confidence ?? 0;
-    await TestBed.inject(LanguageService).choose('it');
-
-    expect(atlas.songs()[0]?.confidence).toBe(1);
-    expect(english).toBeLessThan(1);
   });
 
   it('Then a failed download is tried once more, and a second failure is forgotten so the next ask tries again', async () => {

@@ -245,32 +245,32 @@ describe('Given two faces picked for an end', () => {
   });
 });
 
-describe('Given a song whose words are clearly sad, such as "Gli anni"', () => {
-  // A cheerful sound, the artist typed, a like: everything but its words makes it the best song of a joyful stop.
-  const gliAnni = testSong('Gli anni', levels({ joy: 3 }), { artist: '883', sadWords: true });
+describe('Given a song listeners feel as sad, such as "Someone Like You"', () => {
+  // The levels of a joyful song, the artist typed, a like: everything but what people feel makes it the best one there.
+  const someone = testSong('Someone Like You', levels({ joy: 3 }), { artist: 'Adele', sad: true });
   const others = Array.from({ length: 6 }, (_, variant) => testSong(`Joy ${variant}`, levels({ joy: 2 })));
   const joyful = (size: number): PathRequest =>
     request({
       feel: levels({ joy: 3 }),
       goal: levels({ joy: 3 }),
       size,
-      preferences: prefs({ artists: ['883'], liked: new Set([songKey(gliAnni)]) }),
+      preferences: prefs({ artists: ['adele'], liked: new Set([songKey(someone)]) }),
     });
 
   it('Then it never takes a calm or joyful stop, however well it scores, and the stop rather stays empty', () => {
-    const list = planPath(joyful(4), [gliAnni, ...others]);
+    const list = planPath(joyful(4), [someone, ...others]);
 
     expect(list).toHaveLength(4);
-    expect(list.map(stop => stop.song.title)).not.toContain('Gli anni');
-    expect(planPath(joyful(4), [gliAnni])).toEqual([]);
-    expect(replacementFor(joyful(4), [gliAnni, ...others], planned(others.slice(0, 4)), 1)?.song.title).toMatch(/^Joy/);
-    expect(planPath(request({ goal: levels({ peace: 3 }), size: 1 }), [gliAnni])).toEqual([]);
+    expect(list.map(stop => stop.song.title)).not.toContain('Someone Like You');
+    expect(planPath(joyful(4), [someone])).toEqual([]);
+    expect(replacementFor(joyful(4), [someone, ...others], planned(others.slice(0, 4)), 1)?.song.title).toMatch(/^Joy/);
+    expect(planPath(request({ goal: levels({ peace: 3 }), size: 1 }), [someone])).toEqual([]);
   });
 
   it('Then a stop with sadness may take it, as any song', () => {
     const torn = request({ feel: levels({ sadness: 2, joy: 2 }), goal: levels({ sadness: 2, joy: 2 }), size: 1 });
 
-    expect(planPath(torn, [gliAnni]).map(stop => stop.song.title)).toEqual(['Gli anni']);
+    expect(planPath(torn, [someone]).map(stop => stop.song.title)).toEqual(['Someone Like You']);
   });
 });
 

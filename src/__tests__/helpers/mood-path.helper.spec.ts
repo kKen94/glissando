@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { PATH } from '@constants';
+import { MOODS, PATH } from '@constants';
 import {
   arousalOf,
   askedLevels,
@@ -41,9 +41,11 @@ describe('Given the levels of a mood', () => {
     expect(moodDistance(sad, sad)).toBe(0);
   });
 
-  it('Then its valence and arousal weigh each face by its level, and no mood has neither', () => {
+  it('Then its valence follows its strongest faces, its arousal weighs them all, and no mood has neither', () => {
     expect(valenceOf(levels({ sadness: 3 }))).toBe(-1);
     expect(valenceOf(levels({ joy: 1, sadness: 1 }))).toBe(0);
+    // Many pleasant faces in the background do not make a sad song pleasant.
+    expect(valenceOf(levels({ sadness: 2.7, nostalgia: 2, tenderness: 1.5, joy: 0.3 }))).toBeLessThan(0);
     expect(arousalOf(levels({ power: 3 }))).toBeCloseTo(0.8);
     expect([valenceOf(levels({})), arousalOf(levels({}))]).toEqual([0, 0]);
   });
@@ -62,6 +64,8 @@ describe('Given a song and the faces of a mood', () => {
   it('Then the song leads with a face of the mood when that face is its strongest, or as strong', () => {
     expect(leadsWith(levels({ power: 2, tenderness: 1 }), ARRIVAL)).toBe(true);
     expect(leadsWith(levels({ power: 2, tenderness: 2 }), ARRIVAL)).toBe(true);
+    expect(leadsWith(levels({ power: 2, tenderness: 2 + PATH.tie / 2 }), ARRIVAL)).toBe(true);
+    expect(leadsWith(levels({ power: 2, tenderness: 2 + 2 * PATH.tie }), ARRIVAL)).toBe(false);
     expect(leadsWith(LOVE_SONG, ARRIVAL)).toBe(false);
     expect(leadsWith(levels({ power: 2 }), levels({}))).toBe(false);
   });
@@ -78,7 +82,7 @@ describe('Given a song and the faces of a mood', () => {
 describe('Given a song and the mood of a stop', () => {
   const SAD = levels({ sadness: 2 });
 
-  it('Then a face the stop has not counts half as much as one it has', () => {
+  it('Then a face the stop has not counts much less than one it has', () => {
     expect(stopDistance(SAD, SAD)).toBe(0);
     expect(stopDistance(levels({}), SAD)).toBeCloseTo(Math.sqrt(4 / 10));
     expect(stopDistance(levels({ sadness: 2, nostalgia: 2 }), SAD)).toBeCloseTo(Math.sqrt((PATH.extra * 4) / 10));
@@ -103,6 +107,9 @@ describe('Given a song and the mood of a stop', () => {
     const faint = levels({ sadness: 0.5 });
 
     expect(stopDistance(sadAndDown, SAD)).toBeLessThan(stopDistance(faint, SAD));
+    // And so is one that has the face with a little of all the others, as most songs do.
+    const full = MOODS.map(mood => (mood.id === 'sadness' ? 2 : 1));
+    expect(stopDistance(full, SAD)).toBeLessThan(stopDistance(levels({ sadness: 0.8 }), SAD));
   });
 });
 
@@ -157,6 +164,9 @@ describe('Given the start and the arrival of a playlist', () => {
     expect(fitsEnd(levels({ joy: 2, sadness: 2 }), CALM)).toBe(false);
     expect(fitsEnd(levels({ joy: 2 }), SAD)).toBe(false);
     expect(fitsEnd(levels({ down: 2 }), SAD)).toBe(true);
+    expect(fitsEnd(levels({ sadness: 2.7, nostalgia: 2, tenderness: 1.5, peace: 0.7 }), SAD)).toBe(true);
+    expect(fitsEnd(levels({ sadness: 2, nostalgia: 2 + PATH.tie / 2 }), SAD)).toBe(true);
+    expect(fitsEnd(levels({ sadness: 1, joy: 2 }), SAD)).toBe(false);
     expect(fitsEnd(levels({ sadness: 3 }), levels({ joy: 1, sadness: 1 }))).toBe(true);
   });
 });
