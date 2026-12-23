@@ -1,0 +1,31 @@
+name: Something does not work
+description: The page stops, shows an error, or does something you did not expect.
+title: 'Problem: '
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        English or Italian, as you like. Issues are public, so leave out personal data, your Client ID and any address
+        with `code=` in it.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected. A screenshot helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: way
+    attributes:
+      label: With or without Spotify?
+      options:
+        - Without Spotify
+        - With Spotify connected
+        - While connecting Spotify
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPhone, Safari

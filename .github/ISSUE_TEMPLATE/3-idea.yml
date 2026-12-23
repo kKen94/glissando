@@ -1,0 +1,13 @@
+name: An idea
+description: Something you would like to do with Glissando, and cannot do now.
+title: 'Idea: '
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: >-
+        English or Italian, as you like. When would you use it? Knowing that helps more than a finished solution. Issues
+        are public, so leave out personal data.
+    validations:
+      required: true

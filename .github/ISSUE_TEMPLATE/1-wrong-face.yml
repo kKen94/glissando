@@ -1,0 +1,56 @@
+name: A song has the wrong face
+description: The face next to a song is not what you feel with it.
+title: 'Face: '
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        To change it for you, tap the face in the page: it learns at once. Told here, it helps the next list of songs, for
+        everybody. English or Italian, as you like. Issues are public, so leave out personal data.
+  - type: input
+    id: song
+    attributes:
+      label: Song and artist
+      placeholder: Gli anni, 883
+    validations:
+      required: true
+  - type: dropdown
+    id: shown
+    attributes:
+      label: The face the page shows
+      options:
+        - 😞 down
+        - 😢 sadness
+        - 🥹 nostalgia
+        - 🥰 tenderness
+        - 😌 peace
+        - ✨ elsewhere
+        - 🤩 wonder
+        - 😄 joy
+        - 💪 power
+        - 😬 tension
+    validations:
+      required: true
+  - type: dropdown
+    id: felt
+    attributes:
+      label: What you feel with it
+      description: More than one, if you like.
+      multiple: true
+      options:
+        - 😞 down
+        - 😢 sadness
+        - 🥹 nostalgia
+        - 🥰 tenderness
+        - 😌 peace
+        - ✨ elsewhere
+        - 🤩 wonder
+        - 😄 joy
+        - 💪 power
+        - 😬 tension
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Anything else?
