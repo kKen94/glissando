@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { HEARD_UNKNOWN, MOOD_CONFIDENCE, PATH, POOL_MIN, TASTE } from '@constants';
+import { CLOSENESS, HEARD_UNKNOWN, MOOD_CONFIDENCE, PATH, POOL_MIN, TASTE } from '@constants';
 import {
   fitsAt,
   identitiesOf,
@@ -26,9 +26,9 @@ const prefs = (change: Partial<PathPreferences> = {}): PathPreferences => ({
   liked: new Set(),
   avoided: new Set(),
   listenedSongs: new Set(),
-  listenedArtists: new Set(),
+  listenedArtists: new Map(),
   nearTyped: new Set(),
-  nearListened: new Set(),
+  close: new Map(),
   recent: [],
   ...change,
 });
@@ -156,8 +156,14 @@ describe('Given what the person prefers', () => {
     ['a typed name too short to tell', { artists: ['va'] }, 0],
     ['a song liked before', { liked: new Set([songKey(song)]) }, TASTE.liked],
     ['an artist near a typed one', { nearTyped: new Set(['vascorossi']) }, TASTE.nearTyped],
-    ['an artist they play', { listenedArtists: new Set(['vascorossi']) }, TASTE.listened],
-    ['an artist near one they play', { nearListened: new Set(['vascorossi']) }, TASTE.nearListened],
+    ['the closest artist to theirs', { close: new Map([[song.artistId, 1]]) }, TASTE.close],
+    ['an artist half as close', { close: new Map([[song.artistId, 0.5]]) }, TASTE.close / 2],
+    ['an artist none of theirs is close to', { close: new Map([['another', 1]]) }, 0],
+    [
+      'an artist near a typed one, and close to theirs',
+      { nearTyped: new Set(['vascorossi']), close: new Map([[song.artistId, 0.8]]) },
+      TASTE.close * 0.8,
+    ],
     ['its family', { genres: { rock: 'all' as const } }, 0],
     ['its genre', { genres: { rock: ['genres.style.classicRock'] } }, 0],
     ['another genre of its family', { genres: { rock: ['genres.style.grunge'] } }, TASTE.otherStyle],
@@ -277,11 +283,12 @@ describe('Given the stops of a playlist', () => {
     ['an artist the person typed', { artists: ['vasco'] }, PATH.doubt.asked],
     ['a song they liked', { liked: new Set(['Alba']) }, PATH.doubt.asked],
     ['an artist near a typed one', { nearTyped: new Set(['vascorossi']) }, PATH.doubt.near],
-    ['an artist they play', { listenedArtists: new Set(['vascorossi']) }, PATH.doubt.near],
-    ['an artist near one they play', { nearListened: new Set(['vascorossi']) }, PATH.doubt.near],
+    ['an artist close to theirs', { close: new Map([['mbid-vasco', CLOSENESS.piece]]) }, PATH.doubt.near],
+    ['an artist far from theirs', { close: new Map([['mbid-vasco', CLOSENESS.piece - 0.01]]) }, PATH.doubt.other],
   ])('Then the doubt on the mood of %s counts as much as the person asked for it', (_, change, share) => {
     const unread = testSong('Alba', levels({ joy: 1 }), {
       artist: 'Vasco Rossi',
+      artistId: 'mbid-vasco',
       read: false,
       confidence: MOOD_CONFIDENCE.sound,
     });
@@ -574,6 +581,20 @@ describe('Given a place of a list to fill', () => {
   it('Then known songs are a fifth of the list at most', () => {
     expect(fitsAt(pool, [at('K1')], 1, at('K2'), 5)).toBe(false);
     expect(fitsAt(pool, [at('K1')], 1, at('K2'), 10)).toBe(true);
+  });
+
+  it('Then songs by the artists they play are about a third of the list at most, but those by a typed artist', () => {
+    const songsOfTheirs = ['P1', 'P2'].map(title => testSong(title, levels({ joy: 1 })));
+    const listenedArtists = new Map([
+      ['artistofp1', 1],
+      ['artistofp2', 1],
+    ]);
+    const takesBoth = (size: number, artists: readonly string[] = []): boolean =>
+      fitsAt(poolOf(songsOfTheirs, prefs({ listenedArtists, artists })), [0], 1, 1, size);
+
+    expect(takesBoth(5)).toBe(false);
+    expect(takesBoth(6)).toBe(true);
+    expect(takesBoth(5, ['Artist of P2'])).toBe(true);
   });
 
   it('Then songs found live are a fifth of the list at most, but those by a typed artist, or with no atlas', () => {

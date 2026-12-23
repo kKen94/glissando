@@ -18,11 +18,14 @@
  *   folder of `public/atlas/` and the constant that names it. It stops, writing nothing, when a file of the cache is
  *   missing or the atlas would have no songs. The atlas published before stays there until the next one, as a page open
  *   since then still asks for its pieces; the older ones can go.
+ * - `listeners`: what public listeners of ListenBrainz play, for the map of the artists. It needs the token too.
+ * - `map`: the map of the artists, next to the atlas the page uses now. A new atlas needs its own, or the page goes on
+ *   without knowing which artists are close to a person's.
  */
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
-import { ATLAS_PLAN } from '@constants';
+import { ATLAS_FOLDER, ATLAS_PLAN } from '@constants';
 import type { SoundFeatures } from '@models';
 
 import { fetchArtists, fetchCandidates } from './artists';
@@ -30,12 +33,15 @@ import type {
   ArtistReading,
   AtlasFiles,
   Chosen,
+  ListenersFound,
   LyricsState,
   MergeInput,
   Rating,
   SeedArtist,
 } from './atlas-build.model';
 import { keptSongs } from './kept';
+import { fetchListeners } from './listeners';
+import { mapOf } from './map';
 import { CACHE, readAtlas, readCache, readText, say, writeCache, writeText } from './net';
 import { assemble, choose } from './pick';
 import { cutAtlas } from './pieces';
@@ -225,6 +231,24 @@ export const merge = (): void => {
   );
 };
 
+/** Phase `listeners`: the people whose listening places the artists on the map. */
+export const findListeners = async (): Promise<void> => {
+  await fetchListeners(readAtlas());
+};
+
+/** Phase `map`: the map of the artists of the atlas the page uses now. */
+export const writeMap = (): void => {
+  const { people } = required<ListenersFound>('listeners.json');
+  const atlas = readAtlas();
+  const map = mapOf(
+    atlas,
+    people.map(({ a }) => a),
+    required<Record<string, string[]>>('similar.json'),
+  );
+  writeText(join(ROOT, 'public', ATLAS_FOLDER, 'map.json'), JSON.stringify(map));
+  say(`map: ${atlas.index.artists.n.length} artists, ${map.d} numbers each, from ${people.length} listeners`);
+};
+
 const PHASES: ReadonlyMap<string, () => Promise<void> | void> = new Map([
   ['artists', findArtists],
   ['fetch', fetchAll],
@@ -232,13 +256,15 @@ const PHASES: ReadonlyMap<string, () => Promise<void> | void> = new Map([
   ['years', findYears],
   ['batches', writeBatches],
   ['merge', merge],
+  ['listeners', findListeners],
+  ['map', writeMap],
 ]);
 
 // Only when Node runs this file: a test that imports the phases runs none of them.
 if (import.meta.main) {
   const phase = PHASES.get(process.argv[2] ?? '');
   if (phase === undefined) {
-    say('Usage: npm run atlas -- artists | fetch | words | years | batches | merge');
+    say('Usage: npm run atlas -- artists | fetch | words | years | batches | merge | listeners | map');
     process.exitCode = 1;
   } else {
     await phase();

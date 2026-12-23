@@ -3,11 +3,12 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, retry, timeout } from 'rxjs';
 
 import { ATLAS_FOLDER, ATLAS_TIMEOUT_MS } from '@constants';
-import { comparableName, isFamilyId, piecesFor, placesOfNames, songsOfPiece } from '@helpers';
+import { closenessOf, comparableName, isFamilyId, piecesFor, placesOfNames, songsOfPiece, toldArtists } from '@helpers';
 import type {
   AtlasFileGenres,
   AtlasIndexFile,
   AtlasLoaded,
+  AtlasMapFile,
   AtlasPieceFile,
   AtlasSong,
   AtlasWanted,
@@ -28,10 +29,11 @@ export class AtlasService {
     return index === undefined ? new Map() : placesOfNames(index);
   });
   private indexing: Promise<AtlasIndexFile> | undefined;
+  private mapping: Promise<AtlasMapFile> | undefined;
   /** The songs of the pieces asked, by the place of the piece in the index. */
   private readonly pieces = new Map<number, Promise<readonly AtlasSong[]>>();
-  /** What the pieces that came say of their artists, by the place of the artist in the index. */
-  private readonly artists = new Map<number, { readonly id: string; readonly near: readonly string[] }>();
+  /** The MusicBrainz ids of the artists in the pieces that came, by the place of the artist in the index. */
+  private readonly artists = new Map<number, string>();
 
   /**
    * Downloads the index, once: the screens that need it all ask, and share one download. A failed download is
@@ -55,22 +57,43 @@ export class AtlasService {
   }
 
   /**
+   * Downloads the map of the artists, once, as {@link ready} does with the index.
+   *
+   * @returns The map, once it is loaded.
+   * @throws {Error} When it does not download, even after a second try.
+   */
+  map(): Promise<AtlasMapFile> {
+    this.mapping ??= this.get<AtlasMapFile>('map').catch((error: unknown) => {
+      this.mapping = undefined;
+      throw error;
+    });
+    return this.mapping;
+  }
+
+  /**
    * Downloads the songs a playlist may need. A piece that does not download is left out, and asked again next time.
    *
    * @param wanted What the playlist wants.
-   * @returns The songs, and whether every piece came.
+   * @returns The songs, whether every piece came, and how close their artists are to the person's.
    * @throws {Error} When nothing downloads.
    */
   async load(wanted: AtlasWanted): Promise<AtlasLoaded> {
     const index = await this.ready();
+    const closeness = await this.closeness(index, wanted);
     const pieces = await Promise.allSettled(
-      piecesFor(index, this.names(), wanted).map(place => this.piece(index, place)),
+      piecesFor(index, this.names(), wanted, closeness).map(place => this.piece(index, place)),
     );
     const songs = pieces.flatMap(piece => (piece.status === 'fulfilled' ? piece.value : []));
     if (songs.length === 0) {
       throw new Error('No piece of the atlas came.');
     }
-    return { songs, came: pieces.every(piece => piece.status === 'fulfilled') ? 'all' : 'some' };
+    return {
+      songs,
+      came: pieces.every(piece => piece.status === 'fulfilled') ? 'all' : 'some',
+      close: new Map(
+        closeness.length === 0 ? [] : [...this.artists].map(([place, id]) => [id, closeness[place] as number]),
+      ),
+    };
   }
 
   /**
@@ -87,7 +110,7 @@ export class AtlasService {
       return undefined;
     }
     await this.piece(index, index.artists.p[place] as number);
-    return this.artists.get(place)?.id;
+    return this.artists.get(place);
   }
 
   /**
@@ -107,14 +130,17 @@ export class AtlasService {
   }
 
   /**
-   * The artists of the atlas that people listen to together with these, as far as the pieces that came say.
-   *
-   * @param names Comparable names of artists.
-   * @returns Their neighbours, as comparable names; none for an artist the atlas does not have.
+   * How close every artist is to those the person plays or typed, by its place in the index. Empty when they said none of
+   * the atlas, or when the map does not download: then the playlist goes by the rest.
    */
-  nearOf(names: Iterable<string>): Set<string> {
-    return new Set(
-      [...names].flatMap(name => this.names().get(name) ?? []).flatMap(place => this.artists.get(place)?.near ?? []),
+  private async closeness(index: AtlasIndexFile, wanted: AtlasWanted): Promise<readonly number[]> {
+    const told = toldArtists(wanted.played, wanted.artists.map(comparableName), name => this.names().get(name) ?? []);
+    if (told.size === 0) {
+      return [];
+    }
+    return this.map().then(
+      map => closenessOf(index, map, told),
+      () => [],
     );
   }
 
@@ -125,14 +151,7 @@ export class AtlasService {
       return known;
     }
     const songs = this.get<AtlasPieceFile>(String(place)).then(piece => {
-      piece.artists.a.forEach((artist, own) =>
-        this.artists.set(artist, {
-          id: piece.artists.id[own] as string,
-          near: (piece.artists.near[own] as readonly number[]).map(other =>
-            comparableName(index.artists.n[other] as string),
-          ),
-        }),
-      );
+      piece.artists.a.forEach((artist, own) => this.artists.set(artist, piece.artists.id[own] as string));
       return songsOfPiece(index, piece);
     });
     this.pieces.set(place, songs);

@@ -84,7 +84,7 @@ const fetchFamousIds = async (): Promise<string[]> => {
 };
 
 /** The header with the user token of ListenBrainz: the token goes nowhere else. */
-const authorized = (token: string): Readonly<Record<string, string>> => ({ Authorization: `Token ${token}` });
+export const authorized = (token: string): Readonly<Record<string, string>> => ({ Authorization: `Token ${token}` });
 
 /**
  * How many times ListenBrainz counted the songs of each artist, a thousand artists a request, kept in the cache. One bad
@@ -220,7 +220,7 @@ const withWikidataGenres = async (
 };
 
 /** The user token of ListenBrainz. */
-const requiredToken = (): string => {
+export const requiredToken = (): string => {
   const token = listenBrainzToken();
   if (token === null) {
     throw new Error('ListenBrainz tells what people listen to only to who has a user token: see listenBrainzToken.');

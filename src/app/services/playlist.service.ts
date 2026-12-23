@@ -4,7 +4,6 @@ import { NO_MOODS, PLAYLIST_SIZE, SPOTIFY_OPEN_URL, STORAGE_KEYS } from '@consta
 import {
   asFelt,
   clampSize,
-  comparableName,
   correctedStop,
   dayName,
   familiarityOf,
@@ -85,6 +84,8 @@ export class PlaylistService {
   private takeBack: (() => void) | undefined;
   /** The songs the playlist is planned from: the atlas once it is in, and {@link known}. */
   private pool: readonly AtlasSong[] = [];
+  /** How close the artists of the pool are to those the person plays or typed, by MusicBrainz id. */
+  private close: ReadonlyMap<string, number> = new Map();
   /** How much of the atlas the pool has: while it has none, each new plan asks for the atlas again. */
   private atlasIn: 'none' | AtlasLoaded['came'] = 'none';
   /** The songs to plan from besides the atlas: the songs found live; after the page opens again, the list's songs. */
@@ -412,13 +413,14 @@ export class PlaylistService {
 
   /** The songs of the atlas the playlist may need; undefined when they do not download. */
   private atlasSongs(): Promise<AtlasLoaded | undefined> {
-    const played = this.listening.taste()?.artists ?? new Set<string>();
+    const played = this.listening.taste()?.artists ?? new Map<string, number>();
     return this.atlas.load(this.journey.wanted(this.seed, played)).catch(() => undefined);
   }
 
   /** Takes the songs to plan from: what came of the atlas, and the songs known besides it. */
   private usePool(atlas: AtlasLoaded | undefined): void {
     this.atlasIn = atlas?.came ?? 'none';
+    this.close = atlas?.close ?? new Map();
     this.pool = songsToPlan(atlas, this.known, this.made());
   }
 
@@ -444,7 +446,6 @@ export class PlaylistService {
 
   private request(): PathRequest {
     const taste = this.listening.taste();
-    const artists = this.journey.artists();
     return {
       feel: this.feel(),
       goal: this.goal(),
@@ -454,13 +455,13 @@ export class PlaylistService {
         genres: this.journey.genres(),
         decades: new Set(this.journey.decades()),
         lyrics: new Set(this.journey.lyrics()),
-        artists,
+        artists: this.journey.artists(),
         liked: this.feedback.liked(),
         avoided: new Set([...this.feedback.changed(), ...this.spotifyTracks.missing()]),
         listenedSongs: taste?.songs ?? new Set(),
-        listenedArtists: taste?.artists ?? new Set(),
-        nearTyped: new Set([...this.near, ...this.atlas.nearOf(artists.map(comparableName))]),
-        nearListened: this.atlas.nearOf(taste?.artists ?? []),
+        listenedArtists: taste?.artists ?? new Map(),
+        nearTyped: new Set(this.near),
+        close: this.close,
         recent: this.recent.besides(this.made().getTime()),
       },
     };

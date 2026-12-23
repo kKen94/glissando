@@ -77,6 +77,18 @@ export const ATLAS_PLAN = {
    * line is shorter, it gets the name and so many titles, in files of so many artists.
    */
   readers: { songs: 800, file: 200, artists: 400, titles: 3 },
+  /**
+   * The people whose listening places the artists on the map: so many public accounts of ListenBrainz, `each` of every
+   * artist asked, past the `skipped` ones who play it most and may play nothing else. Of each it takes the `most` artists
+   * they play most, at least `listens` times, and leaves out who has fewer than `least`.
+   */
+  listeners: { wanted: 4_500, each: 3, skipped: 2, most: 300, listens: 5, least: 40 },
+  /**
+   * The map: `numbers` place each artist. People weigh 1 each, and so does every genre, family and language, which place
+   * the artists few people play; the artists ListenBrainz finds near each one, the first `similar.most`, weigh little, as
+   * a soundtrack is enough to put a singer next to a composer. A number past `widest` times its usual size is cut there.
+   */
+  map: { numbers: 32, turns: 10, similar: { most: 60, weight: 0.1 }, widest: 2.2 },
 } as const;
 
 /** The letters that write a number from 0 to 63 in the atlas, one for each: the share of a feature of a song's sound. */
@@ -98,6 +110,19 @@ export const LANGUAGE_LETTERS: Readonly<Record<string, Lyrics>> = {
  * `least` suit, those with some of them come too, and so do those with the most songs in the languages picked.
  */
 export const ATLAS_LOAD = { songs: 12_000, least: 1_000, share: 0.2 } as const;
+
+/** The letters that write a number of the map of the artists: from the lowest to the highest, 0 between the middle two. */
+export const MAP_LETTERS = '0123456789abcdef';
+
+/**
+ * How the closeness of an artist to those a person plays or typed is read from the map. Each of the `told` they play most
+ * lends its weight to the artists near it, and all of them together weigh as much as one the person typed. The closeness
+ * goes by the place of an artist from the nearest on: 1 for the first, 0.87 at `near` places from it, 0.6 at 360, 0 for
+ * the last, as past the first hundreds one is as far as another. The places are counted in each language, as many times
+ * as the language is a part of what they play: with one in four Italian, the tenth Italian artist is at the fortieth.
+ * From `piece` on, an artist brings the piece of the atlas it is in.
+ */
+export const CLOSENESS = { told: 100, near: 50, piece: 0.6 } as const;
 
 /** How many people listen to a song nobody counted, as one found live, next to the others: as to the one in the middle. */
 export const HEARD_UNKNOWN = 0.5;

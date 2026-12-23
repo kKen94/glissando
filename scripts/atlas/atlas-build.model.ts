@@ -120,6 +120,26 @@ export interface SeedArtist {
 /** What LRCLIB had for a song: its words, saved in a file of the cache; no words; or nothing found. */
 export type LyricsState = 'text' | 'instrumental' | 'missing';
 
+/** Someone with a public account on ListenBrainz, without their name. */
+export interface Listener {
+  /** What is left of the name: enough to never ask twice, and nothing to read. */
+  readonly u: string;
+  /** The MusicBrainz ids of the artists of the atlas they play, the most played first. */
+  readonly a: readonly string[];
+}
+
+/** What the cache keeps of the listeners: the artists whose listeners were asked, by id, and the people found. */
+export interface ListenersFound {
+  readonly asked: readonly string[];
+  readonly people: readonly Listener[];
+}
+
+/**
+ * Some artists that go together, as the places of the atlas and how much it says of each: those one person plays, those
+ * played with an artist, or those of a genre.
+ */
+export type MapRow = readonly (readonly [artist: number, weight: number])[];
+
 /** The songs or the artists for the readers, one line of text each, and the id behind each line's key. */
 export interface LinesToRead {
   readonly keys: Readonly<Record<string, string>>;

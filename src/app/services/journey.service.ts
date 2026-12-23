@@ -224,10 +224,10 @@ export class JourneyService {
    * What a playlist for these choices wants of the atlas.
    *
    * @param seed The chance of the playlist.
-   * @param played The artists the person plays, as comparable names.
+   * @param played How much the person plays each artist, by comparable name.
    * @returns The genres, the decades, the languages and the artists picked, with those and the seed.
    */
-  wanted(seed: number, played: ReadonlySet<string>): AtlasWanted {
+  wanted(seed: number, played: ReadonlyMap<string, number>): AtlasWanted {
     return {
       genres: this.genres(),
       decades: this.decades(),

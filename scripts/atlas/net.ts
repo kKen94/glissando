@@ -35,7 +35,7 @@ export const say = (line: string): void => {
  * GET, or a POST of the `body` when there is one. The `headers`, such as a token, are only sent: a message names the
  * address alone.
  *
- * @returns The answer, or null for a 404.
+ * @returns The answer, or null for a 404 and for an empty one.
  * @throws On a timeout, at once, and on any other failure after the last try.
  */
 export const getJson = async <T>(
@@ -64,7 +64,7 @@ export const getJson = async <T>(
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(timeoutMs),
       });
-      if (response.status === 404) {
+      if (response.status === 404 || response.status === 204) {
         return null;
       }
       if (response.ok) {

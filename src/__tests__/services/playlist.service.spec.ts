@@ -466,7 +466,7 @@ describe('Given the playlist being made', () => {
       expect.assertions(3);
 
       const { disconnect, taste } = fakeSpotify();
-      taste.set({ songs: new Set(), artists: new Set(), families: [] });
+      taste.set({ songs: new Set(), artists: new Map(), families: [] });
       const playlist = await sadToCalm();
       const kept = (): unknown => JSON.parse(localStorage.getItem(STORAGE_KEYS.recent) ?? '[]');
       expect(kept()).toMatchObject([{ listening: true }]);
@@ -645,7 +645,7 @@ describe('Given the playlist being made', () => {
 
       taste.set({
         songs: new Set([trackPair(first?.song.title ?? '', first?.song.artist ?? '')]),
-        artists: new Set([comparableName(second?.song.artist ?? '')]),
+        artists: new Map([[comparableName(second?.song.artist ?? ''), 1]]),
         families: [],
       });
 
@@ -661,7 +661,7 @@ describe('Given the playlist being made', () => {
       const playlist = await sadToCalm();
       expect(playlist.withListening()).toBe(false);
 
-      taste.set({ songs: new Set(), artists: new Set(['lucio dalla']), families: ['songwriters'] });
+      taste.set({ songs: new Set(), artists: new Map([['luciodalla', 1]]), families: ['songwriters'] });
       await playlist.build();
       expect(playlist.withListening()).toBe(true);
 
@@ -674,20 +674,30 @@ describe('Given the playlist being made', () => {
       expect(TestBed.inject(PlaylistService).withListening()).toBe(false);
     });
 
-    it('Then the playlist takes more songs by the artists they play than without it', async () => {
-      expect.assertions(1);
+    it('Then the playlist takes more songs by the artists close to theirs than without it', async () => {
+      expect.assertions(2);
 
-      const played = new Set(['peace 3.0', 'peace 3.1', 'peace 3.2', 'peace 3.3'].map(title => `Artist of ${title}`));
-      const theirs = (playlist: PlaylistService): number =>
-        playlist.songs().filter(planned => played.has(planned.song.artist)).length;
-      fakeSpotify();
-      const without = theirs(await sadToCalm());
+      const theirs = ['peace 3.0', 'peace 3.1', 'peace 3.2', 'peace 3.3'];
+      const songs = testAtlas().map(song => ({ ...song, artistId: `id of ${song.title}` }));
+      const taken = (playlist: PlaylistService): number =>
+        playlist.songs().filter(planned => theirs.includes(planned.song.title)).length;
+      const atlasOf = (close: readonly string[]): FakeAtlas => {
+        const atlas = new FakeAtlas();
+        atlas.songs.set(songs);
+        atlas.close = new Map(close.map(title => [`id of ${title}`, 1]));
+        return atlas;
+      };
+      fakeSpotify(true, atlasOf([]));
+      const without = taken(await sadToCalm());
       TestBed.resetTestingModule();
       clearStorage();
-      fakeSpotify().taste.set({ songs: new Set(), artists: new Set([...played].map(comparableName)), families: [] });
+      const atlas = atlasOf(theirs);
+      const played = new Map([['someone', 2]]);
+      fakeSpotify(true, atlas).taste.set({ songs: new Set(), artists: played, families: [] });
 
       // The same moment gives each song the same luck: only the listening can change the choice.
-      expect(theirs(await sadToCalm())).toBeGreaterThan(without);
+      expect(taken(await sadToCalm())).toBeGreaterThan(without);
+      expect(atlas.load.mock.calls[0]?.[0].played).toBe(played);
     });
   });
 
@@ -873,19 +883,24 @@ describe('Given the playlist being made', () => {
       });
     });
 
-    it('Then the artists near the typed ones, and near the listened ones, count for the taste', async () => {
-      expect.assertions(2);
+    it('Then the artists the open services found near the typed ones count for the taste', async () => {
+      expect.assertions(1);
 
-      const atlas = new FakeAtlas();
-      const discovery = new FakeDiscovery();
-      discovery.discover.mockResolvedValue({ songs: [], near: ['artist of peace 3.1'], failed: [] });
-      const { taste } = fakeSpotify(true, atlas, discovery);
-      taste.set({ songs: new Set(), artists: new Set(['someone']), families: [] });
-      TestBed.inject(JourneyService).addArtist('Lucio Dalla');
-      await sadToCalm();
+      const near = (names: readonly string[]): FakeDiscovery => {
+        const discovery = new FakeDiscovery();
+        discovery.discover.mockResolvedValue({ songs: [], near: names, failed: [] });
+        return discovery;
+      };
+      const theirs = ['peace 3.0', 'peace 3.1', 'peace 3.2', 'peace 3.3'];
+      const taken = (playlist: PlaylistService): number =>
+        playlist.songs().filter(planned => theirs.includes(planned.song.title)).length;
+      fakeSpotify(true, new FakeAtlas(), near([]));
+      const without = taken(await sadToCalm());
+      TestBed.resetTestingModule();
+      clearStorage();
+      fakeSpotify(true, new FakeAtlas(), near(theirs.map(title => comparableName(`Artist of ${title}`))));
 
-      expect(atlas.nearOf).toHaveBeenCalledWith(['luciodalla']);
-      expect(atlas.nearOf).toHaveBeenCalledWith(new Set(['someone']));
+      expect(taken(await sadToCalm())).toBeGreaterThan(without);
     });
 
     it('Then without the atlas and without new songs the playlist fails, and a new try downloads the atlas again', async () => {
@@ -924,14 +939,14 @@ describe('Given the playlist being made', () => {
       expect.assertions(4);
 
       const atlas = new FakeAtlas();
-      atlas.load.mockResolvedValue({ songs: testAtlas(), came: 'some' });
+      atlas.load.mockResolvedValue({ songs: testAtlas(), came: 'some', close: new Map() });
       fakeSpotify(true, atlas);
       const playlist = await sadToCalm();
       expect([playlist.status(), playlist.withoutAtlas()]).toEqual(['ready', true]);
 
       await expect(playlist.change(0)).resolves.toBe(true);
       expect(atlas.load).toHaveBeenCalledTimes(1);
-      atlas.load.mockResolvedValue({ songs: testAtlas(), came: 'all' });
+      atlas.load.mockResolvedValue({ songs: testAtlas(), came: 'all', close: new Map() });
       await playlist.build();
 
       expect(playlist.withoutAtlas()).toBe(false);
@@ -1105,7 +1120,7 @@ describe('Given the playlist being made', () => {
       const atlas = new FakeAtlas();
       let download: () => void = () => undefined;
       atlas.load.mockReturnValue(
-        new Promise(resolve => (download = (): void => resolve({ songs: testAtlas(), came: 'all' }))),
+        new Promise(resolve => (download = (): void => resolve({ songs: testAtlas(), came: 'all', close: new Map() }))),
       );
       fakeSpotify(true, atlas);
       return { again: TestBed.inject(PlaylistService), download: () => download() };

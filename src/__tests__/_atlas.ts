@@ -76,9 +76,12 @@ export const testAtlas = (): AtlasSong[] => {
 export class FakeAtlas {
   /** The songs a download brings. */
   readonly songs: WritableSignal<readonly AtlasSong[]> = signal(testAtlas());
+  /** How close the artists are to the person's, by MusicBrainz id. */
+  close: ReadonlyMap<string, number> = new Map();
   readonly ready: Mock<() => Promise<void>> = vi.fn(() => Promise.resolve());
+  readonly map: Mock<() => Promise<void>> = vi.fn(() => Promise.resolve());
   readonly load: Mock<(wanted: AtlasWanted) => Promise<AtlasLoaded>> = vi.fn(() =>
-    Promise.resolve({ songs: this.songs(), came: 'all' }),
+    Promise.resolve({ songs: this.songs(), came: 'all', close: this.close }),
   );
   readonly artistIdOf: Mock<(name: string) => Promise<string | undefined>> = vi.fn(() => Promise.resolve(undefined));
   readonly familiesOf: Mock<(name: string) => readonly FamilyId[]> = vi.fn(name =>
@@ -86,7 +89,6 @@ export class FakeAtlas {
       .filter(song => comparableName(song.artist) === comparableName(name))
       .flatMap(song => song.families),
   );
-  readonly nearOf: Mock<(names: Iterable<string>) => Set<string>> = vi.fn(() => new Set<string>());
 }
 
 /**
@@ -104,7 +106,9 @@ export const offlineAtlas = (
   let left = fails;
   atlas.load.mockImplementation(() => {
     left -= 1;
-    return left < 0 ? Promise.resolve({ songs, came: 'all' }) : Promise.reject(new Error('offline'));
+    return left < 0
+      ? Promise.resolve({ songs, came: 'all', close: atlas.close })
+      : Promise.reject(new Error('offline'));
   });
   return atlas;
 };

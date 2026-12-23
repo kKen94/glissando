@@ -16,8 +16,14 @@ describe('Given the songs to plan a playlist from', () => {
   it('Then they are those of the atlas and those found live, and Christmas songs wait for December', () => {
     expect.assertions(2);
 
-    expect(titles({ songs, came: 'some' }, [found, listed], SUMMER)).toEqual(['Of the atlas', 'Found live']);
-    expect(titles({ songs, came: 'all' }, [], new Date(2026, 11, 24))).toEqual(['Of the atlas', 'White Christmas']);
+    expect(titles({ songs, came: 'some', close: new Map() }, [found, listed], SUMMER)).toEqual([
+      'Of the atlas',
+      'Found live',
+    ]);
+    expect(titles({ songs, came: 'all', close: new Map() }, [], new Date(2026, 11, 24))).toEqual([
+      'Of the atlas',
+      'White Christmas',
+    ]);
   });
 
   it('Then without the atlas they are the songs known, so a list is never planned again from fewer', () => {

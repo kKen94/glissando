@@ -48,6 +48,17 @@ export interface AtlasFilePiece {
   readonly best: boolean;
 }
 
+/**
+ * The map of the artists: who is listened to by the same people is near on it. The page downloads it only to choose for
+ * the artists a person plays or typed.
+ */
+export interface AtlasMapFile {
+  /** How many numbers place an artist. */
+  readonly d: number;
+  /** The numbers of every artist, in the order of the index: one letter each, see `MAP_LETTERS`. */
+  readonly v: string;
+}
+
 /** A piece of the atlas: some artists with all their songs, by columns. */
 export interface AtlasPieceFile {
   readonly artists: {
@@ -55,7 +66,10 @@ export interface AtlasPieceFile {
     readonly a: readonly number[];
     /** Their MusicBrainz ids. */
     readonly id: readonly string[];
-    /** For each, the artists people listen to with it, by their places in the index, the closest first. */
+    /**
+     * For each, the artists people listen to with it, by their places in the index, the closest first. The page goes by the
+     * map instead: the next build can leave them out.
+     */
     readonly near: readonly (readonly number[])[];
   };
   readonly songs: AtlasFileSongs;

@@ -482,7 +482,7 @@ describe('Given the screen of the playlist', () => {
       const [first, second] = TestBed.inject(PlaylistService).songs();
       listening.ready({
         songs: new Set([trackPair(first?.song.title ?? '', first?.song.artist ?? '')]),
-        artists: new Set(['nobody']),
+        artists: new Map([['nobody', 1]]),
       });
       await screen.fixture.whenStable();
 

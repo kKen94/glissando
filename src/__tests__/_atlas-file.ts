@@ -1,4 +1,4 @@
-import type { AtlasFileArtists, AtlasFilePiece, AtlasIndexFile, AtlasPieceFile } from '@models';
+import type { AtlasFileArtists, AtlasFilePiece, AtlasIndexFile, AtlasMapFile, AtlasPieceFile } from '@models';
 
 /** The index of an atlas of five artists in two pieces; two of them have the same name. */
 export const INDEX: AtlasIndexFile = {
@@ -19,6 +19,9 @@ export const INDEX: AtlasIndexFile = {
     { n: 1, f: { rock: 1 }, s: {}, d: { 1990: 1 }, l: { en: 1 }, best: false },
   ],
 };
+
+/** The map of its artists: the first Queen next to Verdena, 883 next to Max Pezzali, the other Queen across from the first. */
+export const MAP: AtlasMapFile = { d: 2, v: ['f7', '7f', '9f', '07', 'f9'].join('') };
 
 /** The first piece of that atlas: three songs of two artists, the last one with no words, rated by nobody. */
 export const FIRST_PIECE: AtlasPieceFile = {

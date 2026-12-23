@@ -17,9 +17,9 @@ Terms forbid transferring Spotify Content to third parties (IV.2.5).
 ## Options
 
 1. **Read the most played in the browser, and match them to the atlas.** The genres come from the artists' genres and
-   from the families of their songs in the atlas; in the playlist, the atlas songs the person plays, or whose artists
-   they play, count more. Nothing leaves the browser: only which pieces of the atlas the page downloads depends on it
-   (ADR 0007). A person's own songs join only when the atlas has them.
+   from the families of their songs in the atlas; in the playlist, the atlas songs the person plays, and those by
+   artists they play or near these, count more. Nothing leaves the browser: only which pieces of the atlas the page
+   downloads depends on it (ADR 0007). A person's own songs join only when the atlas has them.
 2. **Also send the person's songs to ReccoBeats, for their sound.** Their songs would join the playlist, but it
    transfers Spotify Content to a third party.
 3. **Keep asking.** The simplest, but it asks for what Spotify already knows.
@@ -45,8 +45,21 @@ Option 1: it uses what Spotify knows without sending it anywhere.
   disconnecting also forgets those chosen knowing the listening.
 - The families read are applied only while the person has picked nothing; once they pick, the families wait for "Use
   these". No family known means the person picks, as before.
-- In the playlist, a known song or artist counts more (`PATH.known`, `TASTE.listened`) and is marked. Growing the atlas
-  is what brings more of a person's own songs.
+- In the playlist, a song or an artist the person knows counts more (`PATH.known`, `TASTE.close`) and is marked. At most
+  one song in five is one they know, and a third are by artists they play (`PATH.playedShare`).
+- **The artists near a person's.** Until 23 December 2026 the page took little more than whole families from the
+  listening: for who plays Italian rock, any rock. Now the atlas has a map of its artists (`map.json`, 160 kB), where
+  those played by the same people are near. The browser finds on it how close each artist is to the hundred a person
+  plays most (`CLOSENESS`), takes more of the pieces of the atlas with the close ones, and makes their songs cheaper.
+- **Each language gets its share** of the close artists, as much as the person plays it, and of the pieces downloaded.
+  The Italian artists are near each other on the map, as the same people play them, and in a few pieces: for 38 people
+  who play 42% of Italian music on average, the lists had 76% of it without this, and have 41% with it.
+- It was measured on public listeners of ListenBrainz, with a map learned without them: 420 lists for 140 of them, each
+  telling the page half of the hundred artists they play most. By other artists they play, which the page did not know,
+  were 22% of the songs before and are 48% now; with the artists told, 47% before and 75% now. The moods are as near to
+  the trip as before, and five times the same trip bring back one song in a hundred. One artist typed, without Spotify,
+  works the same way: 39% instead of 16%. These listeners play a lot and keep count of it, so for other people it may be
+  less.
 - **Accepted risk:** the Developer Policy asks not to analyse Spotify Content to build profiles of users (III.13). The
   page reads the listening only for the person who connected, in their browser and for the time of the tab, and keeps
   nothing. If Spotify reads it otherwise, the reading is switched off with its permission and the page asks again.

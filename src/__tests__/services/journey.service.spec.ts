@@ -315,12 +315,12 @@ describe('Given the way of a person through the page', () => {
       }),
     );
 
-    expect(journey().wanted(7, new Set(['negramaro']))).toEqual({
+    expect(journey().wanted(7, new Map([['negramaro', 2]]))).toEqual({
       genres: { rock: ['genres.style.grunge'], jazz: 'all' },
       decades: [1990],
       lyrics: ['it'],
       artists: ['Mina'],
-      played: new Set(['negramaro']),
+      played: new Map([['negramaro', 2]]),
       seed: 7,
     });
   });

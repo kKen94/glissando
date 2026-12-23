@@ -66,13 +66,20 @@ Option 3.
   the songs found live, which nobody reads.
 - **Christmas songs** come only from 1 December to 6 January, on the person's own calendar (`CHRISTMAS_SEASON`). Their
   title tells them: they are 1 in 400, so in July one list in twenty would have had one.
+- **The map of its artists** says which are played by the same people. It comes from what a few thousand public
+  listeners of ListenBrainz play (CC0), three for each artist asked, of every kind and one in four Italian; from the
+  artists ListenBrainz finds near each one, which weigh little, as they put a singer next to the composer of the same
+  film; and from the genres and languages, which place the artists few play. Each artist has 32 numbers, a letter each:
+  with 48 the lists are the same, and the map weighs half as much again. No name of a listener is kept, not even in the
+  cache, and the map says nothing of any of them.
 - **The page downloads only what a playlist needs.** The atlas is cut in 72 pieces, each with artists of one language
   and the same families, and an index says how many of its songs have each genre, decade and language. A playlist takes
   the pieces of the artists typed and one of each family picked, then draws others until they hold 12,000 songs, about
   350 kB: with 25,000 the songs suit the path as well, and the plan takes twice the time. A piece where twice the share
   of the songs has what the person picked has four times the chances. Chosen by family alone, a quarter of a list of
   grunge was grunge, with 280 songs of it in the atlas; now 91% is. Those with the best known artists come by turns with
-  the others; another draw gives other pieces; and those with artists the person plays come more often.
+  the others; another draw gives other pieces. When the person said some artists, the pieces come by how many of the
+  artists near theirs they have, in shares by language (ADR 0006), and those with the best-known songs lose their turn.
 - **A song many people listen to is cheaper** (`TASTE.heard`), by its tenth among the songs of its language: by mood
   alone, a list of a library this large is mostly of songs few have heard. It counts people and not listens, as a few
   fans can play a song thousands of times; and a song with an article is in the seventh tenth at least, as what people
@@ -146,10 +153,10 @@ Option 3.
   published under that licence, with the credit in the page. ReccoBeats asks no credit and says nothing about
   republishing its numbers. The words of the songs are never stored nor shown.
 - Growing the atlas means building it again, with `npm run atlas --` and one phase at a time: `artists`, `fetch`,
-  `words`, `years`, `batches`, then the reading, and `merge`. How many artists and songs it takes is in `ATLAS_PLAN`.
-  ListenBrainz tells the most listened songs of an artist only to who has a user token: the script reads
-  `LISTENBRAINZ_TOKEN`, or the file `~/.config/glissando/listenbrainz-token`, outside the repository, and sends it only
-  in the header of those requests.
+  `words`, `years`, `batches`, then the reading, and `merge`; then `listeners` and `map`, as the map is of the artists
+  of one atlas. How many artists, songs and listeners it takes is in `ATLAS_PLAN`. ListenBrainz tells the most listened
+  songs of an artist only to who has a user token: the script reads `LISTENBRAINZ_TOKEN`, or the file
+  `~/.config/glissando/listenbrainz-token`, outside the repository, and sends it only in the header of those requests.
 - A page left open while a new atlas comes out still asks for the pieces of its own, so the atlas published before stays
   in `public/atlas` until the next one.
 - GitHub Pages sees which pieces a page downloads. They depend on the genres, decades and languages picked, the artists

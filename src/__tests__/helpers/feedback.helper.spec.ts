@@ -18,9 +18,9 @@ const NO_PREFERENCES: PathPreferences = {
   liked: new Set(),
   avoided: new Set(),
   listenedSongs: new Set(),
-  listenedArtists: new Set(),
+  listenedArtists: new Map(),
   nearTyped: new Set(),
-  nearListened: new Set(),
+  close: new Map(),
   recent: [],
 };
 

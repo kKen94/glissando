@@ -1,22 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { ATLAS_LOAD, FELT_LEVELS, MOODS, MOOD_CONFIDENCE, SOUND_LETTERS, SOUND_SHARE } from '@constants';
-import { comparableName, piecesFor, placesOfNames, songsOfPiece, soundLevels, soundOfLetters } from '@helpers';
+import { ATLAS_LOAD, CLOSENESS, FELT_LEVELS, MOODS, MOOD_CONFIDENCE, SOUND_LETTERS, SOUND_SHARE } from '@constants';
+import { piecesFor, placesOfNames, songsOfPiece, soundLevels, soundOfLetters } from '@helpers';
 import type { AtlasFilePiece, AtlasFileSongs, AtlasIndexFile, AtlasSong, AtlasWanted } from '@models';
 
 import { FIRST_PIECE, INDEX, indexOf } from '../_atlas-file';
 
 /** The pieces a playlist downloads, for some wishes, in order of their place. */
-const taken = (index: AtlasIndexFile, wanted: Partial<AtlasWanted> = {}): number[] =>
-  piecesFor(index, placesOfNames(index), {
-    genres: {},
-    decades: [],
-    lyrics: [],
-    artists: [],
-    played: new Set(),
-    seed: 1,
-    ...wanted,
-  }).sort((a, b) => a - b);
+const taken = (index: AtlasIndexFile, wanted: Partial<AtlasWanted> = {}, closeness: readonly number[] = []): number[] =>
+  piecesFor(
+    index,
+    placesOfNames(index),
+    { genres: {}, decades: [], lyrics: [], artists: [], played: new Map(), seed: 1, ...wanted },
+    closeness,
+  ).sort((a, b) => a - b);
 
 /** The songs of the first piece, with some columns changed. */
 const songs = (change: Partial<AtlasFileSongs> = {}): AtlasSong[] =>
@@ -115,21 +112,67 @@ describe('Given the pieces of the atlas a playlist downloads', () => {
     expect(taken(index, { genres: { jazz: 'all' }, artists: ['QUEEN', 'Nobody'] })).toEqual([0, 2, 3]);
   });
 
-  it('Then those with many artists the person plays come more often than the others', () => {
-    const artists = {
-      n: Array.from({ length: 30 }, (_, place) => `Band ${place}`),
-      g: Array.from({ length: 30 }, () => 0),
-      p: Array.from({ length: 30 }, () => 7),
-    };
-    const index = indexOf(many(60), artists);
-    const times = (played: readonly string[]): number =>
-      Array.from({ length: 50 }, (_, seed) => taken(index, { seed, played: new Set(played) })).filter(places =>
-        places.includes(7),
-      ).length;
+  it("Then those with many artists close to the person's come more often than the others, well known or not", () => {
+    // Ten artists a piece.
+    const pieces = many(60, place => ({ best: place < 30 }));
+    const p = Array.from({ length: 600 }, (_, place) => Math.floor(place / 10));
+    const index = indexOf(pieces, { n: p.map(() => ''), g: p.map(() => 0), p });
+    /** In how many of fifty playlists a piece comes, when the artists of two pieces are this close and the others are not. */
+    const times = (piece: number, close: number): number =>
+      Array.from({ length: 50 }, (_, seed) =>
+        taken(
+          index,
+          { seed },
+          p.map(place => ([7, 40].includes(place) ? close : 0)),
+        ),
+      ).filter(places => places.includes(piece)).length;
 
-    expect(times([])).toBeLessThan(15);
-    expect(times(artists.n.map(comparableName))).toBeGreaterThan(40);
-    expect(times(['nobody'])).toBe(times([]));
+    expect(times(7, CLOSENESS.piece)).toBeLessThan(15);
+    expect(times(7, 1)).toBeGreaterThan(40);
+    expect(times(40, 1)).toBeGreaterThan(40);
+    // Those with the best known artists have no turn of their own.
+    const best = Array.from(
+      { length: 200 },
+      (_, seed) => taken(index, { seed }, [1]).filter(place => place < 30).length,
+    );
+    expect(new Set(best).size).toBeGreaterThan(2);
+  });
+
+  it('Then the same part of the close artists of each language comes, however many pieces they are in', () => {
+    // Ten artists a piece: all close in two Italian pieces, two in each of ten English ones, one in a German one, and
+    // none in a French one, which comes last.
+    const closeInPiece = [10, 10, ...Array.from({ length: 10 }, () => 2), 1, 0];
+    const languages = ['it', 'it', ...Array.from({ length: 10 }, () => 'en'), 'de', 'fr'];
+    const index = indexOf(
+      languages.map(language => ({ l: { [language]: 2500 } })),
+      {
+        n: closeInPiece.flatMap(() => Array.from({ length: 10 }, () => '')),
+        g: closeInPiece.flatMap(() => Array.from({ length: 10 }, () => 0)),
+        p: closeInPiece.flatMap((_, place) => Array.from({ length: 10 }, () => place)),
+      },
+    );
+    const closeness = closeInPiece.flatMap(count => Array.from({ length: 10 }, (_, own) => (own < count ? 1 : 0)));
+
+    for (const seed of SEEDS.slice(0, 40)) {
+      const places = taken(index, { seed }, closeness);
+
+      expect(places).toHaveLength(ENOUGH);
+      expect(places.filter(place => place < 2)).toHaveLength(1);
+      expect(places).not.toContain(12);
+      expect(places).not.toContain(13);
+    }
+  });
+
+  it('Then a piece whose close artists have many songs comes more often than one whose have few', () => {
+    // Ten artists a piece, half as close as they can be in two: with 500 songs each in one, and 125 in the other.
+    const pieces = many(60, place => ({ n: place === 7 ? 5000 : place === 40 ? 1250 : 2500 }));
+    const p = Array.from({ length: 600 }, (_, place) => Math.floor(place / 10));
+    const index = indexOf(pieces, { n: p.map(() => ''), g: p.map(() => 0), p });
+    const closeness = p.map(place => ([7, 40].includes(place) ? 0.7 : 0));
+    const lists = SEEDS.slice(0, 200).map(seed => taken(index, { seed }, closeness));
+    const times = (piece: number): number => lists.filter(places => places.includes(piece)).length;
+
+    expect(times(7)).toBeGreaterThan(1.5 * times(40));
   });
 
   it('Then those with few songs in a language picked are left out, as long as the others have enough', () => {

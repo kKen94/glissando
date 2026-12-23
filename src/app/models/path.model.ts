@@ -20,11 +20,12 @@ export interface PathPreferences {
   readonly avoided: ReadonlySet<string>;
   /** The songs the person plays or saved on Spotify, as title and artist pairs. */
   readonly listenedSongs: ReadonlySet<string>;
-  /** The comparable names of the artists the person plays on Spotify. */
-  readonly listenedArtists: ReadonlySet<string>;
-  /** The comparable names of the artists near the typed ones, and near the listened ones. */
+  /** The artists the person plays on Spotify, by comparable name, with how much. */
+  readonly listenedArtists: ReadonlyMap<string, number>;
+  /** The comparable names of the artists the open services found near the typed ones. */
   readonly nearTyped: ReadonlySet<string>;
-  readonly nearListened: ReadonlySet<string>;
+  /** How close each artist is to those the person plays or typed, by MusicBrainz id: see `AtlasLoaded`. */
+  readonly close: ReadonlyMap<string, number>;
   /** The keys of the songs of the last playlists, the most recent first: another version of one counts as it. */
   readonly recent: readonly (readonly string[])[];
 }
@@ -91,6 +92,8 @@ export interface PoolSong {
   /** How far from itself its mood may be, as nobody is sure of it: see PATH.doubt. */
   readonly doubt: number;
   readonly known: boolean;
+  /** Whether it is by an artist the person plays and did not type: see PATH.playedShare. */
+  readonly played: boolean;
   /** Whether it was found live, not by an artist the person typed, next to an atlas: see PATH.foundShare. */
   readonly found: boolean;
   /** How many lists ago it was in a playlist: 0 for the last one; undefined when it was not. */

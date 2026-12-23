@@ -7,11 +7,11 @@ import { ATLAS_FOLDER } from '@constants';
 import type { AtlasWanted } from '@models';
 import { AtlasService } from '@services';
 
-import { FIRST_PIECE, INDEX, SECOND_PIECE } from '../_atlas-file';
+import { FIRST_PIECE, INDEX, MAP, SECOND_PIECE } from '../_atlas-file';
 import { clearStorage } from '../_dom';
 import { provideTestTranslations } from '../_translations';
 
-const ALL: AtlasWanted = { genres: {}, decades: [], lyrics: [], artists: [], played: new Set(), seed: 1 };
+const ALL: AtlasWanted = { genres: {}, decades: [], lyrics: [], artists: [], played: new Map(), seed: 1 };
 const FAILURE = { status: 503, statusText: 'Unavailable' } as const;
 
 describe('Given the atlas of songs', () => {
@@ -129,20 +129,56 @@ describe('Given the atlas of songs', () => {
     expect(await queen).toBe('mbid-queen');
   });
 
-  it('Then the families and the neighbours of an artist are known by name', async () => {
-    expect.assertions(6);
+  it('Then the families of an artist are known by name, as soon as the index is', async () => {
+    expect.assertions(4);
 
-    expect([atlas.familiesOf('883'), atlas.nearOf(['883'])]).toEqual([[], new Set()]);
-    const loading = atlas.load(ALL);
+    expect(atlas.familiesOf('883')).toEqual([]);
+    const loading = atlas.ready();
     await answer('index', INDEX);
-    // The index is enough for the families; the neighbours come with the pieces.
-    expect(atlas.familiesOf('Max Pezzali')).toEqual(['pop']);
-    expect(atlas.nearOf(['883'])).toEqual(new Set());
-    await Promise.all([answer('0', FIRST_PIECE), answer('1', SECOND_PIECE)]);
     await loading;
 
+    expect(atlas.familiesOf('Max Pezzali')).toEqual(['pop']);
     expect(atlas.familiesOf('Queen')).toEqual(['rock', 'pop']);
-    expect(atlas.nearOf(['883', 'nobody'])).toEqual(new Set(['maxpezzali', 'queen']));
-    expect(atlas.nearOf([])).toEqual(new Set());
+    expect(atlas.familiesOf('Nobody')).toEqual([]);
+  });
+
+  it('Then with some artists of the person, the map tells how close the others are, and it is downloaded once', async () => {
+    expect.assertions(4);
+
+    const first = atlas.load({ ...ALL, played: new Map([['883', 3]]) });
+    await answer('index', INDEX);
+    await answer('map', MAP);
+    await Promise.all([answer('0', FIRST_PIECE), answer('1', SECOND_PIECE)]);
+    const { close } = await first;
+    const closest = [...close].sort(([, a], [, b]) => b - a).map(([id]) => id);
+
+    expect(closest.slice(0, 2)).toEqual(['mbid-883', 'mbid-max']);
+    expect(close.get('mbid-883')).toBe(1);
+    // Typed by hand, whatever they play: the only other artist of its language comes next.
+    const typed = await atlas.load({ ...ALL, artists: ['VERDENA'] });
+    expect(
+      [...typed.close]
+        .filter(([, value]) => value > 0)
+        .sort(([, a], [, b]) => b - a)
+        .map(([id]) => id),
+    ).toEqual(['mbid-verdena', 'mbid-queen']);
+    // An atlas with none of theirs says nothing of the others.
+    expect((await atlas.load({ ...ALL, artists: ['Nobody'] })).close.size).toBe(0);
+  });
+
+  it('Then a map that does not download leaves the songs as they are, and is asked again next time', async () => {
+    expect.assertions(2);
+
+    const wanted = { ...ALL, played: new Map([['883', 3]]) };
+    const first = atlas.load(wanted);
+    await answer('index', INDEX);
+    await fail('map');
+    await Promise.all([answer('0', FIRST_PIECE), answer('1', SECOND_PIECE)]);
+    const loaded = await first;
+    expect([loaded.songs.length, loaded.came, loaded.close.size]).toEqual([4, 'all', 0]);
+
+    const second = atlas.load(wanted);
+    await answer('map', MAP);
+    expect((await second).close.size).toBeGreaterThan(0);
   });
 });

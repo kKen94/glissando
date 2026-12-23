@@ -81,6 +81,8 @@ export class ListeningService {
         Promise.all(TOP_RANGES.map(range => this.api.topTracks(range, stop.signal))),
         this.api.likedTracks(stop.signal),
       ]);
+      // The playlist will want the map of the artists: it comes while the person waits here.
+      this.atlas.map().catch(() => undefined);
       // The atlas tells the families of the artists Spotify gives no genres for; without it, Spotify's genres suffice.
       const [[artists, tracks, liked]] = await Promise.all([
         firstValueFrom(from(reading).pipe(timeout(LISTENING_BUDGET_MS))),

@@ -40,8 +40,9 @@
 - **What people feel, not only the sound.** A cheerful tune can be a sad song, and a song about a killer can make you
   dance. An AI model has estimated how strongly listeners feel each of the ten moods with every song of its list, and
   one most people find sad never lands where you asked for calm or joy.
-- **Your music, not the usual songs.** You pick the genres, the decades and up to three artists you love. With Spotify
-  connected, it starts from what you listen to, and at most one song in five is among those you play most or saved.
+- **Your music, not the usual songs.** You pick the genres, the decades and up to three artists you love, and it looks
+  for those the same people play. With Spotify connected, it starts from what you listen to, and at most one song in
+  five is among those you play most or saved.
 - **New every time.** It picks from 120,000 songs of 9,600 artists, famous and less so. Ask for the same trip again and
   you get other songs: it remembers the last ten playlists.
 - **It learns.** 👎 swaps a song at once and keeps it out of the next playlists; 👍 makes a song more likely to come

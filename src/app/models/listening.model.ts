@@ -16,8 +16,8 @@ export interface SpotifyListening {
  * the page is open, and never leaves the browser.
  */
 export interface ListeningTaste {
-  /** The comparable names of the artists they play most, and of the artists of the songs they play most or like. */
-  readonly artists: ReadonlySet<string>;
+  /** The artists they play most, and those of the songs they play most or like, by comparable name, with how much. */
+  readonly artists: ReadonlyMap<string, number>;
   /** The songs they play most or like, one entry per artist of each, as {@link trackPair} writes them. */
   readonly songs: ReadonlySet<string>;
   /** The families their listening points to, strongest first; empty when none of it is known to the page. */

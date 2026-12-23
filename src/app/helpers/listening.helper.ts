@@ -77,8 +77,8 @@ export const familiarityOf = (
 };
 
 /**
- * What a person's listening says, for the atlas: the artists they play or like, the songs they play or like, and the
- * families all of it points to. Each of the most played counts by its place and adds up over
+ * What a person's listening says, for the atlas: the artists they play or like, with how much, the songs they play or
+ * like, and the families all of it points to. Each of the most played counts by its place and adds up over
  * the periods, and each liked song counts {@link LIKED_WEIGHT}; an artist's families come from Spotify's genres when it
  * gives any, and from the atlas, each family once; a song has those of its artists in the atlas.
  *
@@ -96,17 +96,23 @@ export const listeningOf = (
       weights.set(family, (weights.get(family) ?? 0) + weight);
     }
   };
-  const names = new Set<string>();
+  const artists = new Map<string, number>();
+  const play = (artist: string, weight: number): void => {
+    const name = comparableName(artist);
+    if (name !== '') {
+      artists.set(name, (artists.get(name) ?? 0) + weight);
+    }
+  };
   for (const period of listening.artists) {
     period.forEach((artist, rank) => {
-      names.add(comparableName(artist.name));
+      play(artist.name, rankWeight(rank));
       add([...artist.genres.flatMap(familiesOfGenre), ...familiesOf(artist.name)], rankWeight(rank));
     });
   }
   const listened = new Set<string>();
   const meet = (track: ListenedTrack, weight: number): void => {
     track.artists.forEach(artist => {
-      names.add(comparableName(artist));
+      play(artist, weight);
       if (comparableName(artist) !== '') {
         listened.add(trackPair(track.title, artist));
       }
@@ -117,7 +123,6 @@ export const listeningOf = (
     period.forEach((track, rank) => meet(track, rankWeight(rank)));
   }
   listening.liked.forEach(track => meet(track, LIKED_WEIGHT));
-  names.delete('');
 
   const total = [...weights.values()].reduce((sum, weight) => sum + weight, 0);
   const order = GENRE_FAMILIES.map(family => family.id);
@@ -126,5 +131,5 @@ export const listeningOf = (
     .sort(([a, x], [b, y]) => y - x || order.indexOf(a) - order.indexOf(b))
     .slice(0, FAMILY_HINT.max)
     .map(([family]) => family);
-  return { artists: names, songs: listened, families };
+  return { artists, songs: listened, families };
 };

@@ -2,7 +2,7 @@ import { type WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { LISTENING_BUDGET_MS, SPOTIFY_SCOPES, TOP_RANGES } from '@constants';
+import { LIKED_WEIGHT, LISTENING_BUDGET_MS, SPOTIFY_SCOPES, TOP_RANGES } from '@constants';
 import { SpotifyError, type TopArtist } from '@models';
 import { ListeningService, SpotifyApiService, SpotifyAuthService } from '@services';
 
@@ -75,9 +75,10 @@ describe('Given the reading of what a person plays most on Spotify', () => {
   });
 
   it('Then the three periods and the liked songs are read once for every screen that asks, and kept', async () => {
-    expect.assertions(8);
+    expect.assertions(9);
 
-    const { listening, topArtists, topTracks, likedTracks } = reading();
+    const atlas = new FakeAtlas();
+    const { listening, topArtists, topTracks, likedTracks } = reading({ atlas });
     expect(listening.state()).toBe('idle');
     const first = listening.ensure();
     const second = listening.ensure();
@@ -90,12 +91,14 @@ describe('Given the reading of what a person plays most on Spotify', () => {
     expect(likedTracks).toHaveBeenCalledTimes(1);
     expect(listening.state()).toBe('ready');
     expect(listening.taste()).toEqual({
-      artists: new Set(['luciodalla']),
+      artists: new Map([['luciodalla', expect.closeTo(2 * TOP_RANGES.length + LIKED_WEIGHT)]]),
       songs: new Set(['caruso|luciodalla', 'piazzagrande|luciodalla']),
       families: ['songwriters'],
     });
     await listening.retry();
     expect(topArtists).toHaveBeenCalledTimes(3);
+    // The map of the artists comes meanwhile, for the playlist.
+    expect(atlas.map).toHaveBeenCalledTimes(1);
   });
 
   it('Then one failed call fails the whole reading, which is read again only when asked', async () => {
@@ -185,7 +188,7 @@ describe('Given the reading of what a person plays most on Spotify', () => {
     await Promise.all([forgotten, overtaken]);
 
     expect(listening.state()).toBe('ready');
-    expect(listening.taste()?.artists).toEqual(new Set(['radiohead']));
+    expect([...(listening.taste()?.artists.keys() ?? [])]).toEqual(['radiohead']);
   });
 
   it('Then an artist with no genres gets the families the atlas gives them, and an atlas that fails stops nothing', async () => {
@@ -203,6 +206,7 @@ describe('Given the reading of what a person plays most on Spotify', () => {
     TestBed.resetTestingModule();
     const broken = new FakeAtlas();
     broken.ready.mockRejectedValue(new Error('offline'));
+    broken.map.mockRejectedValue(new Error('offline'));
     broken.songs.set([]);
     const offline = reading({ atlas: broken });
     offline.topArtists.mockResolvedValue([{ name: 'Lucio Dalla', genres: [] }]);

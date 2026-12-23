@@ -82,6 +82,8 @@ export const PATH = {
   /** The largest share of songs the person already knows, and of songs found live, whose mood is less sure. */
   knownShare: 0.2,
   foundShare: 0.2,
+  /** The largest share of songs by artists the person plays: the others are by artists near them, who are new to them. */
+  playedShare: 0.35,
   /** The songs that stay at the arrival before the list ends. */
   endStay: 2,
   /**
@@ -138,23 +140,28 @@ export const POOL_MIN = 120;
 export const MIN_ARTIST_TEXT = 3;
 
 /**
- * What the person prefers, on the scale of the distance in mood: a song is dearer above 0, cheaper below. A song of
- * another decade, or of another genre of a family, has to be much nearer to its stop to be taken. With an era picked,
- * 99% of a list is of it, and with an exact genre 96%, on the 80 genres with enough songs; an artist typed
- * takes about the two songs in twenty an artist may have, and the artists near them seven more. A song found live is
- * cheaper because it is new: its mood, from the sound alone, is always farther from a stop than the best songs of the
- * atlas, so without that none would come in. With it two songs in twenty do when a few are found, three when many are;
- * for seven in ten of them the face from the sound is one listeners feel. With a family picked whole, an artist who has
- * it only by the way, as Kendrick Lamar has jazz, is dearer by up to {@link TASTE.sideFamily}: 99% of a list is by
- * artists who have the family as their main one or with an exact genre of it, against 68% without. A song many people
- * listen to is cheaper too: by mood alone, a list of a library of tens of thousands is mostly of songs few have heard.
+ * What the person prefers, on the scale of the distance in mood: a song is dearer above 0, cheaper below.
+ *
+ * A song of another decade, or of another genre of a family, has to be much nearer to its stop to be taken. With an era
+ * picked, 99% of a list is of it, and with an exact genre 96%, on the 80 genres with enough songs. With a family picked
+ * whole, an artist who has it only by the way, as Kendrick Lamar has jazz, is dearer by up to {@link TASTE.sideFamily}:
+ * 99% of a list is by artists who have the family as their main one or with an exact genre of it, against 68% without.
+ *
+ * An artist typed takes about the two songs in twenty an artist may have. The closer an artist is to those a person plays
+ * or typed, the cheaper, by {@link TASTE.close} at most: on 420 lists for people who play a lot, 48% of the songs were by
+ * artists they play that the page was not told of, against 22% without it. With half of it they are three fewer in a
+ * hundred; with twice, one more, but a list has one artist fewer.
+ *
+ * A song found live is cheaper because it is new: its mood, from the sound alone, is always farther from a stop than the
+ * best songs of the atlas, so without that none would come in. With it two songs in twenty do when a few are found, three
+ * when many are; for seven in ten of them the face from the sound is one listeners feel. A song many people listen to is
+ * cheaper too: by mood alone, a list of a library of tens of thousands is mostly of songs few have heard.
  */
 export const TASTE = {
   typed: -0.3,
   nearTyped: -0.15,
   liked: -0.15,
-  listened: -0.1,
-  nearListened: -0.07,
+  close: -0.5,
   found: -0.15,
   heard: -0.15,
   sideFamily: 0.3,

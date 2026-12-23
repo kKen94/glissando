@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import { SOUND_LETTERS } from '@constants';
-import type { AtlasIndexFile, AtlasPieceFile } from '@models';
+import { MAP_LETTERS, SOUND_LETTERS } from '@constants';
+import type { AtlasIndexFile, AtlasMapFile, AtlasPieceFile } from '@models';
 
 import type { AddedSongs } from './models/added-songs.model';
 import { RECORDINGS } from './open-data';
@@ -63,9 +63,12 @@ export const fakeAtlas = async (page: Page, added?: AddedSongs): Promise<void> =
       i: songs.map(() => ''),
     },
   };
+  // Every invented artist at one point of the map, and the added one across from them.
+  const [first, last] = [MAP_LETTERS.charAt(0), MAP_LETTERS.charAt(MAP_LETTERS.length - 1)];
+  const map: AtlasMapFile = { d: 1, v: artists.map((_, place) => (place < BANDS.length ? first : last)).join('') };
+  const files: Readonly<Record<string, unknown>> = { 'index.json': index, 'map.json': map, '0.json': piece };
   await page.route(
     url => /\/atlas\/[0-9a-f]+\/\w+\.json$/.test(url.pathname),
-    async route =>
-      route.fulfill({ json: new URL(route.request().url()).pathname.endsWith('/index.json') ? index : piece }),
+    async route => route.fulfill({ json: files[new URL(route.request().url()).pathname.split('/').at(-1) ?? ''] }),
   );
 };

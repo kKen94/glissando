@@ -1,11 +1,20 @@
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ATLAS_PLAN } from '@constants';
-import type { AtlasIndexFile, AtlasPieceFile, SoundFeatures } from '@models';
+import { ATLAS_FOLDER, ATLAS_PLAN } from '@constants';
+import type { AtlasIndexFile, AtlasMapFile, AtlasPieceFile, SoundFeatures } from '@models';
 
 import type { AtlasFiles, Chosen, Rating, SeedArtist } from '../../../scripts/atlas/atlas-build.model';
-import { fetchAll, findArtists, findWords, findYears, merge, writeBatches } from '../../../scripts/atlas/build';
+import {
+  fetchAll,
+  findArtists,
+  findListeners,
+  findWords,
+  findYears,
+  merge,
+  writeBatches,
+  writeMap,
+} from '../../../scripts/atlas/build';
 
 /** The network and the cache of the script, in memory: each test fills the cache, and reads what is written. */
 const net = vi.hoisted(() => {
@@ -420,5 +429,41 @@ describe('Given the search of the artists', () => {
     expect(net.files.get('artists.json')).toEqual([
       { mbid: 'a1', name: 'Mina', italian: true, families: ['pop'], styles: [], listens: 7000, rare: false },
     ]);
+  });
+});
+
+describe('Given the map of the artists', () => {
+  it('Then the people who play the artists of the atlas in use are looked for, and kept in the cache', async () => {
+    expect.assertions(1);
+    net.readAtlas.mockReturnValue(published(['Gli anni']));
+    net.getJson.mockResolvedValue(null);
+
+    await findListeners();
+
+    expect(net.files.get('listeners.json')).toEqual({ asked: ['a-883'], people: [] });
+  });
+
+  it('Then it goes next to that atlas, with the numbers of each of its artists', () => {
+    net.readAtlas.mockReturnValue(published(['Gli anni']));
+    net.files.set('listeners.json', { asked: ['a-883'], people: [{ u: '1', a: ['a-883'] }] });
+    net.files.set('similar.json', {});
+
+    writeMap();
+    const [path, text] = net.writeText.mock.calls[0] as [string, string];
+    const map = JSON.parse(text) as AtlasMapFile;
+
+    expect(path.endsWith(join('public', ATLAS_FOLDER, 'map.json'))).toBe(true);
+    expect([map.d, map.v.length]).toEqual([ATLAS_PLAN.map.numbers, ATLAS_PLAN.map.numbers]);
+    expect(net.writeText).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['listeners.json', 'similar.json'])('Then without %s in the cache it stops and writes nothing', name => {
+    net.readAtlas.mockReturnValue(published(['Gli anni']));
+    net.files.set('listeners.json', { asked: [], people: [] });
+    net.files.set('similar.json', {});
+    net.files.delete(name);
+
+    expect(() => writeMap()).toThrow(`${join('/cache', name)} is missing`);
+    expect(net.writeText).not.toHaveBeenCalled();
   });
 });

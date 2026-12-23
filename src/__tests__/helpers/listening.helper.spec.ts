@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { LIKED_WEIGHT } from '@constants';
 import { comparableTitle, familiarityOf, familiesOfGenre, listeningOf, rankWeight, trackPair } from '@helpers';
 import type { FamilyId, ListenedTrack, ListeningTaste, TopArtist } from '@models';
 
@@ -83,7 +84,12 @@ describe('Given the artists and songs a person plays most', () => {
     );
 
     expect(taste.families).toEqual(['rock', 'electronic']);
-    expect(taste.artists).toEqual(new Set(['radiohead', 'daftpunk']));
+    expect(taste.artists).toEqual(
+      new Map([
+        ['radiohead', 1],
+        ['daftpunk', 1],
+      ]),
+    );
     expect(taste.songs).toEqual(new Set());
   });
 
@@ -107,8 +113,26 @@ describe('Given the artists and songs a person plays most', () => {
     expect(taste.songs).toEqual(
       new Set(['creep|radiohead', 'caruso|andreabocelli', 'onemoretime|romanthony', 'onemoretime|daftpunk']),
     );
-    expect(taste.artists).toEqual(new Set(['radiohead', 'andreabocelli', 'romanthony', 'daftpunk']));
+    expect(taste.artists).toEqual(
+      new Map([
+        ['radiohead', 1],
+        ['andreabocelli', rankWeight(1)],
+        ['romanthony', rankWeight(2)],
+        ['daftpunk', rankWeight(2)],
+      ]),
+    );
     expect(taste.families).toEqual(['rock', 'electronic']);
+  });
+
+  it('Then an artist counts more the higher they are and the more periods and songs have them', () => {
+    const dalla: TopArtist = { name: 'Lucio Dalla', genres: [] };
+    const mina: TopArtist = { name: 'Mina', genres: [] };
+    const taste = tasteOf([[dalla, mina], [mina]], [[{ title: 'Caruso', artists: ['Lucio Dalla', 'Mina'] }]], ATLAS, [
+      { title: 'Futura', artists: ['LUCIO DALLA'] },
+    ]);
+
+    expect(taste.artists.get('luciodalla')).toBeCloseTo(2 + LIKED_WEIGHT);
+    expect(taste.artists.get('mina')).toBeCloseTo(2 + rankWeight(1));
   });
 
   it('Then at most three families are kept, the strongest, with ties in the order of the families', () => {
@@ -133,7 +157,12 @@ describe('Given the artists and songs a person plays most', () => {
     ]);
 
     expect(taste.songs).toEqual(new Set(['caruso|luciodalla', 'grandegrandegrande|mina']));
-    expect(taste.artists).toEqual(new Set(['luciodalla', 'mina']));
+    expect(taste.artists).toEqual(
+      new Map([
+        ['luciodalla', LIKED_WEIGHT],
+        ['mina', LIKED_WEIGHT],
+      ]),
+    );
     expect(taste.families).toEqual(['songwriters']);
   });
 
@@ -158,7 +187,7 @@ describe('Given the artists and songs a person plays most', () => {
       ATLAS,
     );
 
-    expect(taste).toEqual({ artists: new Set(['mina']), songs: new Set(['x|mina']), families: [] });
+    expect(taste).toEqual({ artists: new Map([['mina', 1]]), songs: new Set(['x|mina']), families: [] });
   });
 });
 

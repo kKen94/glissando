@@ -1,4 +1,12 @@
-import { ATLAS_LOAD, FELT_PER_LEVEL, LANGUAGE_LETTERS, MOODS, SOUND_LETTERS, STYLE_KEY_PREFIX } from '@constants';
+import {
+  ATLAS_LOAD,
+  CLOSENESS,
+  FELT_PER_LEVEL,
+  LANGUAGE_LETTERS,
+  MOODS,
+  SOUND_LETTERS,
+  STYLE_KEY_PREFIX,
+} from '@constants';
 import type {
   AtlasFileGenres,
   AtlasFilePiece,
@@ -10,6 +18,7 @@ import type {
   SoundFeatures,
 } from '@models';
 
+import { languagesOfPieces, weightsOfArtists } from './atlas-share.helper';
 import { comparableName, decadeOf } from './atlas.helper';
 import { isFamilyId } from './genres.helper';
 import { luckOf } from './mood-path.helper';
@@ -58,31 +67,75 @@ const genreShare = (piece: AtlasFilePiece, genres: GenreChoice): number => {
 };
 
 /**
+ * How many artists close to the person's each piece has: the closest one counts as one, one just close enough, see
+ * {@link CLOSENESS.piece}, as nothing, and one with more songs than the usual more.
+ */
+const closeIn = (index: AtlasIndexFile, closeness: readonly number[]): readonly number[] => {
+  const weights = weightsOfArtists(index);
+  const close = index.pieces.map(() => 0);
+  closeness.forEach((value, artist) => {
+    const piece = index.artists.p[artist] as number;
+    const count = Math.max(0, value - CLOSENESS.piece) / (1 - CLOSENESS.piece);
+    close[piece] = (close[piece] as number) + count * (weights[piece] as number);
+  });
+  return close;
+};
+
+/**
+ * Some pieces, in the order drawn, moved so that wherever a playlist stops taking them it has the same part of the close
+ * artists of each language. The Italian ones are in a few pieces and the English ones in many: by the draw alone, the
+ * Italian pieces came first. A piece goes where half of its own artists are in, so the only piece with the few artists of
+ * a language somebody hardly plays does not come before all the others.
+ */
+const byLanguage = (index: AtlasIndexFile, drawn: readonly number[], close: readonly number[]): number[] => {
+  const languages = languagesOfPieces(index);
+  const closeOf = (piece: number): number => close[piece] as number;
+  const all = new Map<string, number>();
+  const before = drawn.map(piece => {
+    const language = languages[piece] as string;
+    const sum = all.get(language) ?? 0;
+    all.set(language, sum + closeOf(piece));
+    return sum;
+  });
+  return drawn
+    .map((piece, place) => {
+      const total = all.get(languages[piece] as string) as number;
+      return { piece, part: total === 0 ? 1 : ((before[place] as number) + closeOf(piece) / 2) / total };
+    })
+    .sort((a, b) => a.part - b.part)
+    .map(({ piece }) => piece);
+};
+
+/**
  * The pieces of an atlas in the order a playlist wants them. The seed draws them: one where twice the share of the songs
- * suits has four times the chances, and one with some artists the person plays as many times more. Those with the best
- * known artists come by turns with the others.
+ * suits has four times the chances, and so has one with twice the artists close to the person's, see {@link byLanguage}.
+ * When they said none, those with the best known artists come by turns with the others.
  */
 const drawnFor = (
   index: AtlasIndexFile,
   seed: number,
   fitOf: (piece: AtlasFilePiece) => number,
-  played: ReadonlyMap<number, number>,
+  close: readonly number[],
 ): number[] => {
   const drawn = [...index.pieces.entries()]
     .map(([place, piece]) => ({
       place,
       best: piece.best,
-      chances: fitOf(piece) ** 2 * (1 + (played.get(place) ?? 0)),
+      chances: (fitOf(piece) * (1 + (close[place] as number))) ** 2,
     }))
     .filter(({ chances }) => chances > 0)
     .map(({ place, best, chances }) => ({ place, best, luck: Math.log(luckOf(seed, String(place))) / chances }))
     .sort((a, b) => b.luck - a.luck);
-  const best = drawn.filter(piece => piece.best);
-  const others = drawn.filter(piece => !piece.best);
+  const placesOf = (pieces: typeof drawn): number[] => pieces.map(({ place }) => place);
+  if (close.some(count => count > 0)) {
+    return byLanguage(index, placesOf(drawn), close);
+  }
+  const best = placesOf(drawn.filter(piece => piece.best));
+  const others = placesOf(drawn.filter(piece => !piece.best));
   return Array.from({ length: Math.max(best.length, others.length) }, (_, turn) => [
     ...best.slice(turn, turn + 1),
     ...others.slice(turn, turn + 1),
-  ]).flatMap(turn => turn.map(({ place }) => place));
+  ]).flat();
 };
 
 /**
@@ -94,20 +147,19 @@ const drawnFor = (
  * @param index The index of the atlas.
  * @param names The places of its artists, from {@link placesOfNames}.
  * @param wanted What the playlist wants.
+ * @param closeness How close each artist is to the person's, by its place in the index; empty when they said none.
  * @returns The pieces, by their places in the index.
  */
 export const piecesFor = (
   index: AtlasIndexFile,
   names: ReadonlyMap<string, readonly number[]>,
   wanted: AtlasWanted,
+  closeness: readonly number[],
 ): number[] => {
   // Every place below is one of a piece of the index.
   const pieceAt = (place: number): AtlasFilePiece => index.pieces[place] as AtlasFilePiece;
   const piecesOf = (name: string): number[] => (names.get(name) ?? []).map(artist => index.artists.p[artist] as number);
-  const played = new Map<number, number>();
-  for (const place of [...wanted.played].flatMap(piecesOf)) {
-    played.set(place, (played.get(place) ?? 0) + 1);
-  }
+  const close = closeIn(index, closeness);
   const inLanguage = (piece: AtlasFilePiece): number => piece.n * shareOf(piece, piece.l, wanted.lyrics);
   /** The share of a piece that suits, as if its genres, decades and languages said nothing of each other. */
   const fitOf = (piece: AtlasFilePiece, genres = wanted.genres): number =>
@@ -128,11 +180,11 @@ export const piecesFor = (
     }
   };
   for (const [family, choice] of Object.entries(wanted.genres)) {
-    drawnFor(index, wanted.seed, piece => fitOf(piece, { [family]: choice }), played)
+    drawnFor(index, wanted.seed, piece => fitOf(piece, { [family]: choice }), close)
       .slice(0, 1)
       .forEach(place => taken.add(place));
   }
-  const drawn = drawnFor(index, wanted.seed, fitOf, played);
+  const drawn = drawnFor(index, wanted.seed, fitOf, close);
   take(
     drawn.filter(place => fitOf(pieceAt(place)) >= ATLAS_LOAD.share),
     isFull,

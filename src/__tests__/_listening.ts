@@ -39,7 +39,7 @@ export class FakeListening {
    */
   ready(taste: Partial<ListeningTaste> = {}): this {
     this.state.set('ready');
-    this.taste.set({ songs: new Set(), artists: new Set(), families: [], ...taste });
+    this.taste.set({ songs: new Set(), artists: new Map(), families: [], ...taste });
     this.end();
     return this;
   }

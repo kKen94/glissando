@@ -1,4 +1,5 @@
 import {
+  CLOSENESS,
   HEARD_UNKNOWN,
   MIN_ARTIST_TEXT,
   PATH,
@@ -93,18 +94,10 @@ const tasteOf = (
   if (liked || typed) {
     return { taste: cost + (typed ? TASTE.typed : TASTE.liked), doubt: PATH.doubt.asked * unsure };
   }
-  let near: number | undefined;
-  if (preferences.nearTyped.has(artist)) {
-    near = TASTE.nearTyped;
-  } else if (preferences.listenedArtists.has(artist)) {
-    near = TASTE.listened;
-  } else if (preferences.nearListened.has(artist)) {
-    near = TASTE.nearListened;
-  }
-  return {
-    taste: cost + (near ?? 0),
-    doubt: (near === undefined && song.origin === 'atlas' ? PATH.doubt.other : PATH.doubt.near) * unsure,
-  };
+  const close = preferences.close.get(song.artistId) ?? 0;
+  const near = Math.min(TASTE.close * close, preferences.nearTyped.has(artist) ? TASTE.nearTyped : 0);
+  const asked = close >= CLOSENESS.piece || near === TASTE.nearTyped || song.origin === 'live';
+  return { taste: cost + near, doubt: (asked ? PATH.doubt.near : PATH.doubt.other) * unsure };
 };
 
 /** The title of a song as its other versions have it; as it is written, for one that is all signs. */
@@ -167,6 +160,7 @@ export const poolOf = (songs: readonly AtlasSong[], preferences: PathPreferences
   const hasAtlas = songs.some(song => song.origin === 'atlas');
   return (picked.length >= POOL_MIN ? picked : allowed).map(({ song, key, title, own, artist }) => {
     const age = recent.findIndex(list => own.some(name => list.has(name)));
+    const typed = isTyped(artist, preferences.artists);
     return {
       song,
       key,
@@ -181,7 +175,8 @@ export const poolOf = (songs: readonly AtlasSong[], preferences: PathPreferences
         preferences,
       ),
       known: preferences.listenedSongs.has(trackPair(song.title, song.artist)),
-      found: hasAtlas && song.origin === 'live' && !isTyped(artist, preferences.artists),
+      played: preferences.listenedArtists.has(artist) && !typed,
+      found: hasAtlas && song.origin === 'live' && !typed,
       age: age === -1 ? undefined : age,
     };
   });
@@ -337,7 +332,7 @@ const sameArtistAs = (a: PoolSong, b: PoolSong): boolean =>
 /**
  * Whether a song may take a place in a list: never twice, nor in a list that has another song with its title, such as a
  * cover; its artist, under any credit, not within {@link PATH.artistGap} places nor more than once every ten songs; and
- * few songs the person knows or found live.
+ * few songs the person knows, or by artists they play, or found live.
  *
  * @param pool The pool.
  * @param picks The list, as places in the pool; -1 for a place left empty.
@@ -359,6 +354,7 @@ export const fitsAt = (
   }
   let artist = 0;
   let known = 0;
+  let played = 0;
   let found = 0;
   for (const [other, pick] of picks.entries()) {
     const song = pool[pick];
@@ -379,11 +375,13 @@ export const fitsAt = (
       artist += 1;
     }
     known += Number(song.known);
+    played += Number(song.played);
     found += Number(song.found);
   }
   return (
     artist < Math.ceil(size / 10) &&
     (!entry.known || known < Math.floor(PATH.knownShare * size)) &&
+    (!entry.played || played < Math.floor(PATH.playedShare * size)) &&
     (!entry.found || found < Math.floor(PATH.foundShare * size))
   );
 };
