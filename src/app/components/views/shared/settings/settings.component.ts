@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, type ElementRef, computed, inject, 
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { LANGUAGES, LANGUAGE_NAMES, SCREENS, SPOTIFY_APPS_URL } from '@constants';
+import { LANGUAGES, LANGUAGE_NAMES, REPORT_URL, SCREENS, SPOTIFY_APPS_URL } from '@constants';
 import { closeSheet, closeSheetOnBackdrop, openSheet } from '@helpers';
 import type { Language } from '@models';
 import {
@@ -43,6 +43,7 @@ export class SettingsComponent {
 
   protected readonly languages = LANGUAGES.map(code => ({ code, name: LANGUAGE_NAMES[code] }));
   protected readonly appsUrl = SPOTIFY_APPS_URL;
+  protected readonly reportUrl = REPORT_URL;
   protected readonly shareLink = computed(() =>
     this.auth.connected() && !this.key.shared() ? this.key.shareLink() : undefined,
   );

@@ -17,6 +17,9 @@ export const MOODS = [
   { id: 'tension', emoji: '😬', color: '#d8264f', name: 'moods.tension' },
 ] as const;
 
+/** The place of the lowest face, down, in {@link MOODS}. */
+export const DOWN_FACE = MOODS.findIndex(mood => mood.id === 'down');
+
 /** The highest level of a face. */
 export const TOP_LEVEL = 3;
 

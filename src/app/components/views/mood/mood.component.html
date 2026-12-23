@@ -11,6 +11,22 @@
   <gls-faces [levels]="levels()" (stepped)="journey.stepFace(step(), $event)" />
 
   <p class="summary" aria-live="polite" data-automation="mood-summary">{{ summary() }}</p>
+
+  @if (step() === 'feel') {
+    <p class="help" aria-live="polite" data-automation="help">
+      @if (lowest()) {
+        {{ 'mood.help.text' | translate }}
+        <a
+          class="link-button"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-automation="helplines"
+          [href]="helplines()"
+          >{{ 'mood.help.link' | translate }}</a
+        >
+      }
+    </p>
+  }
 </main>
 
 <div class="bar">

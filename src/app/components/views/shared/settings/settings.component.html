@@ -106,6 +106,9 @@
       <button type="button" class="link-button" data-automation="restart-guide" (click)="restartGuide()">
         {{ 'settings.guide' | translate }}
       </button>
+      <a class="link-button" target="_blank" rel="noopener" data-automation="report" [href]="reportUrl">
+        {{ 'settings.report' | translate }}
+      </a>
     </section>
   </div>
 </dialog>

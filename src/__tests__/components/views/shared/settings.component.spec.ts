@@ -202,6 +202,16 @@ describe('Given the settings', () => {
     expect(screen.navigate).toHaveBeenCalledWith(['']);
   });
 
+  it('Then a problem is told on GitHub, where a form asks what is needed', async () => {
+    expect.assertions(1);
+
+    const { page } = await openSettings();
+
+    expect(byAutomation<HTMLAnchorElement>(page, 'report').href).toBe(
+      'https://github.com/kKen94/glissando/issues/new/choose',
+    );
+  });
+
   it('Then the privacy note says that nothing leaves the browser but for Spotify', async () => {
     expect.assertions(1);
 

@@ -15,5 +15,6 @@ export * from './sound.constants';
 export * from './sources.constants';
 export * from './spotify.constants';
 export * from './storage.constants';
+export * from './support.constants';
 export * from './taste.constants';
 export * from './ui.constants';

@@ -43,6 +43,26 @@ describe('Given the screens of the two moods', () => {
       expect(atlas.ready).toHaveBeenCalledTimes(1);
     });
 
+    it('Then a person as down as they can say reads where somebody listens, in their language', async () => {
+      expect.assertions(5);
+
+      const { fixture, page } = await showScreen(MoodComponent, { inputs: { step: 'feel' } });
+      await tap(fixture, 'face-down');
+      await tap(fixture, 'face-down');
+
+      expect(textOf(page, 'help')).toBe('');
+      await tap(fixture, 'face-down');
+      const link = byAutomation<HTMLAnchorElement>(page, 'helplines');
+      expect(textOf(page, 'help')).toContain(TRANSLATIONS.en['mood.help.text']);
+      expect(link.href).toBe('https://findahelpline.com/');
+      // The site they open is not told where they come from.
+      expect(link.rel).toBe('noopener noreferrer');
+
+      await TestBed.inject(LanguageService).choose('it');
+      await fixture.whenStable();
+      expect(link.href).toBe('https://findahelpline.com/it-IT');
+    });
+
     it('Then a mouse reads "click"', async () => {
       expect.assertions(1);
 

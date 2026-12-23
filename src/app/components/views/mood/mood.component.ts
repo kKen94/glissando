@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { LEVEL_NAMES, MOODS, SCREENS } from '@constants';
+import { DOWN_FACE, HELPLINES_URLS, LEVEL_NAMES, MOODS, SCREENS, TOP_LEVEL } from '@constants';
 import { hasMood } from '@helpers';
 import type { MoodLevels, MoodStep } from '@models';
 import { AtlasService, JourneyService, LanguageService, MediaService, PlaylistService } from '@services';
@@ -32,6 +32,9 @@ export class MoodComponent {
   protected readonly picked = computed(() => hasMood(this.levels()));
   protected readonly summary = computed(() => this.summaryOf(this.levels()));
   protected readonly start = computed(() => this.summaryOf(this.journey.feel()));
+  /** Whether the person feels as down as they can say: the page then tells where somebody listens. */
+  protected readonly lowest = computed(() => this.journey.feel()[DOWN_FACE] === TOP_LEVEL);
+  protected readonly helplines = computed(() => HELPLINES_URLS[this.language.current()]);
 
   constructor() {
     // Downloaded while the person picks the faces, the atlas is there when the playlist is made.

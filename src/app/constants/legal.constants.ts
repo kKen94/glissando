@@ -1,9 +1,7 @@
 import type { LegalSection } from '@models';
 
 import { SPOTIFY_APPS_URL } from './spotify.constants';
-
-/** Where a person asks about their data: the public issues of the repository. */
-const ISSUES_URL = 'https://github.com/kKen94/glissando/issues';
+import { ISSUES_URL } from './support.constants';
 
 /** GitHub's privacy statement: GitHub Pages serves the page. */
 const GITHUB_PRIVACY_URL = 'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement';

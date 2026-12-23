@@ -239,23 +239,24 @@ code {
 
 // A link inside a sentence, such as the terms in the consent line: it keeps the text's size and color.
 .text-link {
+  font: inherit;
+}
+
+.link-button,
+.text-link {
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
-  font: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .link-button {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
-  padding: 0 4px;
-  border: 0;
-  background: none;
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .outline-button,
@@ -616,6 +617,12 @@ code {
   b {
     color: var(--ink);
   }
+}
+
+// Where somebody listens, when a person feels as down as they can say.
+.help {
+  margin: 12px 0 0;
+  font-size: 15px;
 }
 
 // The faces.
