@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { addToAtlas } from './atlas';
+import { plainAtlas } from './atlas';
 import { expect, test } from './fixtures';
 import { CLIENT_ID } from './spotify';
 import { textsOf } from './translations';
@@ -69,8 +69,6 @@ test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => 
     // The genres picked by hand start the radios of the open services, and the songs found get their sound.
     expect(openData.hits.radios).toBeGreaterThan(0);
     expect(openData.hits.sound).toBeGreaterThan(0);
-    // A song found there reaches the playlist, not only the calls that found it.
-    await expect(tracks.locator('b').filter({ hasText: LIVE_TITLES }).first()).toBeVisible();
     await expect(page.getByTestId('late-sources')).toHaveCount(0);
     await expect(page.getByTestId('playlist-length')).toHaveText('20 songs · about 1 h 20 min');
     const first = await tracks.first().locator('b').textContent();
@@ -107,10 +105,25 @@ test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => 
     await expect(page.getByTestId('late-sources')).toContainText('ReccoBeats');
   });
 
+  test('Then a song found by the radio of a genre reaches the playlist, not only the calls that found it', async ({
+    page,
+  }) => {
+    await plainAtlas(page);
+
+    await page.goto('./');
+    await page.getByTestId('start').click();
+    await page.getByTestId('mode-atlas').click();
+    await pickTastesAndMoods(page);
+
+    await expect(page.locator('.track b').filter({ hasText: LIVE_TITLES }).first()).toBeVisible();
+  });
+
   test('Then a typed artist is searched, and a song its radio found reaches the playlist', async ({
     page,
     openData,
   }) => {
+    await plainAtlas(page);
+
     await page.goto('./');
     await page.getByTestId('start').click();
     await page.getByTestId('mode-atlas').click();
@@ -143,8 +156,8 @@ test.describe('Given a playlist saved in Spotify', () => {
     openData,
   }) => {
     const problems = watchProblems(page);
-    // Songs the person plays, whose sound fits the way: the playlist takes one of them, whatever the real atlas holds.
-    await addToAtlas(page, 'Radiohead', ['Creep', 'Karma Police', 'No Surprises']);
+    // Songs by an artist the person plays: the playlist takes one of them, whatever the real atlas holds.
+    await plainAtlas(page, { artist: 'Radiohead', titles: ['Creep', 'Karma Police', 'No Surprises'] });
 
     await page.goto('./');
     await page.getByTestId('start').click();

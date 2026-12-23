@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { PATH } from '@constants';
 import {
   arousalOf,
+  askedLevels,
   energyFit,
   fitsEnd,
   foreignLead,
   isHeavy,
   leadsWith,
+  luckOf,
   missesStop,
   moodDistance,
   pathStops,
@@ -113,19 +115,32 @@ describe('Given the start and the arrival of a playlist', () => {
     expect(startStay(CALM, 3)).toBe(0);
   });
 
+  it.each([
+    ['a little of a face is a clear face', { joy: 1 }, { joy: 1.7 }],
+    ['a lot of it stays as it is', { joy: 2 }, { joy: 2 }],
+    ['very much of it is what the strongest songs have', { joy: 3 }, { joy: 2.3 }],
+    ['the other faces keep their share', { tension: 3, down: 1 }, { tension: 2.3, down: 0.77 }],
+    ['two faces picked alike stay alike', { peace: 1, power: 1 }, { peace: 1.7, power: 1.7 }],
+    ['no face is nothing to look for', {}, {}],
+  ])('Then %s', (_, picked, asked) => {
+    const found = askedLevels(levels(picked)).map(level => Number(level.toFixed(2)));
+
+    expect(found).toEqual(levels(asked));
+  });
+
   it('Then the stops stay at the start, glide in even steps, and stay at the arrival for two songs', () => {
     const stops = pathStops(SAD, CALM, 8);
     const peace = stops.map(stop => stop[4]);
 
     expect(stops).toHaveLength(8);
-    expect(stops[0]).toEqual(SAD);
-    expect(stops.slice(-2)).toEqual([CALM, CALM]);
-    expect(peace.slice(1, 6).map(level => level?.toFixed(2))).toEqual(['0.50', '1.00', '1.50', '2.00', '2.50']);
+    expect(stops[0]).toEqual(askedLevels(SAD));
+    expect(stops.slice(-2)).toEqual([askedLevels(CALM), askedLevels(CALM)]);
+    expect(peace.slice(1, 6).map(level => level?.toFixed(2))).toEqual(['0.38', '0.77', '1.15', '1.53', '1.92']);
   });
 
   it('Then three songs or fewer go from the start to the arrival, and one song is the arrival', () => {
-    expect(pathStops(SAD, CALM, 3).map(stop => stop[4])).toEqual([0, 1.5, 3]);
-    expect(pathStops(SAD, CALM, 1)).toEqual([CALM]);
+    expect(pathStops(SAD, CALM, 3).map(stop => stop[4]?.toFixed(2))).toEqual(['0.00', '1.15', '2.30']);
+    expect(pathStops(SAD, CALM, 1)).toEqual([askedLevels(CALM)]);
   });
 
   it('Then near a pleasant end no unpleasant or bittersweet song fits, near an unpleasant one no pleasant song', () => {
@@ -165,5 +180,16 @@ describe('Given a seed', () => {
     expect(numbers).toEqual(Array.from({ length: 5 }, () => b()));
     expect(numbers.every(value => value >= 0 && value < 1)).toBe(true);
     expect(seededRandom(8)()).not.toBe(numbers[0]);
+  });
+
+  it('Then a song has its own luck, the same each time, and another one with another seed', () => {
+    const lucks = Array.from({ length: 400 }, (_, index) => luckOf(7, `Song ${index} — Artist`));
+    const mean = lucks.reduce((sum, luck) => sum + luck, 0) / lucks.length;
+
+    expect(luckOf(7, 'Song 0 — Artist')).toBe(lucks[0]);
+    expect(luckOf(8, 'Song 0 — Artist')).not.toBe(lucks[0]);
+    expect(lucks.every(luck => luck >= 0 && luck < 1)).toBe(true);
+    expect(new Set(lucks).size).toBe(lucks.length);
+    expect(Math.abs(mean - 0.5)).toBeLessThan(0.05);
   });
 });

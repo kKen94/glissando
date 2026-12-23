@@ -12,27 +12,28 @@ const MUSICBRAINZ = 'https://musicbrainz.org';
 const RECCOBEATS = 'https://api.reccobeats.com';
 
 /**
- * Three invented recordings, with invented codes: every radio brings them. Their sound fits the start, the middle and
- * the end of a way from sad to calm closely, so a playlist along that way takes at least one of them over the atlas.
+ * Three invented recordings, with invented codes: every radio brings them. Of all sounds, theirs are the closest to the
+ * start, the middle and the end of a way from sad to calm, so a playlist along that way takes at least one of them over
+ * songs nobody read: in 150 playlists of 150, each with another luck.
  */
 export const RECORDINGS = [
   {
     mbid: 'e2e-recording-1',
     title: 'Paper Lanterns',
     isrc: 'QZE2E2600001',
-    sound: { valence: 0.1, energy: 0.45, danceability: 0.2, acousticness: 0.1, mode: 1 },
+    sound: { valence: 0.3, energy: 0.4, danceability: 0.6, acousticness: 0.4, mode: 0 },
   },
   {
     mbid: 'e2e-recording-2',
     title: 'Quiet Harbour',
     isrc: 'QZE2E2600002',
-    sound: { valence: 0.4, energy: 0.05, danceability: 0.2, acousticness: 0.1, mode: 0 },
+    sound: { valence: 0.55, energy: 0.3, danceability: 0.6, acousticness: 0.4, mode: 0 },
   },
   {
     mbid: 'e2e-recording-3',
     title: 'Slow Tide',
     isrc: 'QZE2E2600003',
-    sound: { valence: 0.6, energy: 0.02, danceability: 0.2, acousticness: 0.4, mode: 0 },
+    sound: { valence: 0.7, energy: 0.05, danceability: 0.6, acousticness: 0.4, mode: 0 },
   },
 ];
 

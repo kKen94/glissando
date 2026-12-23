@@ -18,10 +18,10 @@ import {
   fitsEnd,
   foreignLead,
   leadsWith,
+  luckOf,
   missesStop,
   moodDistance,
   pathStops,
-  seededRandom,
   smoothLevels,
   startStay,
   stopDistance,
@@ -30,18 +30,21 @@ import {
 import { shownFace } from './moods.helper';
 import { byTurns, sharedFaces } from './path-faces.helper';
 
-/** Whether a song is in the genres picked: any song when none is, and a song found through a typed artist. */
-const inGenres = (song: AtlasSong, genres: GenreChoice): boolean =>
-  Object.keys(genres).length === 0 ||
-  song.families.length === 0 ||
-  song.families.some(family => {
-    const choice = genres[family];
-    return (
-      choice === 'all' ||
-      (choice !== undefined &&
-        (song.styles.length === 0 || choice.some(style => song.styles.includes(style.slice(STYLE_KEY_PREFIX.length)))))
-    );
-  });
+/**
+ * What a song costs for the genres picked: nothing in one of them, when none is picked, or when its genre is not known,
+ * as for one found through a typed artist; {@link TASTE.otherStyle} in the family of one of them, but in another genre
+ * of it or in none we know; {@link TASTE.otherFamily} elsewhere.
+ */
+const genreCost = (song: AtlasSong, genres: GenreChoice): number => {
+  if (Object.keys(genres).length === 0 || song.families.length === 0) {
+    return 0;
+  }
+  const choices = song.families.flatMap(family => genres[family] ?? []);
+  if (choices.some(choice => choice === 'all' || song.styles.includes(choice.slice(STYLE_KEY_PREFIX.length)))) {
+    return 0;
+  }
+  return choices.length > 0 ? TASTE.otherStyle : TASTE.otherFamily;
+};
 
 /** Whether a song is by an artist the person typed. */
 const isTyped = (artist: string, typed: readonly string[]): boolean =>
@@ -51,8 +54,8 @@ const isTyped = (artist: string, typed: readonly string[]): boolean =>
   });
 
 /**
- * How much a song suits the person's taste, from 0 to 1, see {@link TASTE}, and how much the doubt on its mood counts,
- * see {@link PATH.doubt}.
+ * How much what the person prefers makes a song dearer, or cheaper when below 0, see {@link TASTE}, and how much the
+ * doubt on its mood counts, see {@link PATH.doubt}. The genres picked say nothing about an artist asked for by name.
  */
 const tasteOf = (
   song: AtlasSong,
@@ -61,8 +64,15 @@ const tasteOf = (
   preferences: PathPreferences,
 ): { taste: number; doubt: number } => {
   const unsure = 1 - song.confidence;
-  if (liked || isTyped(artist, preferences.artists)) {
-    return { taste: TASTE.typed, doubt: PATH.doubt.asked * unsure };
+  const other =
+    preferences.decades.size === 0 || (song.decade !== null && preferences.decades.has(song.decade))
+      ? 0
+      : TASTE.otherDecade;
+  const typed = isTyped(artist, preferences.artists);
+  const found = song.origin === 'live' ? TASTE.found : 0;
+  const cost = (typed ? 0 : genreCost(song, preferences.genres)) + other + found;
+  if (liked || typed) {
+    return { taste: cost + (typed ? TASTE.typed : TASTE.liked), doubt: PATH.doubt.asked * unsure };
   }
   let near: number | undefined;
   if (preferences.nearTyped.has(artist)) {
@@ -72,10 +82,8 @@ const tasteOf = (
   } else if (preferences.nearListened.has(artist)) {
     near = TASTE.nearListened;
   }
-  const genre = Object.keys(preferences.genres).length > 0 && inGenres(song, preferences.genres) ? TASTE.style : 0;
-  const decade = song.decade !== null && preferences.decades.has(song.decade) ? TASTE.decade : 0;
   return {
-    taste: Math.min(1, (near ?? TASTE.base) + genre + decade),
+    taste: cost + (near ?? 0),
     doubt: (near === undefined && song.origin === 'atlas' ? PATH.doubt.other : PATH.doubt.near) * unsure,
   };
 };
@@ -100,7 +108,8 @@ export const identitiesOf = (song: Pick<AtlasSong, 'title' | 'artist' | 'artistI
 /**
  * The songs a playlist may take, with what the planner needs of each: one version of each song, the first one, by its
  * code or by its title and artist; never a song changed before, in any version, nor one in a language not picked; the
- * genres picked, unless fewer than {@link POOL_MIN} songs are left. A like or a recent playlist counts for every version.
+ * families of the genres picked and the artists typed, unless fewer than {@link POOL_MIN} songs are left. A like or a
+ * recent playlist counts for every version.
  *
  * @param songs The songs of the atlas and those found for this playlist, the atlas first.
  * @param preferences What the person prefers.
@@ -124,12 +133,15 @@ export const poolOf = (songs: readonly AtlasSong[], preferences: PathPreferences
     return !duplicate &&
       !own.some(name => avoided.has(name)) &&
       (preferences.lyrics.size === 0 || (song.lyrics !== null && preferences.lyrics.has(song.lyrics)))
-      ? [{ song, key: keys[index] as string, own }]
+      ? [{ song, key: keys[index] as string, own, artist: comparableName(song.artist) }]
       : [];
   });
-  const picked = allowed.filter(({ song }) => inGenres(song, preferences.genres));
-  return (picked.length >= POOL_MIN ? picked : allowed).map(({ song, key, own }) => {
-    const artist = comparableName(song.artist);
+  const picked = allowed.filter(
+    ({ song, artist }) =>
+      genreCost(song, preferences.genres) < TASTE.otherFamily || isTyped(artist, preferences.artists),
+  );
+  const hasAtlas = songs.some(song => song.origin === 'atlas');
+  return (picked.length >= POOL_MIN ? picked : allowed).map(({ song, key, own, artist }) => {
     const age = recent.findIndex(list => own.some(name => list.has(name)));
     return {
       song,
@@ -144,6 +156,7 @@ export const poolOf = (songs: readonly AtlasSong[], preferences: PathPreferences
         preferences,
       ),
       known: preferences.listenedSongs.has(trackPair(song.title, song.artist)),
+      found: hasAtlas && song.origin === 'live' && !isTyped(artist, preferences.artists),
       age: age === -1 ? undefined : age,
     };
   });
@@ -182,20 +195,19 @@ export const moodCost = (entry: PoolSong, target: PathTarget): number =>
 
 /**
  * Builds the function that tells a song's own cost at a stop: its mood, more when it leads with a face the stop has not,
- * less a little for taste, plus a little chance.
+ * what the person prefers, where it was heard last, and a little chance.
  */
 export const unaryOf = (request: PathRequest): ((entry: PoolSong, target: PathTarget, stop: number) => number) => {
-  const random = seededRandom(request.seed);
   const first = startStay(request.feel, request.size);
   return (entry, target, stop) => {
     const atEnds = stop < first || stop >= request.size - PATH.endStay;
     return (
       moodCost(entry, target) +
-      PATH.foreign * foreignLead(entry.song.moods, target.levels) -
-      PATH.taste * entry.taste -
+      PATH.foreign * foreignLead(entry.song.moods, target.levels) +
+      entry.taste -
       (entry.known ? (atEnds ? PATH.knownAtEnds : PATH.known) : 0) +
       (entry.age === undefined ? 0 : (PATH.recent[entry.age] ?? 0)) +
-      PATH.jitter * random()
+      PATH.luck * luckOf(request.seed, entry.key)
     );
   };
 };
@@ -299,7 +311,7 @@ const sameArtistAs = (a: PoolSong, b: PoolSong): boolean =>
 
 /**
  * Whether a song may take a place in a list: never twice, its artist, under any credit, not within
- * {@link PATH.artistGap} places nor more than once every ten songs, and few songs the person knows.
+ * {@link PATH.artistGap} places nor more than once every ten songs, and few songs the person knows or found live.
  *
  * @param pool The pool.
  * @param picks The list, as places in the pool; -1 for a place left empty.
@@ -321,6 +333,7 @@ export const fitsAt = (
   }
   let artist = 0;
   let known = 0;
+  let found = 0;
   for (const [other, pick] of picks.entries()) {
     const song = pool[pick];
     if (other === place || song === undefined) {
@@ -336,6 +349,11 @@ export const fitsAt = (
       artist += 1;
     }
     known += Number(song.known);
+    found += Number(song.found);
   }
-  return artist < Math.ceil(size / 10) && (!entry.known || known < Math.floor(PATH.knownShare * size));
+  return (
+    artist < Math.ceil(size / 10) &&
+    (!entry.known || known < Math.floor(PATH.knownShare * size)) &&
+    (!entry.found || found < Math.floor(PATH.foundShare * size))
+  );
 };

@@ -40,7 +40,8 @@ Option 1: it uses what Spotify knows without sending it anywhere.
   and together they must not drown what the person plays most. Past that, or on any failure, the page goes on without it
   and offers to try again.
 - What is read stays in memory, never in storage (Developer Terms IV.3.1): a reload reads it again, and disconnecting
-  forgets it at once.
+  forgets it at once. The browser keeps the titles of the last playlists, so the next ones have other songs (ADR 0007):
+  disconnecting also forgets those chosen knowing the listening.
 - The families read are applied only while the person has picked nothing; once they pick, the families wait for "Use
   these". No family known means the person picks, as before.
 - In the playlist, a known song or artist counts more (`PATH.known`, `TASTE.listened`) and is marked. Growing the atlas

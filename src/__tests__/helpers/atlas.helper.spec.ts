@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MOODS } from '@constants';
+import { MOODS, WORDS_FOREIGN, WORDS_LEVELS } from '@constants';
 import { atlasSongs, comparableName, decadeOf, liveSong, songKey, soundOfRow } from '@helpers';
 import type { AtlasFile, AtlasFileSong, OpenRecording, SoundFeatures } from '@models';
 
@@ -76,18 +76,17 @@ describe('Given the atlas file', () => {
     expect(song?.confidence).toBe(1);
   });
 
-  it('Then its words are read in halves of a level, and a face the sound cannot tell comes from them', () => {
-    const [half] = atlasSongs(file(row({ m: '0000003000' })), 'it');
-    const [full] = atlasSongs(file(row({ m: '0000006000' })), 'it');
+  it('Then its words are read in halves of a level, and a face gains as much as they give it', () => {
+    const wonder = (digits: string): number => atlasSongs(file(row({ m: digits })), 'it')[0]?.moods[6] ?? Number.NaN;
 
-    expect([half?.moods[6], full?.moods[6]]).toEqual([1.5, 3]);
+    expect(wonder('0000006000') - wonder('0000003000')).toBeCloseTo(1.5 * (WORDS_LEVELS[6]?.[1] ?? 0));
   });
 
   it('Then words in a language the reader may not know are trusted less, and unread words not at all', () => {
     const [italian] = atlasSongs(file(row()), 'de');
     const [unread] = atlasSongs(file(row({ m: '', c: 0 })), 'it');
 
-    expect(italian?.confidence).toBeCloseTo(0.4 + 0.6 * 0.6);
+    expect(italian?.confidence).toBeCloseTo(0.4 + 0.6 * WORDS_FOREIGN);
     expect(unread).toMatchObject({ read: false, confidence: 0.4 });
   });
 

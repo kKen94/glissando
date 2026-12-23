@@ -17,4 +17,6 @@ export const STORAGE_KEYS = {
   playlist: 'glissando.playlist',
   /** The songs liked and changed, which the next playlists prefer or avoid: local. */
   feedback: 'glissando.feedback',
+  /** The songs of the last playlists, which the next ones take less often: local. */
+  recent: 'glissando.recent',
 } as const;

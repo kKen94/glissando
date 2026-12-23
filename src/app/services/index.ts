@@ -8,6 +8,7 @@ export * from './language.service';
 export * from './listening.service';
 export * from './media.service';
 export * from './playlist.service';
+export * from './recent.service';
 export * from './spotify-api.service';
 export * from './spotify-auth.service';
 export * from './spotify-key.service';

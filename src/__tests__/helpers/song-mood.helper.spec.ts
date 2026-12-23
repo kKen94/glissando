@@ -1,12 +1,27 @@
 import { describe, expect, it } from 'vitest';
 
-import { CALM_LIMIT, MOODS, SOUND_HOLDS, WORDS_WEIGHT } from '@constants';
-import { fusedLevels, moodConfidence, soundReading, wordsTrust } from '@helpers';
+import {
+  MOODS,
+  MOOD_CONFIDENCE,
+  SOUND_FEATURES,
+  SOUND_LEVELS,
+  TOP_LEVEL,
+  WORDS_FOREIGN,
+  WORDS_LEVELS,
+} from '@constants';
+import { moodConfidence, songLevels, soundLevels, wordsTrust } from '@helpers';
 import type { SoundFeatures } from '@models';
 
 import { levels } from '../_atlas';
 
 const face = (id: string): number => MOODS.findIndex(mood => mood.id === id);
+
+/** The faces of a mood, the strongest first. */
+const ranked = (mood: readonly number[]): (string | undefined)[] =>
+  mood
+    .map((level, index) => ({ level, id: MOODS[index]?.id }))
+    .sort((a, b) => b.level - a.level)
+    .map(({ id }) => id);
 
 const sound = (change: Partial<SoundFeatures>): SoundFeatures => ({
   valence: 0.5,
@@ -26,46 +41,47 @@ const BALLAD = sound({ valence: 0.12, energy: 0.2, danceability: 0.3, acousticne
 /** A dark, loud, fast track. */
 const DARK = sound({ valence: 0.15, energy: 0.92, danceability: 0.4, acousticness: 0.02, mode: 0 });
 
+describe('Given the numbers that tell a mood', () => {
+  it('Then each face has its line: a start and three numbers with the words, a start and one per feature without', () => {
+    expect(WORDS_LEVELS.map(line => line.length)).toEqual(MOODS.map(() => 4));
+    expect(SOUND_LEVELS.map(line => line.length)).toEqual(MOODS.map(() => SOUND_FEATURES.length + 1));
+  });
+});
+
 describe('Given the sound of a song', () => {
-  it('Then a bright danceable song reads as joy, and as nothing sad', () => {
-    const { levels: heard, energy } = soundReading(SHAPE_OF_YOU);
+  it.each([
+    ['a bright danceable song', SHAPE_OF_YOU, ['joy'], 'sadness'],
+    ['a dark quiet ballad', BALLAD, ['sadness'], 'joy'],
+    ['a dark loud track', DARK, ['power', 'tension'], 'joy'],
+  ])('Then %s sounds first of all of its faces, and not at all of another', (_, song, first, none) => {
+    const heard = soundLevels(song);
 
-    expect(heard[face('joy')]).toBeGreaterThan(1.5);
-    expect(heard[face('sadness')]).toBe(0);
-    expect(heard[face('down')]).toBe(0);
-    expect(energy).toBe(0.652);
+    expect(heard).toHaveLength(MOODS.length);
+    expect(ranked(heard).slice(0, first.length)).toEqual(first);
+    expect(heard[face(none)]).toBeLessThan(0.5);
   });
 
-  it('Then a dark quiet ballad reads as sad, and a dark loud track as tense', () => {
-    expect(soundReading(BALLAD).levels[face('sadness')]).toBeGreaterThan(1);
-    expect(soundReading(BALLAD).levels[face('joy')]).toBe(0);
-    expect(soundReading(DARK).levels[face('tension')]).toBeGreaterThan(1.5);
-  });
+  it('Then no level goes below 0 nor above the top one, however far the sound goes', () => {
+    const extremes = [0, 1].flatMap(valence =>
+      [0, 1].flatMap(energy =>
+        soundLevels(sound({ valence, energy, danceability: valence, acousticness: 1 - energy })),
+      ),
+    );
 
-  it('Then wonder is left to the words, and a spoken track halves what the sound says', () => {
-    const sung = soundReading(SHAPE_OF_YOU).levels;
-    const spoken = soundReading({ ...SHAPE_OF_YOU, speechiness: 0.8 }).levels;
-
-    expect(sung[face('wonder')]).toBeNull();
-    expect(spoken[face('joy')]).toBeCloseTo((sung[face('joy')] ?? 0) / 2);
-  });
-
-  it('Then a face that prefers a key loses some of its level in the other key', () => {
-    const minor = soundReading(BALLAD).levels[face('sadness')] ?? 0;
-    const major = soundReading({ ...BALLAD, mode: 1 }).levels[face('sadness')] ?? 0;
-
-    expect(major).toBeLessThan(minor);
+    expect(extremes.every(level => level >= 0 && level <= TOP_LEVEL)).toBe(true);
+    expect(extremes).toContain(0);
   });
 });
 
 describe('Given how sure the reading of the words is, and the language of the page', () => {
   it.each([
     [2, 'it', 'it', 1],
-    [2, 'en', 'it', 0.85],
-    [2, 'fr', 'it', 0.6],
-    [1, 'it', 'it', 0.5],
-    [0, 'it', 'it', 0],
-    [2, null, 'en', 0.6],
+    [2, 'en', 'it', 1],
+    [2, 'fr', 'it', WORDS_FOREIGN],
+    [1, 'it', 'it', 0.9],
+    [0, 'it', 'it', 0.5],
+    [2, null, 'en', WORDS_FOREIGN],
+    [3, 'it', 'it', 0],
   ] as const)('Then confidence %i in %s read in %s is trusted %d', (confidence, lyrics, language, trust) => {
     expect(wordsTrust(confidence, lyrics, language)).toBeCloseTo(trust);
   });
@@ -73,57 +89,47 @@ describe('Given how sure the reading of the words is, and the language of the pa
 
 describe('Given the sound and the words of a song', () => {
   it('Then without words, or without trust, the mood is the sound alone', () => {
-    const heard = soundReading(SHAPE_OF_YOU);
-    const alone = heard.levels.map(level => level ?? 0);
+    const heard = soundLevels(SHAPE_OF_YOU);
 
-    expect(fusedLevels(heard, null, 1)).toEqual(alone);
-    expect(fusedLevels(heard, levels({ sadness: 3 }), 0)).toEqual(alone);
+    expect(songLevels(SHAPE_OF_YOU, null, 1)).toEqual(heard);
+    expect(songLevels(SHAPE_OF_YOU, levels({ sadness: 3 }), 0)).toEqual(heard);
   });
 
-  it('Then cheerful music with sad words the reader is sure of comes out sad', () => {
-    const fused = fusedLevels(soundReading(SHAPE_OF_YOU), levels({ sadness: 3, down: 2 }), 1);
+  it('Then the mood goes from the sound toward the words as far as they are trusted', () => {
+    const words = levels({ sadness: 3 });
+    const [none, half, all] = [0, 0.5, 1].map(trust => songLevels(BALLAD, words, trust)[face('sadness')] ?? Number.NaN);
 
-    expect(fused[face('sadness')]).toBeGreaterThanOrEqual(2);
-    expect(fused[face('joy')]).toBeLessThan(soundReading(SHAPE_OF_YOU).levels[face('joy')] ?? 0);
+    expect(half).toBeCloseTo(((none ?? 0) + (all ?? 0)) / 2);
+    expect(all).toBeGreaterThan(none ?? 0);
   });
 
-  it('Then wonder comes from the words, as much as they are trusted', () => {
-    expect(fusedLevels(soundReading(SHAPE_OF_YOU), levels({ wonder: 3 }), 0.5)[face('wonder')]).toBe(1.5);
-  });
+  it('Then a sound that is neither cheerful nor dark leaves the first word to the words', () => {
+    const plain = sound({});
 
-  it('Then an excited song is never calm whatever its words say, and is down a little more', () => {
-    const excited = fusedLevels(soundReading(sound({ energy: 1 })), levels({ down: 3, peace: 3 }), 1);
-    const quiet = fusedLevels(soundReading(sound({ energy: 0.2 })), levels({ down: 3, peace: 3 }), 1);
-
-    expect([excited[face('peace')], excited[face('down')]]).toEqual([CALM_LIMIT.peace, CALM_LIMIT.down]);
-    expect(quiet[face('peace')]).toBeGreaterThan(2);
-    expect(quiet[face('down')]).toBeGreaterThan(2);
+    expect(ranked(songLevels(plain, levels({ nostalgia: 3 }), 1))[0]).toBe('nostalgia');
+    expect(ranked(songLevels(plain, levels({ wonder: 3 }), 1))[0]).toBe('wonder');
+    expect(ranked(songLevels(plain, levels({ peace: 3 }), 1))[0]).toBe('peace');
   });
 
   it('Then words of power make a slow song strong, as in "We Are the Champions"', () => {
-    const heard = soundReading(sound({ valence: 0.18, energy: 0.44, danceability: 0.27, acousticness: 0.38 }));
-    const fused = fusedLevels(heard, levels({ power: 3, joy: 2, tenderness: 1 }), 0.85);
+    const champions = sound({ valence: 0.18, energy: 0.44, danceability: 0.27, acousticness: 0.38 });
 
-    expect(heard.levels[face('power')]).toBeLessThan(0.5);
-    expect(Math.max(...fused)).toBe(fused[face('power')]);
-    expect(fused[face('power')]).toBeGreaterThan(1.75);
+    expect(ranked(soundLevels(champions))[0]).not.toBe('power');
+    expect(ranked(songLevels(champions, levels({ power: 3, joy: 2, tenderness: 1 }), 1))[0]).toBe('power');
   });
 
-  it('Then words that do not speak of joy or power lower them less than they lower another face', () => {
-    const joyful = soundReading(SHAPE_OF_YOU);
-    const sad = soundReading(BALLAD);
-    const kept = (reading: typeof joyful, id: string): number =>
-      (fusedLevels(reading, levels({}), 0.5)[face(id)] ?? 0) / (reading.levels[face(id)] ?? 0);
+  it('Then an excited song is much less calm than a quiet one with the same words', () => {
+    const words = levels({ peace: 3 });
+    const calm = (energy: number): number => songLevels(sound({ energy }), words, 1)[face('peace')] ?? Number.NaN;
 
-    expect(kept(joyful, 'joy')).toBeCloseTo(1 - 0.5 * SOUND_HOLDS.weight);
-    expect(kept(sad, 'sadness')).toBeCloseTo(1 - 0.5 * WORDS_WEIGHT);
+    expect(calm(0.2) - calm(1)).toBeGreaterThan(0.5);
   });
 });
 
 describe('Given how the mood of a song was found', () => {
   it.each([
-    [0, false, 0.4],
-    [0, true, 0.55],
+    [0, false, MOOD_CONFIDENCE.sound],
+    [0, true, MOOD_CONFIDENCE.instrumental],
     [1, false, 1],
     [0.5, false, 0.7],
   ])('Then trust %d, instrumental %s, gives confidence %d', (trust, instrumental, confidence) => {

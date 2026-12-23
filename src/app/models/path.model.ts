@@ -89,6 +89,8 @@ export interface PoolSong {
   /** How far from itself its mood may be, as nobody is sure of it: see PATH.doubt. */
   readonly doubt: number;
   readonly known: boolean;
+  /** Whether it was found live, not by an artist the person typed, next to an atlas: see PATH.foundShare. */
+  readonly found: boolean;
   /** How many lists ago it was in a playlist: 0 for the last one; undefined when it was not. */
   readonly age: number | undefined;
 }

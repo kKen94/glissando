@@ -68,6 +68,14 @@ const fakeSpotify = (
   return { findTrack, savePlaylist, taste, atlas, discovery, disconnect };
 };
 
+/**
+ * Moves the clock to a moment that gives each song the same luck, as the seed is the time modulo 2,147,483,647: a
+ * playlist made then has other songs only for another reason.
+ */
+const sameLuckLater = (): void => {
+  vi.setSystemTime(Date.now() + 2_147_483_647);
+};
+
 /** A playlist from sad to calm, made on 9 December 2026. */
 const sadToCalm = async (language: 'en' | 'it' = 'en'): Promise<PlaylistService> => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -295,6 +303,23 @@ describe('Given the playlist being made', () => {
   });
 
   describe('When the person disconnects Spotify', () => {
+    it('Then the songs of the playlists chosen knowing their listening are forgotten, also once planned again', async () => {
+      expect.assertions(3);
+
+      const { disconnect, taste } = fakeSpotify();
+      taste.set({ songs: new Set(), artists: new Set(), families: [] });
+      const playlist = await sadToCalm();
+      const kept = (): unknown => JSON.parse(localStorage.getItem(STORAGE_KEYS.recent) ?? '[]');
+      expect(kept()).toMatchObject([{ listening: true }]);
+
+      disconnect();
+      TestBed.tick();
+      expect(kept()).toEqual([]);
+      await playlist.resize(10);
+
+      expect(kept()).toEqual([]);
+    });
+
     it('Then the songs found there and the link of the playlist saved are forgotten at once', async () => {
       expect.assertions(3);
 
@@ -490,21 +515,20 @@ describe('Given the playlist being made', () => {
       expect(TestBed.inject(PlaylistService).withListening()).toBe(false);
     });
 
-    it('Then the songs they play come before others as near the path', async () => {
-      expect.assertions(2);
+    it('Then the playlist takes more songs by the artists they play than without it', async () => {
+      expect.assertions(1);
 
-      const { taste } = fakeSpotify();
-      const played = ['peace 3.2', 'peace 3.3'];
-      taste.set({
-        songs: new Set(played.map(title => trackPair(title, `Artist of ${title}`))),
-        artists: new Set(),
-        families: [],
-      });
-      const playlist = await sadToCalm();
-      const known = playlist.songs().filter(planned => planned.familiar === 'song');
+      const played = new Set(['peace 3.0', 'peace 3.1', 'peace 3.2', 'peace 3.3'].map(title => `Artist of ${title}`));
+      const theirs = (playlist: PlaylistService): number =>
+        playlist.songs().filter(planned => played.has(planned.song.artist)).length;
+      fakeSpotify();
+      const without = theirs(await sadToCalm());
+      TestBed.resetTestingModule();
+      clearStorage();
+      fakeSpotify().taste.set({ songs: new Set(), artists: new Set([...played].map(comparableName)), families: [] });
 
-      expect(known.map(planned => planned.song.title).sort()).toEqual(played);
-      expect(known.every(planned => playlist.songs().indexOf(planned) >= 10)).toBe(true);
+      // The same moment gives each song the same luck: only the listening can change the choice.
+      expect(theirs(await sadToCalm())).toBeGreaterThan(without);
     });
   });
 
@@ -762,11 +786,10 @@ describe('Given the playlist being made', () => {
       fakeSpotify();
       const playlist = await sadToCalm();
       const first = playlist.songs().map(planned => planned.key);
-      // The same moment gives the same chance: only the last playlist can change the choice.
+      sameLuckLater();
       await playlist.build();
-      const second = playlist.songs().map(planned => planned.key);
 
-      expect(second.filter(key => first.includes(key)).length).toBeLessThan(first.length);
+      expect(playlist.songs().filter(planned => first.includes(planned.key)).length).toBeLessThan(first.length / 2);
     });
 
     it('Then the playlist forgotten to make another one comes back less often too', async () => {
@@ -775,12 +798,40 @@ describe('Given the playlist being made', () => {
       fakeSpotify();
       const playlist = await sadToCalm();
       const first = playlist.songs().map(planned => planned.key);
-      // As the last screen does: the playlist is forgotten, then the same moods make another one, at the same moment.
+      // As the last screen does: the playlist is forgotten, then the same moods make another one.
       playlist.reset();
+      sameLuckLater();
       await playlist.build();
-      const second = playlist.songs().map(planned => planned.key);
 
-      expect(second.filter(key => first.includes(key)).length).toBeLessThan(first.length);
+      expect(playlist.songs().filter(planned => first.includes(planned.key)).length).toBeLessThan(first.length / 2);
+    });
+
+    it('Then they come back less often also once the page is closed and opened again', async () => {
+      expect.assertions(1);
+
+      fakeSpotify();
+      const first = (await sadToCalm()).songs().map(planned => planned.key);
+      // The tab is closed: only what the browser keeps across visits is left.
+      sessionStorage.clear();
+      TestBed.resetTestingModule();
+      fakeSpotify();
+      const again = TestBed.inject(PlaylistService);
+      sameLuckLater();
+      await again.build();
+
+      expect(again.songs().filter(planned => first.includes(planned.key)).length).toBeLessThan(first.length / 2);
+    });
+
+    it('Then a playlist does not count against itself: a new size and the old one again give the same songs', async () => {
+      expect.assertions(1);
+
+      fakeSpotify();
+      const playlist = await sadToCalm();
+      const songs = playlist.songs().map(planned => planned.key);
+      await playlist.resize(24);
+      await playlist.resize(20);
+
+      expect(playlist.songs().map(planned => planned.key)).toEqual(songs);
     });
 
     it('Then the playlist made again is forgotten in the browser at once: a page opened meanwhile does not bring it back', async () => {

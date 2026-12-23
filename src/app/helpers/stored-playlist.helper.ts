@@ -1,5 +1,5 @@
 import { MOODS, OPEN_SOURCES, TOP_LEVEL } from '@constants';
-import type { AtlasSong, OpenSource, PathStop } from '@models';
+import type { AtlasSong, OpenSource, PathStop, RecentList } from '@models';
 
 import { isDecade, isLyrics } from './details.helper';
 import { isFamilyId } from './genres.helper';
@@ -84,3 +84,18 @@ export const storedStops = (value: unknown): PathStop[] =>
  */
 export const storedSources = (value: unknown): OpenSource[] =>
   (isList(value) ? value : []).filter((source): source is OpenSource => OPEN_SOURCES.some(known => known === source));
+
+/**
+ * The songs of the last playlists, read back from storage.
+ *
+ * @param value A stored value.
+ * @returns The lists, in order; one with no time or no songs is left out.
+ */
+export const storedLists = (value: unknown): RecentList[] =>
+  (isList(value) ? value : []).flatMap(list => {
+    if (!isRecord(list) || typeof list['made'] !== 'number') {
+      return [];
+    }
+    const songs = stringsOf(list['songs']);
+    return songs.length === 0 ? [] : [{ made: list['made'], songs, listening: list['listening'] === true }];
+  });

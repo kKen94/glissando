@@ -2,24 +2,25 @@ import type { Page } from '@playwright/test';
 
 import type { AtlasFile, AtlasFileSong } from '@models';
 
+import type { AddedSongs } from './models/added-songs.model';
 import { RECORDINGS } from './open-data';
 
 /**
- * Adds songs by one artist to the atlas the page downloads, with the sound of the invented recordings of the open
- * services, which fits a way from sad to calm closely: a playlist along that way takes at least one of them, whatever
- * songs the real atlas holds.
+ * Takes the words of every song away from the atlas the page downloads, so each one is known by its sound alone, and
+ * adds songs by one artist if asked, with the sound of the invented recordings of the open services. A song read by
+ * nobody has its mood in doubt, more than one found live or by an artist the person plays: one of these reaches the
+ * playlist whatever songs the real atlas holds, and whatever luck they have.
  *
  * @param page The page.
- * @param artist The artist.
- * @param titles The titles, one for each invented sound: the start, the middle and the end of the way.
+ * @param added The songs to add: up to one for each invented sound, the start, the middle and the end of the way.
  */
-export const addToAtlas = async (page: Page, artist: string, titles: readonly string[]): Promise<void> => {
+export const plainAtlas = async (page: Page, added?: AddedSongs): Promise<void> => {
   await page.route(
     url => /\/atlas\/[0-9a-f]+\.json$/.test(url.pathname),
     async route => {
       const response = await route.fetch();
       const atlas = (await response.json()) as AtlasFile;
-      const added: AtlasFileSong[] = titles.map((title, index) => {
+      const songs: AtlasFileSong[] = (added?.titles ?? []).map((title, index) => {
         const { sound } = RECORDINGS[index % RECORDINGS.length] as (typeof RECORDINGS)[number];
         return {
           t: title,
@@ -38,8 +39,8 @@ export const addToAtlas = async (page: Page, artist: string, titles: readonly st
       });
       const json: AtlasFile = {
         ...atlas,
-        artists: [...atlas.artists, { n: artist, id: 'e2e-artist', near: [] }],
-        songs: [...atlas.songs, ...added],
+        artists: [...atlas.artists, ...(added ? [{ n: added.artist, id: 'e2e-artist', near: [] }] : [])],
+        songs: [...atlas.songs.map(song => ({ ...song, m: '', c: 0 as const })), ...songs],
       };
       await route.fulfill({ response, json });
     },

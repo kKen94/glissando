@@ -1,4 +1,13 @@
-import { AROUSAL, ENERGY_OF_AROUSAL, FACE_FAMILIES, MOODS, PATH, UNPLEASANT_FACES, VALENCE_SIGNS } from '@constants';
+import {
+  AROUSAL,
+  ASKED,
+  ENERGY_OF_AROUSAL,
+  FACE_FAMILIES,
+  MOODS,
+  PATH,
+  UNPLEASANT_FACES,
+  VALENCE_SIGNS,
+} from '@constants';
 import type { MoodLevels } from '@models';
 
 /**
@@ -166,8 +175,22 @@ export const startStay = (feel: MoodLevels, size: number): number =>
   Math.min(isHeavy(feel) ? 1 : 2, Math.max(0, Math.floor((size - 2) / 2)));
 
 /**
+ * The levels to look for in a song when a person picks a mood: its strongest face goes to {@link ASKED}, and the others
+ * keep their share of it. "A little" joy is 1.7, a joyful song but not the most joyful, and tension 3 with down 1 is
+ * tension 2.3 with down 0.8.
+ *
+ * @param levels The levels the person picked, whole numbers from 0 to 3.
+ * @returns The levels to look for.
+ */
+export const askedLevels = (levels: MoodLevels): number[] => {
+  const top = Math.max(...levels);
+  return levels.map(level => (top === 0 ? 0 : (level * (ASKED.start + ASKED.step * top)) / top));
+};
+
+/**
  * The mood of each stop: the start for one song, or two when the start is not heavy; a straight glide; the arrival for
- * the last {@link PATH.endStay} songs. Three songs or fewer glide from the first to the last.
+ * the last {@link PATH.endStay} songs. Three songs or fewer glide from the first to the last. Start and arrival are the
+ * ones the person picked, as levels to look for in a song: see {@link askedLevels}.
  *
  * @param feel The levels of the start.
  * @param goal The levels of the arrival.
@@ -177,6 +200,8 @@ export const startStay = (feel: MoodLevels, size: number): number =>
 export const pathStops = (feel: MoodLevels, goal: MoodLevels, size: number): number[][] => {
   const first = startStay(feel, size);
   const last = Math.min(PATH.endStay, Math.max(0, Math.floor((size - 2) / 2)));
+  const from = askedLevels(feel);
+  const to = askedLevels(goal);
   return Array.from({ length: size }, (_, stop) => {
     let share: number;
     if (size <= 3) {
@@ -188,7 +213,7 @@ export const pathStops = (feel: MoodLevels, goal: MoodLevels, size: number): num
     } else {
       share = (stop - first + 1) / (size - first - last + 1);
     }
-    return feel.map((level, face) => level + ((goal[face] as number) - level) * share);
+    return from.map((level, face) => level + ((to[face] as number) - level) * share);
   });
 };
 
@@ -228,4 +253,21 @@ export const seededRandom = (seed: number): (() => number) => {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   };
+};
+
+/**
+ * The luck of a song in a playlist, from 0 to 1: it depends on the seed and on the song alone, so it is the same at every
+ * stop, and a new size or a song changed leaves the luck of the others as it was.
+ *
+ * @param seed The seed of the playlist.
+ * @param key The key of the song.
+ * @returns The luck.
+ */
+export const luckOf = (seed: number, key: string): number => {
+  // FNV-1a, a short hash of a text, started from the seed.
+  let hash = seed ^ 0x811c9dc5;
+  for (let at = 0; at < key.length; at += 1) {
+    hash = Math.imul(hash ^ key.charCodeAt(at), 0x01000193);
+  }
+  return seededRandom(hash)();
 };

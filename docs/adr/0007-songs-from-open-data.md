@@ -45,18 +45,29 @@ Option 3.
   service means fewer new songs, and the page says which one.
 - **What goes to the open services** is only what the person types and picks, and the codes found on those services.
   Nothing read from Spotify (names, IDs, ISRCs) goes there, and the genres the listening suggests start no radio.
-- **The mood of a song** is its sound moved toward its words, as far as the words are trusted:
-  `F = S + W · trust · (T − S)`. On 22 December 2026 the weights were tuned on 550 well-known songs of the atlas, each
-  given one to four faces from memory before looking at its levels, so the measure does not come from the numbers it
-  judges. The face shown suited the song 54% of the times from the sound alone and 71% with the first weights, taken
-  from research on sound and lyrics, which let the words say little about power and peace: "We Are the Champions" came
-  out joyful and sad. With one weight for every face, and words that lower joy and power less than they raise them, it
-  is 80%, and as much on each half of the songs, split by artist.
-- **The way through the moods** is planned on the whole playlist at once (a beam search): the mood first, then the
-  taste, with a limit on how far a song may stray from its stop, no artist too often, and few songs the person knows. A
-  face the person did not pick counts half in the distance; a song of the atlas whose words nobody read counts as
-  farther, one found live only a little, so about two songs in twenty are new, and one by an artist the person typed not
-  at all; and where several faces are picked for an end, each has its share of the songs there.
+- **The mood of a song** goes from what its sound says alone, `S`, to what the words and the sound say together, `W`, as
+  far as the reading of the words is trusted: `F = S + trust · (W − S)`. Both have numbers of their own for each face,
+  `WORDS_LEVELS` and `SOUND_LEVELS`. On 23 December 2026 they were learned from 785 well-known songs of the atlas, each
+  given one to four faces from memory before looking at its levels, and tried on artists they had not learned from, over
+  ten groups of artists. The strongest face was one of the song's 87% of the times where the words were read, 534 songs,
+  and 59% from the sound alone, 251 songs. The first weights, from research on sound and lyrics, let the words say
+  little about power and peace, and "We Are the Champions" came out joyful and sad: 71%. One weight for every face, the
+  version before this one, gave 81% and 42%; its 80%, published on 22 December, left out most songs nobody read. The
+  judge is one memory, and the songs are well known: less famous ones may do worse.
+- **The way through the moods** is planned on the whole playlist at once (a beam search), with a limit on how far a song
+  may stray from its stop, no artist too often, and few songs the person knows. A face the person did not pick counts
+  half in the distance; where several faces are picked for an end, each has its share of the songs there; and a little
+  of a face looks for songs where it is clear, as looking for a faint one finds songs with no clear mood (`ASKED`).
+- **What the person picks** is a cost on the same scale as the distance in mood (`TASTE`): a song of another decade or
+  genre has to be much nearer to its stop to be taken. With a decade picked, 88% of a list is of it, against 22% when it
+  only lowered the cost a little; with a genre of few songs, 43%, against 9%. A song of the atlas whose words nobody
+  read counts as farther. One found live counts so only a little, and is cheaper because it is new, so two to four songs
+  in twenty are new; never more than a fifth, as the sound alone gives the right face to six in ten of them.
+- **The same choices give other songs** each time: the browser keeps the titles of the last ten playlists, whose songs
+  cost more, the recent ones most, and each playlist gives every song its own luck (`PATH.recent`, `PATH.luck`). Six
+  times the same trip: less than one song in twenty comes from the list before, against six when the page remembered
+  three playlists while open, and seventeen after a reload, which forgot them. Changing the size keeps the luck, so nine
+  songs in ten stay.
 - **Terms and privacy:** the page shows its terms of use and its privacy policy, with the minimum terms Spotify asks
   (Developer Terms V.11 and V.12), next to every sign-in and in the settings. Disconnecting forgets at once what came
   from Spotify: the listening, the genres it suggested, the songs found there and the link of the playlist saved.

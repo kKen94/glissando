@@ -3,7 +3,7 @@ import type { AtlasFile, AtlasSong, Decade, FamilyId, Language, OpenRecording, S
 
 import { isDecade, isLyrics } from './details.helper';
 import { isFamilyId } from './genres.helper';
-import { fusedLevels, moodConfidence, soundReading, wordsTrust } from './song-mood.helper';
+import { moodConfidence, songLevels, soundLevels, wordsTrust } from './song-mood.helper';
 
 /**
  * The decade of a year, or null when the page does not offer it.
@@ -64,7 +64,7 @@ export const atlasSongs = (file: AtlasFile, language: Language): AtlasSong[] =>
         artist: artist.n,
         artistId: artist.id,
         isrc: row.i,
-        moods: fusedLevels(soundReading(sound), words, trust),
+        moods: songLevels(sound, words, trust),
         energy: sound.energy,
         confidence: moodConfidence(trust, lyrics === 'none'),
         read: words !== null,
@@ -102,7 +102,7 @@ export const liveSong = (
   artist: recording.artist,
   artistId: recording.artistMbid,
   isrc: recording.isrcs[0] ?? '',
-  moods: fusedLevels(soundReading(sound), null, 0),
+  moods: soundLevels(sound),
   energy: sound.energy,
   confidence: moodConfidence(0, false),
   read: false,

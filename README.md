@@ -39,8 +39,9 @@
   feel, and those in between change the mood a little at a time.
 - **The words count, not only the sound.** A cheerful tune can be a sad song. For about seven songs in ten of its list,
   Glissando also knows what the words say, and one with clearly sad words never lands where you asked for calm or joy.
-- **Your music, not the usual songs.** You pick the genres and up to three artists you love. With Spotify connected, it
-  starts from what you listen to, and at most one song in five is among those you play most or saved.
+- **Your music, not the usual songs.** You pick the genres, the decades and up to three artists you love. With Spotify
+  connected, it starts from what you listen to, and at most one song in five is among those you play most or saved.
+- **New every time.** Ask for the same trip again and you get other songs: it remembers the last ten playlists.
 - **It learns.** 👎 swaps a song at once and keeps it out of the next playlists; 👍 makes a song more likely to come
   back.
 
@@ -57,14 +58,16 @@ their key and send you their Glissando link.
 
 ## Your data stays with you
 
-Glissando has no server, no cookies and no analytics. What it reads from Spotify stays in your browser's memory while
-the page is open, and goes nowhere else. To find new songs, the page asks open music services (ListenBrainz, MusicBrainz
-and ReccoBeats) with only the artists you type, the genres you pick and the codes of the songs found there.
+Glissando has no server, no cookies and no analytics. Your choices and the songs of your last playlists are kept only in
+your browser. What it reads from Spotify stays in the browser's memory while the page is open, and goes nowhere else. To
+find new songs, the page asks open music services (ListenBrainz, MusicBrainz and ReccoBeats) with only the artists you
+type, the genres you pick and the codes of the songs found there.
 
 ## What it does not do well yet
 
-- **Some faces are wrong.** On 550 well-known songs, each given its faces before looking at the result, the one shown
-  fits eight times out of ten: [how it is measured](docs/adr/0007-songs-from-open-data.md). If you find a wrong one,
+- **Some faces are wrong.** On 785 well-known songs, each given its faces before looking at the result, the one shown
+  fits 87 times in 100 when the words are known, and 59 from the sound alone:
+  [how it is measured](docs/adr/0007-songs-from-open-data.md). If you find a wrong one,
   [open an issue](https://github.com/kKen94/glissando/issues): it helps.
 - **The list is still small:** about 3,500 songs, most of them in English or Italian, so some moods have little choice
   in some genres.

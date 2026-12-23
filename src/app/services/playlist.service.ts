@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { NO_MOODS, PATH, PLAYLIST_SIZE, SEARCH_CONCURRENCY, SPOTIFY_OPEN_URL, STORAGE_KEYS } from '@constants';
+import { NO_MOODS, PLAYLIST_SIZE, SEARCH_CONCURRENCY, SPOTIFY_OPEN_URL, STORAGE_KEYS } from '@constants';
 import {
   clampSize,
   comparableName,
@@ -41,6 +41,7 @@ import { FeedbackService } from './feedback.service';
 import { JourneyService } from './journey.service';
 import { LanguageService } from './language.service';
 import { ListeningService } from './listening.service';
+import { RecentService } from './recent.service';
 import { SpotifyApiService } from './spotify-api.service';
 import { SpotifyAuthService } from './spotify-auth.service';
 import { StorageService } from './storage.service';
@@ -60,6 +61,7 @@ export class PlaylistService {
   private readonly auth = inject(SpotifyAuthService);
   private readonly language = inject(LanguageService);
   private readonly listening = inject(ListeningService);
+  private readonly recent = inject(RecentService);
   private readonly storage = inject(StorageService);
   private readonly list = signal<readonly PathStop[]>([]);
   private readonly state = signal<PlaylistStatus>('idle');
@@ -86,8 +88,6 @@ export class PlaylistService {
   private seed = 0;
   /** Counts the builds, so a build that ends after a newer one started is dropped. */
   private builds = 0;
-  /** The songs of the last playlists of this visit, the most recent first: they come back less often. */
-  private recent: readonly (readonly string[])[] = [];
 
   /** How many songs the person asked for. */
   readonly size = signal<number>(PLAYLIST_SIZE.standard);
@@ -164,7 +164,6 @@ export class PlaylistService {
    */
   async build(): Promise<void> {
     const build = ++this.builds;
-    this.remember();
     this.moods.set({ feel: this.journey.feel(), goal: this.journey.goal() });
     this.state.set('gathering');
     this.list.set([]);
@@ -180,10 +179,10 @@ export class PlaylistService {
     this.usePool(atlasIn);
     this.near = found.near;
     this.late.set(found.failed);
-    this.seed = Date.now() % 2_147_483_647;
+    this.made.set(new Date());
+    this.seed = this.made().getTime() % 2_147_483_647;
     this.plan();
     this.madeWithListening.set(this.listening.taste() !== undefined);
-    this.made.set(new Date());
     this.state.set(this.list().length > 0 ? 'ready' : 'failed');
     this.persist();
   }
@@ -191,7 +190,6 @@ export class PlaylistService {
   /** Forgets the playlist, to make another one. */
   reset(): void {
     this.builds += 1;
-    this.remember();
     this.list.set([]);
     this.state.set('idle');
     this.typedName.set(undefined);
@@ -401,14 +399,6 @@ export class PlaylistService {
     this.lastChange = undefined;
   }
 
-  /** Keeps the songs of a playlist made again or forgotten: the next playlists of the visit take them less often. */
-  private remember(): void {
-    const songs = this.list();
-    if (songs.length > 0) {
-      this.recent = [songs.map(stop => songKey(stop.song)), ...this.recent].slice(0, PATH.recent.length);
-    }
-  }
-
   /**
    * Where to look for new songs: the typed artists, and the genres the person picked by hand. Never anything read from
    * Spotify: the families its listening picked stay with the atlas, also next to genres picked by hand.
@@ -441,7 +431,7 @@ export class PlaylistService {
         listenedArtists: taste?.artists ?? new Set(),
         nearTyped: new Set([...this.near, ...this.atlas.nearOf(artists.map(comparableName))]),
         nearListened: this.atlas.nearOf(taste?.artists ?? []),
-        recent: this.recent,
+        recent: this.recent.besides(this.made().getTime()),
       },
     };
   }
@@ -462,6 +452,7 @@ export class PlaylistService {
   }
 
   private forgetSpotify(): void {
+    this.recent.forgetListening();
     this.tracks.set(new Map());
     if (this.savedPlaylist() !== undefined) {
       this.savedPlaylist.set(undefined);
@@ -469,7 +460,16 @@ export class PlaylistService {
     }
   }
 
+  /**
+   * Keeps the playlist for this visit, and its songs for the next playlists; nothing of a playlist chosen knowing the
+   * listening stays for those once Spotify is disconnected.
+   */
   private persist(): void {
+    const songs = this.list().map(stop => songKey(stop.song));
+    const listening = this.madeWithListening();
+    if (songs.length > 0 && (!listening || this.auth.connected())) {
+      this.recent.keep({ made: this.made().getTime(), songs, listening });
+    }
     this.storage.write('session', STORAGE_KEYS.playlist, {
       stops: this.list(),
       ...this.moods(),
@@ -477,7 +477,7 @@ export class PlaylistService {
       name: this.typedName() ?? null,
       made: this.made().getTime(),
       saved: this.savedPlaylist(),
-      listening: this.madeWithListening(),
+      listening,
       withoutAtlas: this.atlasMissing(),
       failed: this.late(),
     });

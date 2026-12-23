@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { storedSong, storedSources, storedStops } from '@helpers';
+import { storedLists, storedSong, storedSources, storedStops } from '@helpers';
 
 import { levels, testSong } from '../_atlas';
 
@@ -86,5 +86,21 @@ describe('Given the songs and the sources of a playlist read back from the brows
   it('Then only the open services the page knows come back', () => {
     expect(storedSources(['ListenBrainz', 'Somewhere', 3, 'ReccoBeats'])).toEqual(['ListenBrainz', 'ReccoBeats']);
     expect(storedSources(undefined)).toEqual([]);
+  });
+
+  it('Then the songs of the last playlists keep their order, and a list with no time or no songs is left out', () => {
+    expect(
+      storedLists([
+        { made: 2, songs: ['A', 3, 'B'], listening: true },
+        'x',
+        { songs: ['A'] },
+        { made: 3, songs: [] },
+        { made: 1, songs: ['C'], listening: 'yes' },
+      ]),
+    ).toEqual([
+      { made: 2, songs: ['A', 'B'], listening: true },
+      { made: 1, songs: ['C'], listening: false },
+    ]);
+    expect(storedLists(undefined)).toEqual([]);
   });
 });
