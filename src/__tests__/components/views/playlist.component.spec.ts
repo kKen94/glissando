@@ -1,9 +1,10 @@
+import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MOODS, SIZE_SETTLE_MS } from '@constants';
 import { trackPair } from '@helpers';
-import { type AtlasSong, SpotifyError, type SpotifyTrack } from '@models';
+import { type AtlasSong, SpotifyError } from '@models';
 import { ClipboardService, JourneyService, PlaylistService, SpotifyApiService, ToastService } from '@services';
 import { PlaylistComponent } from '@views';
 
@@ -38,15 +39,17 @@ const sadToCalm = (): void => {
 /** A Spotify that has every song but the second of the playlist, each with a cover. */
 const fakeApi = {
   provide: SpotifyApiService,
-  useValue: {
-    findTrack: (title: string): Promise<SpotifyTrack | null> =>
+  // The injector of the test: a search still running when it ends finds nothing there, and stops.
+  deps: [Injector],
+  useFactory: (injector: Injector): Partial<SpotifyApiService> => ({
+    findTrack: title =>
       Promise.resolve(
-        title === TestBed.inject(PlaylistService).songs()[1]?.song.title
+        title === injector.get(PlaylistService).songs()[1]?.song.title
           ? null
           : { uri: `spotify:track:${title}`, url: `https://t/${title}`, cover: 'https://i/c.jpg' },
       ),
     savePlaylist: vi.fn(),
-  },
+  }),
 };
 
 const playlistScreen = async (
@@ -390,12 +393,9 @@ describe('Given the screen of the playlist', () => {
       expect.assertions(3);
 
       const { fixture, page } = await playlistScreen(() => undefined, true);
-      await vi.waitFor(async () => {
-        await fixture.whenStable();
-        if (page.querySelectorAll('img.cover').length < 19) {
-          throw new Error('Covers not there yet');
-        }
-      });
+      // This Spotify lacks every song tried in the second place too.
+      await TestBed.inject(PlaylistService).lookUp();
+      await fixture.whenStable();
 
       expect(page.querySelectorAll('img.cover')).toHaveLength(19);
       expect(byAutomation(page, 'track-1').textContent).toContain(TRANSLATIONS.en['playlist.missing']);
@@ -478,6 +478,7 @@ describe('Given the screen of the playlist', () => {
 
       const listening = new FakeListening().ready();
       const screen = await playlistScreen(undefined, true, listening);
+      await TestBed.inject(PlaylistService).lookUp();
       const [first, second] = TestBed.inject(PlaylistService).songs();
       listening.ready({
         songs: new Set([trackPair(first?.song.title ?? '', first?.song.artist ?? '')]),

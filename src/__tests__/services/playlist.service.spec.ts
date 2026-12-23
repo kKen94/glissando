@@ -2,7 +2,7 @@ import { type WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MOODS, STORAGE_KEYS } from '@constants';
+import { MISSING_SWAPS, MOODS, STORAGE_KEYS } from '@constants';
 import { comparableName, songKey, strongestFaces, trackPair } from '@helpers';
 import { type ListeningTaste, SpotifyError, type SpotifyTrack } from '@models';
 import {
@@ -354,25 +354,70 @@ describe('Given the playlist being made', () => {
   });
 
   describe('When the songs are looked up on Spotify', () => {
-    it('Then each song gets its link and cover, and a song Spotify lacks keeps its search link', async () => {
-      expect.assertions(4);
+    const onSpotify = (title: string): SpotifyTrack => ({
+      uri: `spotify:track:${title}`,
+      url: `https://t/${title}`,
+      cover: 'c',
+    });
+
+    it('Then each song gets its link and cover, and one Spotify lacks leaves its place to another', async () => {
+      expect.assertions(5);
 
       const { findTrack } = fakeSpotify();
       const playlist = await sadToCalm();
       const missing = playlist.songs()[1]?.song.title;
-      findTrack.mockImplementation(title =>
-        Promise.resolve(
-          title === missing ? null : { uri: `spotify:track:${title}`, url: `https://t/${title}`, cover: 'c' },
-        ),
+      findTrack.mockImplementation(title => Promise.resolve(title === missing ? null : onSpotify(title)));
+
+      await playlist.lookUp();
+      await playlist.lookUp();
+
+      expect(findTrack).toHaveBeenCalledTimes(21);
+      expect(playlist.songs().map(({ link }) => link)).toStrictEqual(
+        playlist.songs().map(({ song }) => `https://t/${song.title}`),
       );
+      expect(TestBed.inject(FeedbackService).changed().size).toBe(0);
+
+      // A new plan does without it too.
+      await playlist.resize(24);
+      expect(playlist.songs()).toHaveLength(24);
+      expect(playlist.songs().map(({ song }) => song.title)).not.toContain(missing);
+    });
+
+    it('Then a song stays, with its search link, when Spotify lacks those tried in its place too', async () => {
+      expect.assertions(3);
+
+      const { findTrack } = fakeSpotify();
+      const playlist = await sadToCalm();
+      const others = new Set(playlist.songs().flatMap(({ song }, index) => (index === 1 ? [] : [song.title])));
+      findTrack.mockImplementation(title => Promise.resolve(others.has(title) ? onSpotify(title) : null));
 
       await playlist.lookUp();
-      await playlist.lookUp();
 
-      expect(findTrack).toHaveBeenCalledTimes(20);
-      expect(playlist.songs()[0]?.link).toBe(`https://t/${playlist.songs()[0]?.song.title}`);
+      expect(findTrack).toHaveBeenCalledTimes(20 + MISSING_SWAPS);
       expect(playlist.songs()[1]?.track).toBeNull();
       expect(playlist.songs()[1]?.link).toContain('https://open.spotify.com/search/');
+    });
+
+    it('Then a song changed while Spotify looks for it is not replaced twice', async () => {
+      expect.assertions(2);
+
+      const { findTrack } = fakeSpotify();
+      const playlist = await sadToCalm();
+      const tapped = playlist.songs()[1]?.song.title;
+      findTrack.mockImplementation(async title => {
+        if (title !== tapped) {
+          return onSpotify(title);
+        }
+        await playlist.change(1);
+        return null;
+      });
+
+      await playlist.lookUp();
+      const chosen = playlist.songs()[1]?.song.title;
+      await playlist.lookUp();
+
+      expect(chosen).not.toBe(tapped);
+      expect(playlist.songs()[1]?.link).toBe(`https://t/${chosen}`);
     });
 
     it('Then without an account nothing is looked up, and the look-up says why', async () => {

@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { NO_MOODS, PLAYLIST_SIZE, SEARCH_CONCURRENCY, SPOTIFY_OPEN_URL, STORAGE_KEYS } from '@constants';
+import { NO_MOODS, PLAYLIST_SIZE, SPOTIFY_OPEN_URL, STORAGE_KEYS } from '@constants';
 import {
   asFelt,
   clampSize,
@@ -39,7 +39,6 @@ import {
   type PlaylistStatus,
   type SavedPlaylist,
   SpotifyError,
-  type SpotifyTrack,
 } from '@models';
 
 import { AtlasService } from './atlas.service';
@@ -51,6 +50,7 @@ import { ListeningService } from './listening.service';
 import { RecentService } from './recent.service';
 import { SpotifyApiService } from './spotify-api.service';
 import { SpotifyAuthService } from './spotify-auth.service';
+import { SpotifyTracksService } from './spotify-tracks.service';
 import { StorageService } from './storage.service';
 
 /**
@@ -69,6 +69,7 @@ export class PlaylistService {
   private readonly language = inject(LanguageService);
   private readonly listening = inject(ListeningService);
   private readonly recent = inject(RecentService);
+  private readonly spotifyTracks = inject(SpotifyTracksService);
   private readonly storage = inject(StorageService);
   private readonly list = signal<readonly PathStop[]>([]);
   private readonly state = signal<PlaylistStatus>('idle');
@@ -77,10 +78,7 @@ export class PlaylistService {
   /** The moods the playlist was made for: moods picked later change neither its songs nor its name. */
   private readonly moods = signal<Readonly<Record<MoodStep, MoodLevels>>>({ feel: NO_MOODS, goal: NO_MOODS });
   private readonly madeWithListening = signal(false);
-  private readonly tracks = signal<ReadonlyMap<string, SpotifyTrack | null>>(new Map());
   private readonly typedName = signal<string | undefined>(undefined);
-  /** The look-up in progress: the next one waits for it, so a save never misses a song still being looked up. */
-  private searching: Promise<unknown> = Promise.resolve(undefined);
   private readonly made = signal(new Date());
   private readonly savedPlaylist = signal<SavedPlaylist | undefined>(undefined);
   /** Takes back the last song changed or face corrected; none once the list is planned again. */
@@ -127,7 +125,7 @@ export class PlaylistService {
     const stops = pathStops(this.feel(), this.goal(), this.size());
     const liked = this.feedback.liked();
     const faces = this.feedback.faces();
-    const tracks = this.tracks();
+    const tracks = this.spotifyTracks.tracks();
     const taste = this.listening.taste();
     return list.map(({ song, approximate, stop }) => {
       const key = songKey(song);
@@ -324,14 +322,16 @@ export class PlaylistService {
   }
 
   /**
-   * Looks the songs up on Spotify, a few at a time, for their covers and links, after any look-up in progress.
+   * Looks the songs up on Spotify, a few at a time, for their covers and links, after any look-up in progress. A song
+   * Spotify does not have leaves its place to another.
    *
    * @returns What stopped the look-up, such as a {@link SpotifyError}; undefined when Spotify answered for every song.
    */
   lookUp(): Promise<unknown> {
-    const run = this.searching.then(() => this.searchMissing());
-    this.searching = run;
-    return run;
+    return this.spotifyTracks.lookUp(
+      () => this.list().map(stop => stop.song),
+      key => this.insteadOf(key),
+    );
   }
 
   /**
@@ -384,36 +384,22 @@ export class PlaylistService {
     return asFelt(this.pool, this.feedback.faces());
   }
 
-  /** Never rejects: what stops the searches is returned, so the chain of look-ups goes on. */
-  private async searchMissing(): Promise<unknown> {
-    if (!this.auth.connected()) {
-      return new SpotifyError('notConnected');
+  /**
+   * Puts the best song left in the place of one Spotify does not have, which no saved playlist can have. The person did
+   * not change it, so no playlist after this visit leaves it out.
+   *
+   * @param key The song Spotify does not have.
+   * @returns The song in its place, to look up in turn; none when nothing can replace it, or it left the list.
+   */
+  private async insteadOf(key: string): Promise<readonly AtlasSong[]> {
+    await this.ensurePool();
+    const place = this.placeOf(key);
+    const next = place < 0 ? undefined : replacementFor(this.request(), this.felt(), this.list(), place);
+    if (next === undefined) {
+      return [];
     }
-    const connection = this.auth.connection();
-    const queue = this.list()
-      .map(stop => stop.song)
-      .filter(song => !this.tracks().has(songKey(song)));
-    let failure: unknown;
-    const worker = async (): Promise<void> => {
-      for (let song = queue.shift(); song && failure === undefined; song = queue.shift()) {
-        try {
-          const track = await this.api.findTrack(song.title, song.artist, song.isrc);
-          // An answer that arrives after the person disconnected is dropped, and stops the searches left.
-          if (this.auth.connection() !== connection) {
-            throw new SpotifyError('notConnected');
-          }
-          const key = songKey(song);
-          this.tracks.update(tracks => new Map(tracks).set(key, track));
-        } catch (error) {
-          // The first failure stops the searches not started yet: without an account, permission or quota the next
-          // ones would fail too, and a Spotify that does not answer would make each one wait for its timeout. The
-          // songs left are looked up again next time.
-          failure ??= error;
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: SEARCH_CONCURRENCY }, worker));
-    return failure;
+    this.put(place, next);
+    return [next.song];
   }
 
   /** The songs to plan from, as a list is planned again or changed: the atlas is asked again until it is in. */
@@ -470,7 +456,7 @@ export class PlaylistService {
         lyrics: new Set(this.journey.lyrics()),
         artists,
         liked: this.feedback.liked(),
-        avoided: this.feedback.changed(),
+        avoided: new Set([...this.feedback.changed(), ...this.spotifyTracks.missing()]),
         listenedSongs: taste?.songs ?? new Set(),
         listenedArtists: taste?.artists ?? new Set(),
         nearTyped: new Set([...this.near, ...this.atlas.nearOf(artists.map(comparableName))]),
@@ -491,7 +477,6 @@ export class PlaylistService {
 
   private forgetSpotify(): void {
     this.recent.forgetListening();
-    this.tracks.set(new Map());
     if (this.savedPlaylist() !== undefined) {
       this.savedPlaylist.set(undefined);
       this.persist();

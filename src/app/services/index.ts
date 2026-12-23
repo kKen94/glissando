@@ -12,5 +12,6 @@ export * from './recent.service';
 export * from './spotify-api.service';
 export * from './spotify-auth.service';
 export * from './spotify-key.service';
+export * from './spotify-tracks.service';
 export * from './storage.service';
 export * from './toast.service';

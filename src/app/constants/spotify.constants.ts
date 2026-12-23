@@ -43,6 +43,12 @@ export const SEARCH_RESULTS = 5;
 /** How many searches run at once, to stay under Spotify's rate limit. */
 export const SEARCH_CONCURRENCY = 3;
 
+/**
+ * The most songs a look-up puts in the place of those Spotify does not have, each looked up in turn: past them, a song
+ * stays in the list and says so. A person's key has a quota, and a list where so many are missing has another problem.
+ */
+export const MISSING_SWAPS = 10;
+
 /** How long a request to Spotify may take before it counts as failed. */
 export const SPOTIFY_TIMEOUT_MS = 15_000;
 
