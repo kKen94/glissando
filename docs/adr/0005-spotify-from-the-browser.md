@@ -1,6 +1,6 @@
 # 0005. Spotify from the browser, with each person's own key
 
-- **Status:** proposed, 2026-12-14
+- **Status:** accepted, 2026-12-23
 - **Constraints:** no server of ours and no secret in the page (ADR 0003); free for whoever uses it; Spotify's Developer
   Terms
 

@@ -1,6 +1,6 @@
 # 0007. The songs: an atlas of open data, and new songs found live
 
-- **Status:** proposed, 2026-12-15
+- **Status:** accepted, 2026-12-23
 - **Constraints:** no server of ours (ADR 0003); what is read from Spotify stays in the browser (ADR 0006); Spotify's
   Developer Terms and Developer Policy; the licences of the sources
 

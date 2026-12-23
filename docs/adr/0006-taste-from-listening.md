@@ -1,6 +1,6 @@
 # 0006. The taste from what a person plays most, read in the browser
 
-- **Status:** proposed, 2026-12-14
+- **Status:** accepted, 2026-12-23
 - **Constraints:** no server of ours (ADR 0003); each person's own key (ADR 0005); Spotify's Developer Terms and
   Developer Policy
 

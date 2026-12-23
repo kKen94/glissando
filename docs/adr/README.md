@@ -14,9 +14,9 @@ consequences. It avoids reopening, or silently undoing, a choice whose reason ha
 | [0002](0002-angular-without-zone.md)     | The interface: Angular 22 without zone.js                 | accepted, 2026-12-14 |
 | [0003](0003-static-site-on-pages.md)     | A static site on GitHub Pages, with no server of ours     | accepted, 2026-12-14 |
 | [0004](0004-base-versions.md)            | The base versions: Node 26, TypeScript 6.0, Angular 22    | accepted, 2026-12-14 |
-| [0005](0005-spotify-from-the-browser.md) | Spotify from the browser, with each person's own key      | proposed, 2026-12-14 |
-| [0006](0006-taste-from-listening.md)     | The taste from what a person plays most, in the browser   | proposed, 2026-12-14 |
-| [0007](0007-songs-from-open-data.md)     | The songs: an atlas of open data, and new ones found live | proposed, 2026-12-15 |
+| [0005](0005-spotify-from-the-browser.md) | Spotify from the browser, with each person's own key      | accepted, 2026-12-23 |
+| [0006](0006-taste-from-listening.md)     | The taste from what a person plays most, in the browser   | accepted, 2026-12-23 |
+| [0007](0007-songs-from-open-data.md)     | The songs: an atlas of open data, and new ones found live | accepted, 2026-12-23 |
 
 ## Template for a new ADR
 
