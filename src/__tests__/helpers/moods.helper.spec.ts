@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { MOODS, NEUTRAL_COLOR, NO_MOODS } from '@constants';
-import { hasMood, moodColor, shownFace, songFace, strongestFaces } from '@helpers';
+import { hasMood, moodColor, shownFace, strongestFaces } from '@helpers';
 
 const levels = (picked: Readonly<Record<string, number>>): number[] => MOODS.map(mood => picked[mood.id] ?? 0);
+
+/** The emoji of the face a song shows at a stop. */
+const faceOf = (song: readonly number[], stop: readonly number[]): string | undefined =>
+  MOODS[shownFace(song, stop)]?.emoji;
 
 describe('Given the levels of a mood', () => {
   it('Then no face is picked at first', () => {
@@ -22,28 +26,21 @@ describe('Given the levels of a mood', () => {
 
   describe('When a song of the playlist shows its face', () => {
     it('Then it shows its own strongest face, not the face of its stop', () => {
-      expect(songFace(levels({ sadness: 3, nostalgia: 2 }), levels({ peace: 3 }))).toBe('😢');
-      expect(songFace(levels({ down: 1, joy: 2 }), levels({ down: 3 }))).toBe('😄');
+      expect(faceOf(levels({ sadness: 3, nostalgia: 2 }), levels({ peace: 3 }))).toBe('😢');
+      expect(faceOf(levels({ down: 1, joy: 2 }), levels({ down: 3 }))).toBe('😄');
     });
 
     it('Then a tie goes to the face its stop is most about, then to the face earlier in the scale', () => {
       const torn = levels({ sadness: 3, nostalgia: 3 });
 
-      expect(songFace(torn, levels({ sadness: 1, nostalgia: 2 }))).toBe('🥹');
-      expect(songFace(torn, levels({ sadness: 2.5 }))).toBe('😢');
-      expect(songFace(torn, NO_MOODS)).toBe('😢');
+      expect(faceOf(torn, levels({ sadness: 1, nostalgia: 2 }))).toBe('🥹');
+      expect(faceOf(torn, levels({ sadness: 2.5 }))).toBe('😢');
+      expect(faceOf(torn, NO_MOODS)).toBe('😢');
     });
 
     it('Then a song without any face shows the face its stop is most about', () => {
-      expect(songFace(NO_MOODS, levels({ joy: 1.5, peace: 0.5 }))).toBe('😄');
-      expect(songFace([], [])).toBe('😞');
-    });
-
-    it('Then its place among the faces is the one the planner counts', () => {
-      const torn = levels({ sadness: 2, nostalgia: 2 });
-
-      expect(MOODS[shownFace(torn, levels({ nostalgia: 2 }))]?.id).toBe('nostalgia');
-      expect(MOODS[shownFace(torn, levels({ sadness: 2 }))]?.id).toBe('sadness');
+      expect(faceOf(NO_MOODS, levels({ joy: 1.5, peace: 0.5 }))).toBe('😄');
+      expect(faceOf([], [])).toBe('😞');
     });
   });
 

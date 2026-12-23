@@ -79,6 +79,14 @@ test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => 
 
     await page.getByTestId('like').first().click();
     await expect(page.getByTestId('like').first()).toHaveAttribute('aria-pressed', 'true');
+    // A face corrected: the song stays with it where the face belongs, or leaves its place to another.
+    const face = page.getByTestId('face').first();
+    const shown = (await face.textContent())?.trim() ?? '';
+    await face.click();
+    await page.locator('gls-face-picker button[aria-pressed="true"]').click();
+    await expect(page.getByTestId('toast')).toContainText(shown);
+    await expect(face).toHaveClass(/corrected/);
+    await expect(page.locator('gls-face-picker')).toHaveCount(0);
     await page.getByTestId('copy-list').click();
     await expect(page.getByTestId('toast')).not.toBeEmpty();
 

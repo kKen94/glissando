@@ -78,6 +78,9 @@
           @if (late(); as sources) {
             <p class="late" data-automation="late-sources">{{ 'playlist.late' | translate: { sources } }}</p>
           }
+          @if (!taught()) {
+            <p class="late" data-automation="face-hint">{{ 'playlist.face.hint' | translate }}</p>
+          }
           <ol class="timeline" data-automation="tracks" [style.--from]="band().from" [style.--to]="band().to">
             @for (planned of playlist.songs(); track planned.key; let index = $index) {
               <li class="track" [attr.data-automation]="'track-' + index">
@@ -103,7 +106,20 @@
                     }
                   </span>
                 </a>
-                <span class="stage" aria-hidden="true">{{ planned.face }}</span>
+                @let mood = moodOf(planned.face);
+                <button
+                  #face
+                  type="button"
+                  class="stage"
+                  data-automation="face"
+                  [class.corrected]="planned.corrected"
+                  [style.--face-color]="mood.color"
+                  [attr.aria-expanded]="picking() === planned.key"
+                  [attr.aria-label]="'playlist.face.change' | translate: { face: (mood.name | translate) }"
+                  (click)="togglePicker(planned.key)"
+                >
+                  <span aria-hidden="true">{{ mood.emoji }}</span>
+                </button>
                 <button
                   type="button"
                   class="thumb"
@@ -115,6 +131,7 @@
                   <gls-icon name="thumbUp" />
                 </button>
                 <button
+                  #changer
                   type="button"
                   class="thumb"
                   data-automation="change"
@@ -123,6 +140,13 @@
                 >
                   <gls-icon name="thumbDown" />
                 </button>
+                @if (picking() === planned.key) {
+                  <gls-face-picker
+                    [face]="planned.face"
+                    (picked)="correct(index, $event)"
+                    (closed)="closePicker(index)"
+                  />
+                }
               </li>
             }
           </ol>

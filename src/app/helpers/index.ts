@@ -3,6 +3,7 @@ export * from './atlas.helper';
 export * from './details.helper';
 export * from './dialog.helper';
 export * from './duration.helper';
+export * from './feedback.helper';
 export * from './flow.helper';
 export * from './genres.helper';
 export * from './hero.helper';

@@ -43,7 +43,7 @@
   connected, it starts from what you listen to, and at most one song in five is among those you play most or saved.
 - **New every time.** Ask for the same trip again and you get other songs: it remembers the last ten playlists.
 - **It learns.** 👎 swaps a song at once and keeps it out of the next playlists; 👍 makes a song more likely to come
-  back.
+  back. A face looks wrong to you? Tap it and pick yours: from then on, that song goes where you feel it belongs.
 
 ## With or without Spotify
 

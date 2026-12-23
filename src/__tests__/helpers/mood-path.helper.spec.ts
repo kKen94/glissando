@@ -17,6 +17,7 @@ import {
   smoothLevels,
   startStay,
   stopDistance,
+  stopLevels,
   valenceOf,
 } from '@helpers';
 
@@ -141,6 +142,13 @@ describe('Given the start and the arrival of a playlist', () => {
   it('Then three songs or fewer go from the start to the arrival, and one song is the arrival', () => {
     expect(pathStops(SAD, CALM, 3).map(stop => stop[4]?.toFixed(2))).toEqual(['0.00', '1.15', '2.30']);
     expect(pathStops(SAD, CALM, 1)).toEqual([askedLevels(CALM)]);
+  });
+
+  it('Then a stop past the last one, of a list made for more songs, counts as the last', () => {
+    const stops = pathStops(SAD, CALM, 8);
+
+    expect(stopLevels(stops, 2)).toBe(stops[2]);
+    expect(stopLevels(stops, 19)).toBe(stops[7]);
   });
 
   it('Then near a pleasant end no unpleasant or bittersweet song fits, near an unpleasant one no pleasant song', () => {

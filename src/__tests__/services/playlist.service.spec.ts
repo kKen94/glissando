@@ -107,8 +107,8 @@ describe('Given the playlist being made', () => {
       const [first] = playlist.songs();
 
       expect(playlist.songs()).toHaveLength(20);
-      expect(first?.face).toBe('😢');
-      expect(playlist.songs().at(-1)?.face).toBe('😌');
+      expect(first?.face).toBe(SADNESS);
+      expect(playlist.songs().at(-1)?.face).toBe(PEACE);
       expect(first?.track).toBeUndefined();
       expect(first?.link).toBe(
         `https://open.spotify.com/search/${encodeURIComponent(`${first?.song.title} ${first?.song.artist}`)}`,
@@ -236,6 +236,95 @@ describe('Given the playlist being made', () => {
       expect(TestBed.inject(FeedbackService).changed().size).toBe(0);
       expect(playlist.songs()[0]?.liked).toBe(true);
       expect(await playlist.change(99)).toBe(false);
+    });
+  });
+
+  describe('When the person corrects the face of a song', () => {
+    it('Then with a face of its stop it stays, shows that face, and the page opened again still knows it', async () => {
+      expect.assertions(5);
+
+      fakeSpotify();
+      const playlist = await sadToCalm();
+      const last = playlist.songs().at(-1);
+      expect(await playlist.correct(19, PEACE)).toBe(false);
+      expect(playlist.songs().at(-1)).toMatchObject({ key: last?.key, face: PEACE, corrected: true });
+      expect(playlist.songs().at(-1)?.approximate).toBe(false);
+      TestBed.resetTestingModule();
+      fakeSpotify();
+      const again = TestBed.inject(PlaylistService);
+      expect(again.songs().at(-1)).toMatchObject({ key: last?.key, face: PEACE, corrected: true });
+      expect(again.songs().filter(planned => planned.corrected)).toHaveLength(1);
+    });
+
+    it('Then with a face of another mood it leaves its place to a song of the stop, and is not avoided', async () => {
+      expect.assertions(4);
+
+      fakeSpotify();
+      const playlist = await sadToCalm();
+      const last = playlist.songs().at(-1);
+
+      expect(await playlist.correct(19, JOY)).toBe(true);
+      expect(playlist.songs().map(planned => planned.key)).not.toContain(last?.key);
+      expect(playlist.songs().at(-1)?.face).toBe(PEACE);
+      expect(TestBed.inject(FeedbackService).changed().size).toBe(0);
+    });
+
+    it('Then the next playlists take it where that face belongs, and no longer where the page had put it', async () => {
+      expect.assertions(3);
+
+      const atlas = new FakeAtlas();
+      // Few sad songs and many calm ones, one of which is sad for the person: the sad half needs it.
+      atlas.songs.set([
+        ...Array.from({ length: 14 }, (_, index) => testSong(`Calm ${index}`, levels({ peace: 3 }))),
+        ...Array.from({ length: 8 }, (_, index) => testSong(`Sad ${index}`, levels({ sadness: 3 }))),
+      ]);
+      fakeSpotify(true, atlas);
+      const playlist = await sadToCalm();
+      const size = playlist.songs().length;
+      const wrong = playlist.songs().at(-1)?.key;
+      await playlist.correct(size - 1, SADNESS);
+
+      await playlist.build();
+      const place = playlist.songs().findIndex(planned => planned.key === wrong);
+      expect(place).toBeGreaterThan(-1);
+      expect(place).toBeLessThan(size / 2);
+      expect(playlist.songs()[place]?.face).toBe(SADNESS);
+    });
+
+    it('Then the undo gives back the song and the face it had, also one the person had given before', async () => {
+      expect.assertions(5);
+
+      fakeSpotify();
+      const playlist = await sadToCalm();
+      const before = playlist.songs().at(-1);
+      const faces = TestBed.inject(FeedbackService).faces;
+
+      await playlist.correct(19, JOY);
+      playlist.undo();
+      expect(playlist.songs().at(-1)).toEqual(before);
+      expect(faces().size).toBe(0);
+      await playlist.correct(19, PEACE);
+      await playlist.correct(19, JOY);
+      playlist.undo();
+      expect(playlist.songs().at(-1)).toMatchObject({ key: before?.key, face: PEACE, corrected: true });
+      expect([...faces().values()]).toEqual([PEACE]);
+      playlist.undo();
+      expect([...faces().values()]).toEqual([PEACE]);
+    });
+
+    it('Then with no song left for its place it stays as the nearest one, and no song at all does nothing', async () => {
+      expect.assertions(4);
+
+      const atlas = new FakeAtlas();
+      atlas.songs.set(Array.from({ length: 6 }, (_, index) => testSong(`Sad ${index}`, levels({ sadness: 3 }))));
+      fakeSpotify(true, atlas);
+      const playlist = await sadToCalm();
+      await playlist.resize(6);
+
+      expect(await playlist.correct(0, JOY)).toBe(false);
+      expect(playlist.songs()[0]).toMatchObject({ face: JOY, corrected: true, approximate: true });
+      expect(await playlist.correct(99, JOY)).toBe(false);
+      expect(TestBed.inject(FeedbackService).faces().size).toBe(1);
     });
   });
 
@@ -604,7 +693,7 @@ describe('Given the playlist being made', () => {
         TestBed.inject(PlaylistService)
           .songs()
           .map(planned => planned.face),
-      ).toEqual(['😢', '😢']);
+      ).toEqual([SADNESS, SADNESS]);
     });
 
     it('Then a song after stops left out in the middle shows the face of its own stop, not of its place', () => {
@@ -631,7 +720,7 @@ describe('Given the playlist being made', () => {
         TestBed.inject(PlaylistService)
           .songs()
           .map(planned => planned.face),
-      ).toEqual(['😢', '😄']);
+      ).toEqual([SADNESS, JOY]);
     });
 
     it('Then a change after the page opens again plans from the atlas, and from the songs found live', async () => {
@@ -937,7 +1026,7 @@ describe('Given the playlist being made', () => {
     };
 
     it('Then a 👎 changes the song tapped, also when a new size planned the list again meanwhile', async () => {
-      expect.assertions(3);
+      expect.assertions(4);
 
       const { again, download } = await openedAgain();
       const tapped = again.songs()[19]?.key;
@@ -950,6 +1039,25 @@ describe('Given the playlist being made', () => {
       expect(await changing).toBe(true);
       expect([...TestBed.inject(FeedbackService).changed()]).toEqual([tapped]);
       expect(again.songs().map(planned => planned.key)).not.toContain(tapped);
+      again.undo();
+      expect(TestBed.inject(FeedbackService).changed().size).toBe(0);
+    });
+
+    it('Then a face corrected is remembered also when a new size left its song out meanwhile, and taken back', async () => {
+      expect.assertions(4);
+
+      const { again, download } = await openedAgain();
+      const tapped = again.songs()[19]?.key ?? '';
+      const resizing = again.resize(6);
+      const correcting = again.correct(19, SADNESS);
+      download();
+      await resizing;
+
+      expect(await correcting).toBe(true);
+      expect(again.songs().map(planned => planned.key)).not.toContain(tapped);
+      expect(TestBed.inject(FeedbackService).faces().get(tapped)).toBe(SADNESS);
+      again.undo();
+      expect(TestBed.inject(FeedbackService).faces().size).toBe(0);
     });
 
     it('Then a new size is dropped when another playlist is started meanwhile', async () => {

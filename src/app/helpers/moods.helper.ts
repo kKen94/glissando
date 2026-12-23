@@ -38,16 +38,6 @@ export const shownFace = (song: MoodLevels, stop: readonly number[]): number =>
   ).face;
 
 /**
- * The emoji of the face a song shows at a stop: see {@link shownFace}.
- *
- * @param song The song's levels, in the order of {@link MOODS}.
- * @param stop The levels of the song's stop, possibly between two whole levels.
- * @returns The emoji.
- */
-export const songFace = (song: MoodLevels, stop: readonly number[]): string =>
-  (MOODS[shownFace(song, stop)] as (typeof MOODS)[number]).emoji;
-
-/**
  * The color of a mood: the colors of its faces, mixed by their levels.
  *
  * @param levels Levels in the order of {@link MOODS}.

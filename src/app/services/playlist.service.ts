@@ -2,27 +2,30 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 
 import { NO_MOODS, PLAYLIST_SIZE, SEARCH_CONCURRENCY, SPOTIFY_OPEN_URL, STORAGE_KEYS } from '@constants';
 import {
+  asFelt,
   clampSize,
   comparableName,
+  correctedStop,
+  dayName,
+  familiarityOf,
   hasMood,
   isRecord,
   levelsOf,
   pathStops,
   planPath,
+  playlistText,
   radiosOf,
   replacementFor,
-  songFace,
+  shownFace,
   songKey,
+  stopLevels,
   storedSources,
   storedStops,
   strongestFaces,
-  trackPair,
 } from '@helpers';
 import {
   type AtlasSong,
-  type Change,
   type DiscoverySeeds,
-  type Familiarity,
   type MoodLevels,
   type MoodStep,
   type OpenSource,
@@ -47,7 +50,7 @@ import { SpotifyAuthService } from './spotify-auth.service';
 import { StorageService } from './storage.service';
 
 /**
- * The playlist being made: its songs, name and size, the 👍 and 👎 on its songs, and saving it in Spotify. Its songs
+ * The playlist being made: its songs, name and size, what the person says of its songs, and saving it in Spotify. Its songs
  * come from the atlas and from the open services, asked while it is made; it lasts until the tab closes, so it survives
  * the trip to Spotify's sign-in page.
  */
@@ -76,7 +79,8 @@ export class PlaylistService {
   private searching: Promise<unknown> = Promise.resolve(undefined);
   private readonly made = signal(new Date());
   private readonly savedPlaylist = signal<SavedPlaylist | undefined>(undefined);
-  private lastChange: Change | undefined;
+  /** Takes back the last song changed or face corrected; none once the list is planned again. */
+  private takeBack: (() => void) | undefined;
   /** The songs the playlist is planned from: the atlas once it is in, and {@link known}. */
   private pool: readonly AtlasSong[] = [];
   /** Whether the pool has the atlas: until it has, each new plan asks for the atlas again. */
@@ -118,26 +122,22 @@ export class PlaylistService {
     const list = this.list();
     const stops = pathStops(this.feel(), this.goal(), this.size());
     const liked = this.feedback.liked();
+    const faces = this.feedback.faces();
     const tracks = this.tracks();
     const taste = this.listening.taste();
     return list.map(({ song, approximate, stop }) => {
       const key = songKey(song);
       const track = tracks.get(key);
-      let familiar: Familiarity | undefined;
-      if (taste?.songs.has(trackPair(song.title, song.artist))) {
-        familiar = 'song';
-      } else if (taste?.artists.has(comparableName(song.artist))) {
-        familiar = 'artist';
-      }
       return {
         song,
         key,
         // The stop the song was planned for; while a new size is being planned, the last stop of the new size.
-        face: songFace(song.moods, stops[Math.min(stop, stops.length - 1)] as number[]),
+        face: shownFace(song.moods, stopLevels(stops, stop)),
+        corrected: faces.has(key),
         liked: liked.has(key),
         track,
         link: track?.url ?? `${SPOTIFY_OPEN_URL}/search/${encodeURIComponent(`${song.title} ${song.artist}`)}`,
-        familiar,
+        familiar: familiarityOf(song, taste),
         approximate,
       };
     });
@@ -168,7 +168,7 @@ export class PlaylistService {
     this.state.set('gathering');
     this.list.set([]);
     this.savedPlaylist.set(undefined);
-    this.lastChange = undefined;
+    this.takeBack = undefined;
     // The playlist replaced is forgotten in the browser too: a page opened again meanwhile does not bring it back.
     this.persist();
     const [atlasIn, found] = await Promise.all([this.atlasLoaded(), this.discovery.discover(this.seeds())]);
@@ -195,7 +195,7 @@ export class PlaylistService {
     this.typedName.set(undefined);
     this.size.set(PLAYLIST_SIZE.standard);
     this.savedPlaylist.set(undefined);
-    this.lastChange = undefined;
+    this.takeBack = undefined;
     this.persist();
   }
 
@@ -255,36 +255,67 @@ export class PlaylistService {
       return false;
     }
     await this.ensurePool();
-    // While the atlas downloaded, a new size may have planned the list again: the song tapped is found by its key.
     const key = songKey(tapped.song);
-    const list = this.list();
-    const place = list.findIndex(stop => songKey(stop.song) === key);
-    const stop = list[place];
+    const place = this.placeOf(key);
+    const stop = this.list()[place];
     if (!stop) {
       // A new plan already left it out: the 👎 still keeps it out of the next playlists.
-      this.lastChange = { index: undefined, stop: tapped, liked: this.feedback.change(key) };
+      const liked = this.feedback.change(key);
+      this.takeBack = () => this.feedback.unchange(key, liked);
       return true;
     }
-    const next = replacementFor(this.request(), this.pool, list, place);
+    const next = replacementFor(this.request(), this.felt(), this.list(), place);
     if (!next) {
       return false;
     }
-    this.lastChange = { index: place, stop, liked: this.feedback.change(key) };
-    this.list.set(list.map((other, at) => (at === place ? next : other)));
-    this.persist();
+    const liked = this.feedback.change(key);
+    this.takeBack = () => {
+      this.feedback.unchange(key, liked);
+      this.put(place, stop);
+    };
+    this.put(place, next);
     return true;
   }
 
-  /** Takes the last change back: the song comes back to its place, liked again if it was. */
-  undo(): void {
-    const change = this.lastChange;
-    if (!change) {
-      return;
+  /**
+   * Gives a song the face the person feels, and remembers it for the next playlists. When that face is not one of the
+   * song's stop, the best song left takes its place; with none left, it stays as the nearest one.
+   *
+   * @param index The song's place, when the person picks the face.
+   * @param face The face, by its place in MOODS.
+   * @returns Whether the song left the list.
+   */
+  async correct(index: number, face: number): Promise<boolean> {
+    const tapped = this.list()[index];
+    if (!tapped) {
+      return false;
     }
-    this.lastChange = undefined;
-    this.feedback.unchange(songKey(change.stop.song), change.liked);
-    this.list.update(list => list.map((other, place) => (place === change.index ? change.stop : other)));
-    this.persist();
+    const key = songKey(tapped.song);
+    const before = this.feedback.correct(key, face);
+    await this.ensurePool();
+    const place = this.placeOf(key);
+    const stop = this.list()[place];
+    if (!stop) {
+      // A new plan, made knowing the face, already left it out.
+      this.takeBack = () => void this.feedback.correct(key, before);
+      return true;
+    }
+    this.takeBack = () => {
+      this.feedback.correct(key, before);
+      this.put(place, stop);
+    };
+    this.put(place, correctedStop(this.request(), this.felt(), this.list(), place, face));
+    return this.placeOf(key) < 0;
+  }
+
+  /**
+   * Takes back the last song changed or face corrected: the song comes back to its place as it was, liked again if it
+   * was, with the face it had.
+   */
+  undo(): void {
+    const takeBack = this.takeBack;
+    this.takeBack = undefined;
+    takeBack?.();
   }
 
   /**
@@ -329,10 +360,23 @@ export class PlaylistService {
 
   /** The playlist as text, to paste anywhere: the name, then each song with its link. */
   asText(): string {
-    const lines = this.songs().map(
-      (planned, index) => `${index + 1}. ${planned.song.title} — ${planned.song.artist}\n${planned.link}`,
-    );
-    return `${this.finalName()}\n\n${lines.join('\n')}`;
+    return playlistText(this.finalName(), this.songs());
+  }
+
+  /** Where a song is in the list by now: while the atlas downloaded, a new size may have planned the list again. */
+  private placeOf(key: string): number {
+    return this.list().findIndex(stop => songKey(stop.song) === key);
+  }
+
+  /** Puts a song at a place of the list, instead of the one there. */
+  private put(place: number, stop: PathStop): void {
+    this.list.update(list => list.map((other, at) => (at === place ? stop : other)));
+    this.persist();
+  }
+
+  /** The pool as the person feels it, with the faces they gave to its songs. */
+  private felt(): readonly AtlasSong[] {
+    return asFelt(this.pool, this.feedback.faces());
   }
 
   /** Never rejects: what stops the searches is returned, so the chain of look-ups goes on. */
@@ -394,9 +438,9 @@ export class PlaylistService {
 
   /** Plans the list from the pool for the size asked: a change before it can no longer be taken back. */
   private plan(): void {
-    this.list.set(planPath(this.request(), this.pool));
+    this.list.set(planPath(this.request(), this.felt()));
     this.atlasMissing.set(!this.atlasIn);
-    this.lastChange = undefined;
+    this.takeBack = undefined;
   }
 
   /**
@@ -437,13 +481,7 @@ export class PlaylistService {
   }
 
   private defaultName(): string {
-    const language = this.language.current();
-    // British English writes the day before the month, as the other four languages do.
-    const day = new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
-      day: 'numeric',
-      month: 'short',
-    }).format(this.made());
-    return `${this.faces()} · ${day}`;
+    return `${this.faces()} · ${dayName(this.made(), this.language.current())}`;
   }
 
   /** The faces of the two moods, such as "😢 → 😌". */

@@ -4,12 +4,16 @@ import {
   Component,
   DestroyRef,
   type ElementRef,
+  Injector,
+  type Signal,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -19,6 +23,7 @@ import { clampSize, durationOf, moodColor, strongestFaces } from '@helpers';
 import { type AtlasSong, SpotifyError } from '@models';
 import {
   ClipboardService,
+  FeedbackService,
   JourneyService,
   LanguageService,
   ListeningService,
@@ -28,19 +33,27 @@ import {
   ToastService,
 } from '@services';
 
+import { FacePickerComponent } from '../shared/face-picker/face-picker.component';
 import { IconComponent } from '../shared/icon/icon.component';
 import { ListeningNoteComponent } from '../shared/listening-note/listening-note.component';
 import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.component';
 
 /**
- * The playlist: its name and size, the songs from the start to the arrival with 👍 and 👎, and saving it in Spotify,
- * or copying it without Spotify. The songs the person plays most, or by artists they play, say so; a playlist made
- * before their listening was read can be made again with it.
+ * The playlist: its name and size, the songs from the start to the arrival with 👍, 👎 and a face to correct, and
+ * saving it in Spotify, or copying it without Spotify. The songs the person plays most, or by artists they play, say
+ * so; a playlist made before their listening was read can be made again with it.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'screen' },
-  imports: [IconComponent, ListeningNoteComponent, NgTemplateOutlet, SpotifyLogoComponent, TranslatePipe],
+  imports: [
+    FacePickerComponent,
+    IconComponent,
+    ListeningNoteComponent,
+    NgTemplateOutlet,
+    SpotifyLogoComponent,
+    TranslatePipe,
+  ],
   selector: 'gls-playlist',
   templateUrl: './playlist.component.html',
 })
@@ -51,9 +64,11 @@ export class PlaylistComponent {
   private readonly listening = inject(ListeningService);
   private readonly language = inject(LanguageService);
   private readonly journey = inject(JourneyService);
+  private readonly feedback = inject(FeedbackService);
   private readonly clipboard = inject(ClipboardService);
   private readonly toasts = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
   protected readonly sizes = PLAYLIST_SIZE;
   protected readonly returnTo = SCREENS.playlist;
@@ -63,6 +78,11 @@ export class PlaylistComponent {
   private readonly asked = signal<number | undefined>(undefined);
   private settling: ReturnType<typeof setTimeout> | undefined;
   private readonly preview = viewChild.required<ElementRef<HTMLElement>>('preview');
+  private readonly faces = viewChildren<ElementRef<HTMLButtonElement>>('face');
+  private readonly changers = viewChildren<ElementRef<HTMLButtonElement>>('changer');
+
+  /** The key of the song with the ten faces open under it; undefined when none has. */
+  protected readonly picking = signal<string | undefined>(undefined);
 
   /** The band at the top: from the color and faces of the start to those of the arrival of the playlist. */
   protected readonly band = computed(() => ({
@@ -94,7 +114,9 @@ export class PlaylistComponent {
       .map(planned =>
         [
           planned.familiar === undefined ? undefined : this.language.text(FAMILIARITY_TEXTS[planned.familiar]),
-          planned.song.read || planned.song.lyrics === 'none' ? undefined : this.language.text('playlist.soundOnly'),
+          planned.song.read || planned.song.lyrics === 'none' || planned.corrected
+            ? undefined
+            : this.language.text('playlist.soundOnly'),
           planned.approximate ? this.language.text('playlist.approximate') : undefined,
           planned.track === null ? this.language.text('playlist.missing') : undefined,
         ]
@@ -125,6 +147,9 @@ export class PlaylistComponent {
     () => this.listening.taste() !== undefined && !this.playlist.withListening() && this.playlist.saved() === undefined,
   );
 
+  /** Whether the person corrected a face, now or on another day: they know they can, so the line about it goes. */
+  protected readonly taught = computed(() => this.feedback.faces().size > 0);
+
   constructor() {
     // Each playlist made, here or before the screen opened, is looked up on Spotify for its covers and links.
     effect(() => {
@@ -152,6 +177,11 @@ export class PlaylistComponent {
     const x = 20 + ((index * 37) % 60);
     const y = 20 + ((index * 53) % 60);
     return `radial-gradient(circle at ${x}% ${y}%, rgb(255 255 255 / 50%) 0 13%, transparent 14%), linear-gradient(135deg, ${first}, ${second})`;
+  }
+
+  /** The face at a place of the scale, with its emoji, its color and its name. */
+  protected moodOf(face: number): (typeof MOODS)[number] {
+    return MOODS[face] as (typeof MOODS)[number];
   }
 
   protected rename(event: Event): void {
@@ -198,11 +228,52 @@ export class PlaylistComponent {
 
   protected async change(index: number): Promise<void> {
     if (await this.playlist.change(index)) {
+      this.focusOn(this.changers, index);
       this.toasts.show({ text: 'playlist.changed', undo: () => this.playlist.undo() });
       void this.playlist.lookUp();
     } else {
       this.toasts.show({ text: 'playlist.noMoreSongs' });
     }
+  }
+
+  /**
+   * Opens the ten faces under a song, or closes them.
+   *
+   * @param key The song's key.
+   */
+  protected togglePicker(key: string): void {
+    this.picking.update(open => (open === key ? undefined : key));
+  }
+
+  /**
+   * Closes the ten faces, and goes back to the face they opened from.
+   *
+   * @param index The song's place.
+   */
+  protected closePicker(index: number): void {
+    this.picking.set(undefined);
+    this.focusOn(this.faces, index);
+  }
+
+  protected async correct(index: number, face: number): Promise<void> {
+    const moved = await this.playlist.correct(index, face);
+    this.closePicker(index);
+    this.toasts.show({
+      text: moved ? 'playlist.face.moved' : 'playlist.face.kept',
+      params: { face: this.moodOf(face).emoji },
+      undo: () => this.playlist.undo(),
+    });
+    if (moved) {
+      void this.playlist.lookUp();
+    }
+  }
+
+  /**
+   * Gives the focus to a song's button once the list has settled. The song there may be another one by now, and the
+   * button tapped went with the one before: from the keyboard, the person would start again from the top of the page.
+   */
+  private focusOn(buttons: Signal<readonly ElementRef<HTMLButtonElement>[]>, index: number): void {
+    afterNextRender(() => buttons()[index]?.nativeElement.focus({ preventScroll: true }), { injector: this.injector });
   }
 
   protected async add(): Promise<void> {

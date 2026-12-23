@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { comparableTitle, familiesOfGenre, listeningOf, rankWeight, trackPair } from '@helpers';
+import { comparableTitle, familiarityOf, familiesOfGenre, listeningOf, rankWeight, trackPair } from '@helpers';
 import type { AtlasSong, FamilyId, ListenedTrack, ListeningTaste, TopArtist } from '@models';
 
 import { levels, testSong } from '../_atlas';
@@ -164,6 +164,17 @@ describe('Given the artists and songs a person plays most', () => {
     );
 
     expect(taste).toEqual({ artists: new Set(['mina']), songs: new Set(['x|mina']), families: [] });
+  });
+});
+
+describe('Given a song and what a person listens to', () => {
+  it('Then they know the song itself, or only its artist, or neither, and nothing is said before it is read', () => {
+    const taste = tasteOf([], [[{ title: 'Creep', artists: ['Radiohead'] }]], ATLAS);
+
+    expect(familiarityOf({ title: 'Creep - Remastered', artist: 'Radiohead' }, taste)).toBe('song');
+    expect(familiarityOf({ title: 'Exit Music', artist: 'Radiohead' }, taste)).toBe('artist');
+    expect(familiarityOf({ title: 'Caruso', artist: 'Lucio Dalla' }, taste)).toBeUndefined();
+    expect(familiarityOf({ title: 'Creep', artist: 'Radiohead' }, undefined)).toBeUndefined();
   });
 });
 

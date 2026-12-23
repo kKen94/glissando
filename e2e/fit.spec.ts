@@ -113,6 +113,10 @@ for (const language of ['it', 'en', 'de', 'es', 'fr']) {
       await page.getByTestId('next').click();
       await expect(page.locator('.track')).toHaveCount(20);
       await measure('playlist');
+      await page.getByTestId('face').first().click();
+      await expect(page.locator('gls-face-picker')).toBeVisible();
+      await measure('playlist with the faces open');
+      await page.getByTestId('face').first().click();
       await page.getByTestId('copy-list').click();
       await expect(page.getByTestId('toast')).toBeVisible();
       await measure('playlist with a message');

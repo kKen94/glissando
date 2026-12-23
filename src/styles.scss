@@ -794,8 +794,7 @@ input[type='range'] {
 
 .track {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 26px 44px 44px;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) 40px 44px 44px;
   align-items: center;
   padding: 6px 0;
 }
@@ -806,6 +805,7 @@ input[type='range'] {
   gap: 12px;
   align-items: center;
   min-height: 52px;
+  margin-right: 4px;
   color: inherit;
   text-decoration: none;
 }
@@ -850,9 +850,71 @@ input[type='range'] {
   }
 }
 
+// The face of a song: a tap opens the ten faces under it. The one the person gave has a ring in its color.
 .stage {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
   font-size: 18px;
-  text-align: center;
+
+  span {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--card);
+    transition: background-color 0.2s;
+  }
+
+  &.corrected span {
+    box-shadow: inset 0 0 0 2px var(--face-color);
+  }
+
+  &[aria-expanded='true'] span {
+    background: color-mix(in srgb, var(--face-color) 30%, var(--card));
+  }
+}
+
+// The ten faces under the song, over the line of the timeline: smaller than when the person picks their mood.
+.face-picker {
+  position: relative;
+  display: block;
+  grid-column: 1 / -1;
+  margin: 4px 0 8px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--card);
+
+  p {
+    margin: 0 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  // Two rows on every screen: in one the names would not fit.
+  .faces {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .face {
+    min-height: 68px;
+    padding: 8px 0;
+    border-radius: 14px;
+    font-size: 12px;
+
+    &[data-level='0'] {
+      background: var(--bg);
+    }
+  }
+
+  .face-emoji {
+    font-size: 24px;
+  }
 }
 
 .thumb {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { PATH, UNPLEASANT_FACES } from '@constants';
+import { MOODS, PATH, UNPLEASANT_FACES } from '@constants';
 import {
   fitsEnd,
   moodDistance,
@@ -8,8 +8,8 @@ import {
   planPath,
   poolOf,
   replacementFor,
+  shownFace,
   smoothLevels,
-  songFace,
   songKey,
   targetsOf,
   trackPair,
@@ -222,9 +222,12 @@ describe('Given two faces picked for an end', () => {
 
   it('Then both show there, about half of the songs each, at the start as at the arrival', () => {
     const stops = pathStops(both.feel, both.goal, both.size);
-    const faces = planPath(both, songs).map(({ song, stop }) => songFace(song.moods, stops[stop] as number[]));
+    const faces = planPath(both, songs).map(
+      ({ song, stop }) => MOODS[shownFace(song.moods, stops[stop] as number[])]?.emoji,
+    );
 
-    const songsWith = (part: readonly string[], face: string): number => part.filter(other => other === face).length;
+    const songsWith = (part: readonly (string | undefined)[], face: string): number =>
+      part.filter(other => other === face).length;
 
     // Of five songs, two show one face and three the other.
     expect([songsWith(faces.slice(0, 5), '😢'), songsWith(faces.slice(0, 5), '😬')].sort()).toEqual([2, 3]);

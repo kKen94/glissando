@@ -26,5 +26,11 @@ export const LEVEL_NAMES = ['moods.level.0', 'moods.level.1', 'moods.level.2', '
 /** No face picked yet. */
 export const NO_MOODS: MoodLevels = MOODS.map(() => 0);
 
+/**
+ * The mood of a song whose face the person corrected: their face takes the highest level the song had, `least` or more,
+ * and each of the others keeps at most the `shade` of it.
+ */
+export const CORRECTED_MOOD = { least: 2, shade: 0.5 } as const;
+
 /** The color of a mood with no face picked, such as the band of a playlist that has none. */
 export const NEUTRAL_COLOR = '#9b99a8';

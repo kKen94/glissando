@@ -218,6 +218,17 @@ export const pathStops = (feel: MoodLevels, goal: MoodLevels, size: number): num
 };
 
 /**
+ * The mood of a song's stop.
+ *
+ * @param stops The levels of each stop: see {@link pathStops}.
+ * @param stop The stop the song was planned for: while a list made for more songs is planned again, it may be past the
+ *   last one.
+ * @returns The levels of the stop, or of the last one.
+ */
+export const stopLevels = (stops: readonly (readonly number[])[], stop: number): readonly number[] =>
+  stops[Math.min(stop, stops.length - 1)] as readonly number[];
+
+/**
  * How energy follows arousal among these songs: the straight line that fits them best, or the default one when they
  * cannot tell.
  *

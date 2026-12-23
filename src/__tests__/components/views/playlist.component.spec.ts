@@ -223,7 +223,7 @@ describe('Given the screen of the playlist', () => {
     });
 
     it('Then a 👎 changes the song, and the message can take it back', async () => {
-      expect.assertions(3);
+      expect.assertions(4);
 
       const { fixture, page } = await playlistScreen();
       const before = page.querySelector('.track b')?.textContent;
@@ -231,6 +231,8 @@ describe('Given the screen of the playlist', () => {
       page.querySelector<HTMLButtonElement>('[data-automation="change"]')?.click();
       await fixture.whenStable();
       expect(page.querySelector('.track b')?.textContent).not.toBe(before);
+      // The button tapped went with its song: the person goes on from the one of the new song.
+      expect(document.activeElement).toBe(page.querySelector('[data-automation="change"]'));
       expect(toast()).toBe('playlist.changed');
       // The message lives in the frame of the screens: its undo is called as its button would.
       TestBed.inject(ToastService).current()?.undo?.();
@@ -248,6 +250,91 @@ describe('Given the screen of the playlist', () => {
       await fixture.whenStable();
 
       expect(toast()).toBe('playlist.noMoreSongs');
+    });
+  });
+
+  describe('When the person taps the face of a song', () => {
+    /** Opens the ten faces under the song at a place of the list. */
+    const openFaces = async ({ page, fixture }: Screen<PlaylistComponent>, place: number): Promise<HTMLElement> => {
+      const face = page.querySelectorAll<HTMLButtonElement>('[data-automation="face"]')[place] as HTMLButtonElement;
+      face.click();
+      await fixture.whenStable();
+      return face;
+    };
+
+    it('Then the ten faces open under it, one song at a time, and close with a second tap or Escape', async () => {
+      expect.assertions(6);
+
+      const screen = await playlistScreen();
+      const { page, fixture } = screen;
+      const first = await openFaces(screen, 0);
+      expect([first.getAttribute('aria-expanded'), first.getAttribute('aria-label')]).toEqual([
+        'true',
+        'Face: sadness. Change it',
+      ]);
+      const second = await openFaces(screen, 1);
+      expect(page.querySelectorAll('gls-face-picker')).toHaveLength(1);
+      expect(page.querySelectorAll('.track')[1]?.querySelector('gls-face-picker')).not.toBeNull();
+      byAutomation(page, 'pick-joy').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await fixture.whenStable();
+      expect(page.querySelector('gls-face-picker')).toBeNull();
+      expect(document.activeElement).toBe(second);
+      await openFaces(screen, 0);
+      await openFaces(screen, 0);
+      expect(page.querySelector('gls-face-picker')).toBeNull();
+    });
+
+    it('Then a face of its stop stays on it, the message says so, and the line about the faces goes', async () => {
+      expect.assertions(6);
+
+      const screen = await playlistScreen();
+      const { page } = screen;
+      const title = page.querySelector('.track b')?.textContent;
+      expect(textOf(page, 'face-hint')).toBe(textIn('en', 'playlist.face.hint'));
+      await openFaces(screen, 0);
+      await tap(screen.fixture, 'pick-sadness');
+
+      expect(page.querySelector('.track b')?.textContent).toBe(title);
+      expect(page.querySelector('.stage')?.classList.contains('corrected')).toBe(true);
+      expect(TestBed.inject(ToastService).current()).toMatchObject({
+        text: 'playlist.face.kept',
+        params: { face: '😢' },
+      });
+      expect(hasAutomation(page, 'face-hint')).toBe(false);
+      expect(document.activeElement).toBe(page.querySelector('.stage'));
+    });
+
+    it('Then a face of another mood changes the song, and the message can take both back', async () => {
+      expect.assertions(5);
+
+      const screen = await playlistScreen();
+      const { page, fixture } = screen;
+      const title = page.querySelector('.track b')?.textContent;
+      await openFaces(screen, 0);
+      await tap(screen.fixture, 'pick-joy');
+
+      expect(page.querySelector('.track b')?.textContent).not.toBe(title);
+      expect(toast()).toBe('playlist.face.moved');
+      expect(document.activeElement).toBe(page.querySelector('.stage'));
+      TestBed.inject(ToastService).current()?.undo?.();
+      await fixture.whenStable();
+      expect(page.querySelector('.track b')?.textContent).toBe(title);
+      expect(page.querySelector('.stage')?.classList.contains('corrected')).toBe(false);
+    });
+
+    it('Then a song nobody read no longer says its mood comes from the sound: the person said it', async () => {
+      expect.assertions(2);
+
+      const atlas = new FakeAtlas();
+      atlas.songs.update(songs => songs.map(song => ({ ...song, read: false })));
+      const screen = await playlistScreen(undefined, false, undefined, atlas);
+      const note = (): string | undefined =>
+        screen.page.querySelector('.track')?.querySelector('[data-automation="track-note"]')?.textContent?.trim();
+
+      expect(note()).toBe(textIn('en', 'playlist.soundOnly'));
+      await openFaces(screen, 0);
+      await tap(screen.fixture, 'pick-sadness');
+      expect(note()).toBeUndefined();
     });
   });
 

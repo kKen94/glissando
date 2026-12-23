@@ -15,7 +15,7 @@ export const STORAGE_KEYS = {
   moods: 'glissando.moods',
   /** The playlist being made: session. */
   playlist: 'glissando.playlist',
-  /** The songs liked and changed, which the next playlists prefer or avoid: local. */
+  /** The songs liked and changed, which the next playlists prefer or avoid, and the faces corrected: local. */
   feedback: 'glissando.feedback',
   /** The songs of the last playlists, which the next ones take less often: local. */
   recent: 'glissando.recent',

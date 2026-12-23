@@ -71,7 +71,12 @@ describe('Given the terms and privacy sheet', () => {
 
   it('Then the storage paragraph names the songs swapped, which the page keeps in localStorage, in every language', () => {
     TestBed.inject(FeedbackService).change('song');
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.feedback) ?? '{}')).toEqual({ liked: [], changed: ['song'] });
+    TestBed.inject(FeedbackService).correct('other song', 1);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.feedback) ?? '{}')).toEqual({
+      liked: [],
+      changed: ['song'],
+      faces: { 'other song': 'sadness' },
+    });
 
     const missing = LANGUAGES.filter(
       language =>

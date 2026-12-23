@@ -1,14 +1,14 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { STORAGE_KEYS } from '@constants';
-import { isRecord, stringsOf } from '@helpers';
+import { MOODS, STORAGE_KEYS } from '@constants';
+import { isRecord, storedFaces, stringsOf } from '@helpers';
 import type { Feedback } from '@models';
 
 import { StorageService } from './storage.service';
 
 /**
- * What the person's 👍 and 👎 taught: the next playlists prefer the songs liked and leave out the songs changed.
- * Remembered in this browser only.
+ * What the person taught: the next playlists prefer the songs with a 👍, leave out those changed with a 👎, and take
+ * those whose face they corrected where that face belongs. Remembered in this browser only.
  */
 @Injectable({ providedIn: 'root' })
 export class FeedbackService {
@@ -20,6 +20,12 @@ export class FeedbackService {
 
   /** The songs changed for another one. */
   readonly changed = computed<ReadonlySet<string>>(() => new Set(this.feedback().changed));
+
+  /** The faces the person gave to songs, by their place in {@link MOODS}. */
+  readonly faces = computed<ReadonlyMap<string, number>>(
+    () =>
+      new Map(Object.entries(this.feedback().faces).map(([key, id]) => [key, MOODS.findIndex(mood => mood.id === id)])),
+  );
 
   /**
    * Likes a song, or takes the like back.
@@ -64,6 +70,21 @@ export class FeedbackService {
     });
   }
 
+  /**
+   * Gives a song the face the person feels, or takes it back.
+   *
+   * @param key The song's key.
+   * @param face The face, by its place in {@link MOODS}; undefined for the one the page finds.
+   * @returns The face it had from the person before, which an undo gives back.
+   */
+  correct(key: string, face: number | undefined): number | undefined {
+    const before = this.faces().get(key);
+    const others = Object.entries(this.feedback().faces).filter(([other]) => other !== key);
+    const id = face === undefined ? undefined : MOODS[face]?.id;
+    this.update({ faces: Object.fromEntries(id === undefined ? others : [...others, [key, id]]) });
+    return before;
+  }
+
   private update(change: Partial<Feedback>): void {
     this.feedback.update(feedback => ({ ...feedback, ...change }));
     this.storage.write('local', STORAGE_KEYS.feedback, this.feedback());
@@ -72,7 +93,7 @@ export class FeedbackService {
   private load(): Feedback {
     const value = this.storage.read('local', STORAGE_KEYS.feedback);
     return isRecord(value)
-      ? { liked: stringsOf(value['liked']), changed: stringsOf(value['changed']) }
-      : { liked: [], changed: [] };
+      ? { liked: stringsOf(value['liked']), changed: stringsOf(value['changed']), faces: storedFaces(value['faces']) }
+      : { liked: [], changed: [], faces: {} };
   }
 }

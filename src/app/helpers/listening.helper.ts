@@ -1,5 +1,5 @@
 import { FAMILY_HINT, GENRE_FAMILIES, GENRE_WORDS, LIKED_WEIGHT, TOP_LIMIT } from '@constants';
-import type { AtlasSong, FamilyId, ListenedTrack, ListeningTaste, SpotifyListening } from '@models';
+import type { AtlasSong, Familiarity, FamilyId, ListenedTrack, ListeningTaste, SpotifyListening } from '@models';
 
 import { comparableName } from './atlas.helper';
 import { sameArtist } from './spotify.helper';
@@ -59,6 +59,23 @@ export const comparableTitle = (title: string): string => {
  */
 export const trackPair = (title: string, artist: string): string =>
   `${comparableTitle(title)}|${comparableName(artist)}`;
+
+/**
+ * How a person knows a song from their own listening.
+ *
+ * @param song The song.
+ * @param taste What their listening says; undefined when the page has not read it.
+ * @returns Whether they play or like the song itself, or only its artist; undefined when neither.
+ */
+export const familiarityOf = (
+  song: Pick<AtlasSong, 'title' | 'artist'>,
+  taste: ListeningTaste | undefined,
+): Familiarity | undefined => {
+  if (taste?.songs.has(trackPair(song.title, song.artist))) {
+    return 'song';
+  }
+  return taste?.artists.has(comparableName(song.artist)) ? 'artist' : undefined;
+};
 
 /**
  * What a person's listening says, for the atlas: the artists they play or like, the songs they play or like, and the
