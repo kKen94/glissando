@@ -15,7 +15,7 @@ import {
   SpotifyAuthService,
 } from '@services';
 
-import { FakeAtlas, FakeDiscovery, levels, offlineAtlas, provideFakeAtlas, testSong } from '../_atlas';
+import { FakeAtlas, FakeDiscovery, levels, offlineAtlas, provideFakeAtlas, testAtlas, testSong } from '../_atlas';
 import { clearStorage } from '../_dom';
 import { provideTestTranslations } from '../_translations';
 
@@ -113,6 +113,31 @@ describe('Given the playlist being made', () => {
       expect(first?.link).toBe(
         `https://open.spotify.com/search/${encodeURIComponent(`${first?.song.title} ${first?.song.artist}`)}`,
       );
+    });
+
+    it('Then a Christmas song may come in December, and never in July', async () => {
+      expect.assertions(2);
+
+      const { atlas } = fakeSpotify(false);
+      atlas.songs.set(testAtlas().map((song, at) => ({ ...song, title: at % 2 ? song.title : `Christmas ${at}` })));
+      const ofChristmas = (songs: readonly { song: { title: string } }[]): number =>
+        songs.filter(({ song }) => song.title.startsWith('Christmas')).length;
+      const playlist = await sadToCalm();
+      expect(ofChristmas(playlist.songs())).toBeGreaterThan(0);
+
+      vi.setSystemTime(new Date(2027, 6, 15, 20));
+      await playlist.build();
+      expect(ofChristmas(playlist.songs())).toBe(0);
+    });
+
+    it('Then the link of a song looks for it with a straight apostrophe, as people type it', async () => {
+      expect.assertions(1);
+
+      const { atlas } = fakeSpotify(false);
+      atlas.songs.set(testAtlas().map(song => ({ ...song, title: `L’${song.title}` })));
+      const links = (await sadToCalm()).songs().map(({ link }) => link);
+
+      expect(links.filter(link => link.startsWith("https://open.spotify.com/search/L'"))).toHaveLength(20);
     });
 
     it('Then its name is the faces of the two moods and the day, in the language of the page', async () => {
@@ -740,7 +765,7 @@ describe('Given the playlist being made', () => {
       const again = TestBed.inject(PlaylistService);
 
       expect(await again.change(0)).toBe(true);
-      expect(atlas.ready).toHaveBeenCalledTimes(1);
+      expect(atlas.load).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -829,7 +854,7 @@ describe('Given the playlist being made', () => {
       expect([playlist.status(), playlist.songs()]).toEqual(['failed', []]);
       await playlist.build();
       expect([playlist.status(), playlist.songs().map(planned => planned.song.title)]).toEqual(['ready', ['Back']]);
-      expect(atlas.ready).toHaveBeenCalledTimes(2);
+      expect(atlas.load).toHaveBeenCalledTimes(2);
     });
 
     it('Then a playlist made without the atlas says so, and a new size plans with the atlas once it downloads', async () => {
@@ -847,7 +872,24 @@ describe('Given the playlist being made', () => {
       await playlist.resize(20);
 
       expect([playlist.songs().length, playlist.withoutAtlas()]).toEqual([20, false]);
-      expect(atlas.ready).toHaveBeenCalledTimes(2);
+      expect(atlas.load).toHaveBeenCalledTimes(2);
+    });
+
+    it('Then a playlist made without a part of the atlas says so, and changes a song without asking for the atlas again', async () => {
+      expect.assertions(4);
+
+      const atlas = new FakeAtlas();
+      atlas.load.mockResolvedValue({ songs: testAtlas(), came: 'some' });
+      fakeSpotify(true, atlas);
+      const playlist = await sadToCalm();
+      expect([playlist.status(), playlist.withoutAtlas()]).toEqual(['ready', true]);
+
+      await expect(playlist.change(0)).resolves.toBe(true);
+      expect(atlas.load).toHaveBeenCalledTimes(1);
+      atlas.load.mockResolvedValue({ songs: testAtlas(), came: 'all' });
+      await playlist.build();
+
+      expect(playlist.withoutAtlas()).toBe(false);
     });
 
     it('Then a build that ends after a newer one started is dropped', async () => {
@@ -961,10 +1003,7 @@ describe('Given the playlist being made', () => {
       fakeSpotify();
       await sadToCalm();
       TestBed.resetTestingModule();
-      const atlas = new FakeAtlas();
-      atlas.ready.mockRejectedValue(new Error('offline'));
-      atlas.songs.set([]);
-      fakeSpotify(true, atlas);
+      fakeSpotify(true, offlineAtlas());
       const again = TestBed.inject(PlaylistService);
 
       expect(await again.change(0)).toBe(false);
@@ -991,7 +1030,7 @@ describe('Given the playlist being made', () => {
       expect([...restored].sort()).toEqual([...songs].sort());
       expect(JSON.parse(sessionStorage.getItem(STORAGE_KEYS.playlist) ?? '{}')).toHaveProperty('stops.length', 20);
       expect(again.status()).toBe('ready');
-      expect(atlas.ready).toHaveBeenCalledTimes(2);
+      expect(atlas.load).toHaveBeenCalledTimes(2);
     });
 
     it('Then a playlist made without the atlas still says so', async () => {
@@ -1020,7 +1059,9 @@ describe('Given the playlist being made', () => {
       TestBed.resetTestingModule();
       const atlas = new FakeAtlas();
       let download: () => void = () => undefined;
-      atlas.ready.mockReturnValue(new Promise(resolve => (download = resolve)));
+      atlas.load.mockReturnValue(
+        new Promise(resolve => (download = (): void => resolve({ songs: testAtlas(), came: 'all' }))),
+      );
       fakeSpotify(true, atlas);
       return { again: TestBed.inject(PlaylistService), download: () => download() };
     };

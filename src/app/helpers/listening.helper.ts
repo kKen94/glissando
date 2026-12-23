@@ -2,7 +2,6 @@ import { FAMILY_HINT, GENRE_FAMILIES, GENRE_WORDS, LIKED_WEIGHT, TOP_LIMIT } fro
 import type { AtlasSong, Familiarity, FamilyId, ListenedTrack, ListeningTaste, SpotifyListening } from '@models';
 
 import { comparableName } from './atlas.helper';
-import { sameArtist } from './spotify.helper';
 
 /** A text in lower case, without accents, any sign but `&` written as a space, with a space at each end. */
 const spacedWords = (text: string): string =>
@@ -81,36 +80,27 @@ export const familiarityOf = (
  * What a person's listening says, for the atlas: the artists they play or like, the songs they play or like, and the
  * families all of it points to. Each of the most played counts by its place and adds up over
  * the periods, and each liked song counts {@link LIKED_WEIGHT}; an artist's families come from Spotify's genres when it
- * gives any, and from the artist's songs in the atlas, each family once.
+ * gives any, and from the atlas, each family once; a song has those of its artists in the atlas.
  *
  * @param listening What Spotify said: the most played of each period and the liked songs.
- * @param songs The songs of the atlas.
+ * @param familiesOf The families the atlas gives an artist, by name.
  * @returns The taste; its families are empty when none of the listening is known to the page.
  */
-export const listeningOf = (listening: SpotifyListening, songs: readonly AtlasSong[]): ListeningTaste => {
+export const listeningOf = (
+  listening: SpotifyListening,
+  familiesOf: (artist: string) => readonly FamilyId[],
+): ListeningTaste => {
   const weights = new Map<FamilyId, number>();
   const add = (families: readonly FamilyId[], weight: number): void => {
     for (const family of new Set(families)) {
       weights.set(family, (weights.get(family) ?? 0) + weight);
     }
   };
-  const familiesOfArtist = new Map<string, FamilyId[]>();
-  for (const song of songs) {
-    const name = comparableName(song.artist);
-    familiesOfArtist.set(name, [...(familiesOfArtist.get(name) ?? []), ...song.families]);
-  }
-  const byTitle = new Map<string, AtlasSong[]>();
-  for (const song of songs) {
-    const title = comparableTitle(song.title);
-    byTitle.set(title, [...(byTitle.get(title) ?? []), song]);
-  }
-
   const names = new Set<string>();
   for (const period of listening.artists) {
     period.forEach((artist, rank) => {
-      const name = comparableName(artist.name);
-      names.add(name);
-      add([...artist.genres.flatMap(familiesOfGenre), ...(familiesOfArtist.get(name) ?? [])], rankWeight(rank));
+      names.add(comparableName(artist.name));
+      add([...artist.genres.flatMap(familiesOfGenre), ...familiesOf(artist.name)], rankWeight(rank));
     });
   }
   const listened = new Set<string>();
@@ -121,11 +111,7 @@ export const listeningOf = (listening: SpotifyListening, songs: readonly AtlasSo
         listened.add(trackPair(track.title, artist));
       }
     });
-    for (const song of byTitle.get(comparableTitle(track.title)) ?? []) {
-      if (track.artists.some(artist => sameArtist(song.artist, artist))) {
-        add(song.families, weight);
-      }
-    }
+    add(track.artists.flatMap(familiesOf), weight);
   };
   for (const period of listening.tracks) {
     period.forEach((track, rank) => meet(track, rankWeight(rank)));

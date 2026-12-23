@@ -2,75 +2,146 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, retry, timeout } from 'rxjs';
 
-import { ATLAS_TIMEOUT_MS, ATLAS_URL } from '@constants';
-import { atlasSongs, comparableName } from '@helpers';
-import type { AtlasFile, AtlasFileArtist, AtlasSong } from '@models';
+import { ATLAS_FOLDER, ATLAS_TIMEOUT_MS } from '@constants';
+import { comparableName, isFamilyId, piecesFor, placesOfNames, songsOfPiece } from '@helpers';
+import type {
+  AtlasFileGenres,
+  AtlasIndexFile,
+  AtlasLoaded,
+  AtlasPieceFile,
+  AtlasSong,
+  AtlasWanted,
+  FamilyId,
+} from '@models';
 
 /**
  * The atlas: the songs a playlist starts from, built offline from open data, with what listeners feel with each
- * (`scripts/atlas`). It is a file of the page, downloaded once a visit, when a screen first needs it.
+ * (`scripts/atlas`). Its index is downloaded when a screen first needs it, and its songs in pieces, those a playlist may
+ * need: each file once a visit.
  */
 @Injectable({ providedIn: 'root' })
 export class AtlasService {
   private readonly http = inject(HttpClient);
-  private readonly file = signal<AtlasFile | undefined>(undefined);
-  private loading: Promise<void> | undefined;
-
-  /** The songs; none until the atlas is loaded. */
-  readonly songs = computed<readonly AtlasSong[]>(() => {
-    const file = this.file();
-    return file === undefined ? [] : atlasSongs(file);
+  private readonly index = signal<AtlasIndexFile | undefined>(undefined);
+  private readonly names = computed<ReadonlyMap<string, readonly number[]>>(() => {
+    const index = this.index();
+    return index === undefined ? new Map() : placesOfNames(index);
   });
-
-  private readonly artists = computed(
-    () => new Map((this.file()?.artists ?? []).map(artist => [comparableName(artist.n), artist] as const)),
-  );
+  private indexing: Promise<AtlasIndexFile> | undefined;
+  /** The songs of the pieces asked, by the place of the piece in the index. */
+  private readonly pieces = new Map<number, Promise<readonly AtlasSong[]>>();
+  /** What the pieces that came say of their artists, by the place of the artist in the index. */
+  private readonly artists = new Map<number, { readonly id: string; readonly near: readonly string[] }>();
 
   /**
-   * Downloads the atlas, once: the screens that need it all ask, and share one download. A failed download is
+   * Downloads the index, once: the screens that need it all ask, and share one download. A failed download is
    * forgotten, so the next ask tries again.
    *
-   * @returns When the atlas is loaded.
+   * @returns The index, once it is loaded.
    * @throws {Error} When it does not download, even after a second try.
    */
-  ready(): Promise<void> {
-    this.loading ??= firstValueFrom(this.http.get<AtlasFile>(ATLAS_URL).pipe(timeout(ATLAS_TIMEOUT_MS), retry(1))).then(
-      file => this.file.set(file),
+  ready(): Promise<AtlasIndexFile> {
+    this.indexing ??= this.get<AtlasIndexFile>('index').then(
+      index => {
+        this.index.set(index);
+        return index;
+      },
       (error: unknown) => {
-        this.loading = undefined;
+        this.indexing = undefined;
         throw error;
       },
     );
-    return this.loading;
+    return this.indexing;
   }
 
   /**
-   * The MusicBrainz id of an artist of the atlas.
+   * Downloads the songs a playlist may need. A piece that does not download is left out, and asked again next time.
+   *
+   * @param wanted What the playlist wants.
+   * @returns The songs, and whether every piece came.
+   * @throws {Error} When nothing downloads.
+   */
+  async load(wanted: AtlasWanted): Promise<AtlasLoaded> {
+    const index = await this.ready();
+    const pieces = await Promise.allSettled(
+      piecesFor(index, this.names(), wanted).map(place => this.piece(index, place)),
+    );
+    const songs = pieces.flatMap(piece => (piece.status === 'fulfilled' ? piece.value : []));
+    if (songs.length === 0) {
+      throw new Error('No piece of the atlas came.');
+    }
+    return { songs, came: pieces.every(piece => piece.status === 'fulfilled') ? 'all' : 'some' };
+  }
+
+  /**
+   * The MusicBrainz id of an artist of the atlas: of the most listened one, when some have the same name.
    *
    * @param name The name as the person typed it.
-   * @returns The id, or undefined when the atlas does not have the artist, or is not loaded.
+   * @returns The id, or undefined when the atlas does not have the artist.
+   * @throws {Error} When the index, or the piece with the artist, does not download.
    */
-  artistIdOf(name: string): string | undefined {
-    return this.artists().get(comparableName(name))?.id;
+  async artistIdOf(name: string): Promise<string | undefined> {
+    const index = await this.ready();
+    const place = this.names().get(comparableName(name))?.[0];
+    if (place === undefined) {
+      return undefined;
+    }
+    await this.piece(index, index.artists.p[place] as number);
+    return this.artists.get(place)?.id;
   }
 
   /**
-   * The artists of the atlas that people listen to together with these.
+   * The families of an artist of the atlas.
+   *
+   * @param name The name of the artist.
+   * @returns The families of every artist with this name; none for one the atlas does not have, or before it is loaded.
+   */
+  familiesOf(name: string): readonly FamilyId[] {
+    const index = this.index();
+    const places = this.names().get(comparableName(name)) ?? [];
+    return index === undefined
+      ? []
+      : places
+          .flatMap(place => (index.genres[index.artists.g[place] as number] as AtlasFileGenres).f)
+          .filter(isFamilyId);
+  }
+
+  /**
+   * The artists of the atlas that people listen to together with these, as far as the pieces that came say.
    *
    * @param names Comparable names of artists.
    * @returns Their neighbours, as comparable names; none for an artist the atlas does not have.
    */
   nearOf(names: Iterable<string>): Set<string> {
-    const all = this.file()?.artists ?? [];
-    const near = new Set<string>();
-    for (const name of names) {
-      for (const index of this.artists().get(name)?.near ?? []) {
-        const other: AtlasFileArtist | undefined = all[index];
-        if (other !== undefined) {
-          near.add(comparableName(other.n));
-        }
-      }
+    return new Set(
+      [...names].flatMap(name => this.names().get(name) ?? []).flatMap(place => this.artists.get(place)?.near ?? []),
+    );
+  }
+
+  /** The songs of a piece, downloaded once: a failure is forgotten, so the next ask tries again. */
+  private piece(index: AtlasIndexFile, place: number): Promise<readonly AtlasSong[]> {
+    const known = this.pieces.get(place);
+    if (known !== undefined) {
+      return known;
     }
-    return near;
+    const songs = this.get<AtlasPieceFile>(String(place)).then(piece => {
+      piece.artists.a.forEach((artist, own) =>
+        this.artists.set(artist, {
+          id: piece.artists.id[own] as string,
+          near: (piece.artists.near[own] as readonly number[]).map(other =>
+            comparableName(index.artists.n[other] as string),
+          ),
+        }),
+      );
+      return songsOfPiece(index, piece);
+    });
+    this.pieces.set(place, songs);
+    songs.catch(() => this.pieces.delete(place));
+    return songs;
+  }
+
+  /** A file of the atlas, asked twice at most. */
+  private get<T>(name: string): Promise<T> {
+    return firstValueFrom(this.http.get<T>(`${ATLAS_FOLDER}/${name}.json`).pipe(timeout(ATLAS_TIMEOUT_MS), retry(1)));
   }
 }

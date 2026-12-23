@@ -304,6 +304,27 @@ describe('Given the way of a person through the page', () => {
     expect(journey().goal()).toEqual(MOODS.map(() => 3));
   });
 
+  it('Then what a playlist wants of the atlas is what the person picked, and the artists they play', () => {
+    localStorage.setItem(
+      STORAGE_KEYS.taste,
+      JSON.stringify({
+        genres: { rock: ['genres.style.grunge'], jazz: 'all' },
+        artists: ['Mina'],
+        decades: [1990],
+        lyrics: ['it'],
+      }),
+    );
+
+    expect(journey().wanted(7, new Set(['negramaro']))).toEqual({
+      genres: { rock: ['genres.style.grunge'], jazz: 'all' },
+      decades: [1990],
+      lyrics: ['it'],
+      artists: ['Mina'],
+      played: new Set(['negramaro']),
+      seed: 7,
+    });
+  });
+
   it('Then broken tastes and moods count as none', () => {
     localStorage.setItem(STORAGE_KEYS.taste, '"nonsense"');
     sessionStorage.setItem(STORAGE_KEYS.moods, '[]');

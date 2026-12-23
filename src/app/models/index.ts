@@ -1,5 +1,6 @@
 export * from './atlas-file.model';
 export * from './atlas-song.model';
+export * from './atlas-wanted.model';
 export * from './choice.model';
 export * from './decade.type';
 export * from './discovery-stage.model';

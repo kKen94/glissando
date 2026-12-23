@@ -19,21 +19,19 @@ export const WIKIDATA_SPARQL_URL = 'https://query.wikidata.org/sparql';
  */
 export const WIKIDATA_TIMEOUT_MS = 120_000;
 
-/**
- * The items of Wikidata the famous artists are found by: as occupations, singer, singer-songwriter and rapper; as
- * kinds of group, musical group, rock band, musical duo, boy band and girl group; and Italy, with the Kingdom of Italy,
- * as a citizenship or a country of origin. An artist counts when Wikidata names its record label or its genre: an
- * actor who once sang has neither, mostly. Each mark is a query of its own, since one query with both takes too long.
- */
+/** The items and properties of Wikidata the artists of the atlas are asked by. */
 export const WIKIDATA_ARTISTS = {
-  marks: ['P264', 'P136'],
   /** The genre, which also gives its families to an artist with no genre among its tags on MusicBrainz. */
   genre: 'P136',
   /** How many artists one query for their genres names: the query goes in the address, which Wikidata keeps short. */
   genresBatch: 80,
-  occupations: ['Q177220', 'Q488205', 'Q2252262'],
-  groups: ['Q215380', 'Q5741069', 'Q9212979', 'Q216337', 'Q641066'],
+  /** Italy, and the kingdom before it, as a citizenship or a country of origin. */
   italy: ['Q38', 'Q172579'],
+  /** Singer-songwriter, as an occupation. */
+  songwriter: 'Q488205',
+  /** Television series and film, as the kinds of a work somebody composed for. */
+  series: 'Q5398426',
+  film: 'Q11424',
 } as const;
 
 /**
@@ -88,6 +86,18 @@ export const ALTERNATE_VERSION_WORDS = [
   'rehearsal',
   'session',
 ] as const;
+
+/**
+ * What a title says when it names suicide, in the languages most songs have. People who feel down read the titles of
+ * their list, so a song with one stays out, whatever it is about.
+ */
+export const SUICIDE_TITLE = new RegExp(
+  [
+    'suicid|selbstmord|harakiri|\\bkill(ing)? (my|your)self\\b|\\b(i|me) wanna die\\b|\\bi want to die\\b',
+    '^(voglio|vorrei) morire\\b|\\bme quiero morir\\b',
+  ].join('|'),
+  'i',
+);
 
 /**
  * The language a song's words are likely in, from the country of its artist, while no reader has said it: an

@@ -1,23 +1,19 @@
 /** The types of the script that builds the atlas: what each phase saves in the cache, for the next phase to read. */
-import type { FamilyId, OpenRecording, SoundFeatures } from '@models';
+import type { AtlasIndexFile, AtlasPieceFile, FamilyId, OpenRecording, SoundFeatures } from '@models';
 
-/** One radio of ListenBrainz the candidates come from: a family, maybe one of its genres, and its tags. */
-export interface Radio {
-  readonly family: FamilyId;
-  /** The genre, as the last part of its translation key, such as `classicRock`; null for an Italian radio. */
-  readonly style: string | null;
-  readonly tags: readonly string[];
-  readonly count: number;
-}
-
-/** A recording some radio proposed, with every family and genre that proposed it. */
+/** A recording that may enter the atlas: of an artist people listen to, or of the atlas before, with its genres. */
 export interface Candidate {
   readonly mbid: string;
-  readonly popularity: number;
+  /** How many times ListenBrainz counted it; 0 when unknown. */
+  readonly listens: number;
+  /** How many people it counted them from; 0 when unknown. */
+  readonly listeners: number;
+  /** Whether it is one of the songs with an article on Wikipedia. */
+  readonly famous: boolean;
   readonly families: readonly FamilyId[];
   readonly styles: readonly string[];
-  /** Whether an Italian radio proposed it. */
-  readonly italianRadio: boolean;
+  /** Whether its artist is Italian. */
+  readonly italian: boolean;
 }
 
 /** A candidate chosen for the atlas, with its details from ListenBrainz. */
@@ -27,7 +23,9 @@ export interface Chosen extends OpenRecording {
    * MusicBrainz knows of the recording. Null when unknown.
    */
   readonly year: number | null;
-  readonly popularity: number;
+  readonly listens: number;
+  readonly listeners: number;
+  readonly famous: boolean;
   readonly families: readonly FamilyId[];
   readonly styles: readonly string[];
   readonly italian: boolean;
@@ -113,23 +111,19 @@ export interface SeedArtist {
   readonly italian: boolean;
   readonly families: readonly FamilyId[];
   readonly styles: readonly string[];
+  /** How many times ListenBrainz counted its songs; 0 when unknown. */
+  readonly listens: number;
+  /** Whether one of its exact genres has few artists: it gives more songs, and people listen to them less. */
+  readonly rare: boolean;
 }
 
 /** What LRCLIB had for a song: its words, saved in a file of the cache; no words; or nothing found. */
 export type LyricsState = 'text' | 'instrumental' | 'missing';
 
-/** A song for the readers: what they need to estimate what listeners feel with it. */
-export interface SongToRead {
-  readonly id: string;
-  readonly title: string;
-  readonly artist: string;
-  readonly year: number | null;
-  /** Its genres, or its families when it has none. */
-  readonly genres: readonly string[];
-  /** As the atlas keeps it: valence, energy, danceability, acousticness, instrumentalness, speechiness and mode. */
-  readonly sound: readonly number[];
-  /** Whether its words were found. */
-  readonly words: boolean;
+/** The songs or the artists for the readers, one line of text each, and the id behind each line's key. */
+export interface LinesToRead {
+  readonly keys: Readonly<Record<string, string>>;
+  readonly lines: readonly string[];
 }
 
 /**
@@ -145,6 +139,16 @@ export interface Rating {
   readonly l: string;
   /** Whether suicide or self-harm is at the centre of the song: such a song stays out of the atlas. */
   readonly harm?: boolean;
+}
+
+/** What a reader said of one artist: the genres in which people who pick them are glad to hear it, the best first. */
+export interface ArtistReading {
+  readonly families: readonly FamilyId[];
+  readonly styles: readonly string[];
+  /** 0 not at all, 1 the kind of music it makes, 2 its music. */
+  readonly c: number;
+  /** Whether it stays out: its music is made for a scene of hate, or is mostly speech. */
+  readonly out?: boolean;
 }
 
 /** One recording of a MusicBrainz search, with the date of its first release: YYYY, YYYY-MM or YYYY-MM-DD. */
@@ -173,14 +177,56 @@ export interface MusicBrainzRecordingSearch {
   readonly recordings?: readonly MusicBrainzRecording[];
 }
 
+/** What MusicBrainz's search of artists answers: the fields the atlas reads. */
+export interface MusicBrainzArtistSearch {
+  /** How many artists match, of which the answer holds a page. */
+  readonly count?: number;
+  readonly artists?: readonly {
+    readonly id: string;
+    readonly name: string;
+    /** The name it is sorted by, in Latin letters, with the surname first. */
+    readonly 'sort-name'?: string;
+    readonly area?: { readonly name?: string };
+    readonly tags?: readonly { readonly name: string; readonly count: number }[];
+  }[];
+}
+
+/** For some exact genres, the artists people tagged with each on MusicBrainz, by their ids. */
+export type TaggedArtists = Readonly<Record<string, Readonly<Record<string, KnownArtist>>>>;
+
 /** One of an artist's most listened recordings, from ListenBrainz's popularity: the fields the atlas reads. */
 export interface TopRecordingRow {
   readonly recording_mbid?: string;
+  readonly recording_name?: string;
+  readonly artist_mbids?: readonly string[];
+  /** In milliseconds. */
+  readonly length?: number | null;
   readonly total_listen_count?: number;
+  readonly total_user_count?: number;
+}
+
+/** How many times ListenBrainz counted the songs of an artist. */
+export interface ArtistListensRow {
+  readonly artist_mbid?: string;
+  readonly total_listen_count?: number | null;
+}
+
+/** The most listened artists of ListenBrainz in a period. */
+export interface SitewideArtists {
+  readonly payload?: { readonly artists?: readonly { readonly artist_mbid?: string | null }[] };
+}
+
+/** A song of an artist to take: its recording, how many times ListenBrainz counted it, and from how many people. */
+export interface PickedSong {
+  readonly mbid: string;
+  readonly listens: number;
+  readonly listeners: number;
 }
 
 /** The songs of the atlas the page uses now, by the id the script gives each: what its phases know of them. */
 export interface KeptSongs {
+  /** Their artists, by MusicBrainz id. */
+  readonly artists: Readonly<Record<string, SeedArtist>>;
   readonly candidates: readonly Candidate[];
   readonly metadata: Readonly<Record<string, OpenRecording>>;
   readonly sound: Readonly<Record<string, SoundFeatures>>;
@@ -189,9 +235,29 @@ export interface KeptSongs {
   readonly ratings: Readonly<Record<string, Rating>>;
 }
 
+/** What the script knows of the artists, by their MusicBrainz ids, to choose them and give them their genres. */
+export interface ArtistSources {
+  /** The Italian artists of Wikidata. */
+  readonly italian: ReadonlySet<string>;
+  /** Those of them who write their songs, by their occupation there. */
+  readonly songwriters: ReadonlySet<string>;
+  /** Those of any country who make music mostly for TV series, by their works there. */
+  readonly composers: ReadonlySet<string>;
+  /** What ListenBrainz says of each, and of their neighbours. */
+  readonly known: Readonly<Record<string, KnownArtist | null>>;
+  /** How many times ListenBrainz counted the songs of each. */
+  readonly listens: Readonly<Record<string, number>>;
+  /** The artists people listen to with each, the closest first. */
+  readonly neighbours: Readonly<Record<string, readonly string[]>>;
+}
+
 /** Everything the merge reads from the cache and from the atlas the page uses now. */
 export interface MergeInput {
   readonly chosen: readonly Chosen[];
+  /** The artists the script knows, by MusicBrainz id: their name, genres and listens. */
+  readonly artists: Readonly<Record<string, SeedArtist>>;
+  /** The language of the songs whose words tell it, by id. */
+  readonly languages: Readonly<Record<string, string>>;
   readonly sound: Readonly<Record<string, SoundFeatures>>;
   readonly lyrics: Readonly<Record<string, LyricsState>>;
   readonly ratings: Readonly<Record<string, Rating>>;
@@ -199,4 +265,57 @@ export interface MergeInput {
   readonly neighbours: Readonly<Record<string, readonly string[]>>;
   /** For each recording, the year of its first release MusicBrainz knows; null when it knows none. */
   readonly years: Readonly<Record<string, number | null>>;
+}
+
+/** A song ready for the atlas. */
+export interface AtlasRow {
+  readonly title: string;
+  /** The artists as credited, such as "Max Pezzali & Nek". */
+  readonly credit: string;
+  /** Its year; null when unknown. */
+  readonly year: number | null;
+  /** The language it is sung in, `none` for no words, or '' when unknown. */
+  readonly language: string;
+  readonly sound: SoundFeatures;
+  /** What a reader said listeners feel: ten digits, or '' when nobody did. */
+  readonly levels: string;
+  /** How well that reader knew it, from 0 to 2. */
+  readonly known: number;
+  /** Its international code; '' when unknown. */
+  readonly isrc: string;
+  /** How many people ListenBrainz heard it from; 0 when unknown. */
+  readonly listeners: number;
+  /** Whether it has an article on Wikipedia. */
+  readonly famous: boolean;
+}
+
+/** An artist ready for the atlas, with all its songs. */
+export interface AtlasArtist {
+  /** Its MusicBrainz id. */
+  readonly id: string;
+  readonly name: string;
+  readonly families: readonly string[];
+  readonly styles: readonly string[];
+  /** How many times ListenBrainz counted its songs; 0 when unknown. */
+  readonly listens: number;
+  /** The artists people listen to with it, by their ids, the closest first, whether in the atlas or not. */
+  readonly near: readonly string[];
+  /** Its songs, the most listened first. */
+  readonly songs: readonly AtlasRow[];
+}
+
+/** Some artists that go into one or more pieces of the atlas: most of their songs in one language, and alike genres. */
+export interface ArtistGroup {
+  readonly language: string;
+  readonly artists: readonly AtlasArtist[];
+  /** How many songs they have. */
+  readonly songs: number;
+  /** How many of those are of each family. */
+  readonly families: ReadonlyMap<string, number>;
+}
+
+/** The files of the atlas: the index, with its version still empty, and the pieces. */
+export interface AtlasFiles {
+  readonly index: AtlasIndexFile;
+  readonly pieces: readonly AtlasPieceFile[];
 }

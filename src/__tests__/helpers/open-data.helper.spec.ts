@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isAlternate, isSongLength, isSpecialTitle, median, recordingOf, soundOf } from '@helpers';
+import { isAlternate, isSongLength, isSpecialTitle, median, namesSuicide, recordingOf, soundOf } from '@helpers';
 import type { FeaturesRow, RecordingMetadata } from '@models';
 
 describe('Given the title of a recording', () => {
@@ -29,6 +29,21 @@ describe('Given a title in square brackets', () => {
     ['Song', false],
   ])('Then "%s" is a special title of MusicBrainz: %s', (title, special) => {
     expect(isSpecialTitle(title)).toBe(special);
+  });
+
+  it.each([
+    ['Il suicidio del samurai', true],
+    ['Suicide Blonde', true],
+    ['Harakiri', true],
+    ['Killing Yourself to Live', true],
+    ['Make Me Wanna Die', true],
+    ['Vorrei morire adesso', true],
+    ['I Don’t Wanna Die', false],
+    ['Non vorrei morire', false],
+    ['Kill Bill', false],
+    ['Live and Let Die', false],
+  ])('Then "%s" names suicide: %s', (title, names) => {
+    expect(namesSuicide(title)).toBe(names);
   });
 });
 

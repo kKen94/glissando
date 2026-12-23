@@ -1,4 +1,4 @@
-import { ALTERNATE_VERSION_WORDS, SONG_SECONDS, SOUND_FEATURES } from '@constants';
+import { ALTERNATE_VERSION_WORDS, SONG_SECONDS, SOUND_FEATURES, SUICIDE_TITLE } from '@constants';
 import type { FeaturesRow, OpenRecording, RecordingMetadata, SoundFeatures } from '@models';
 
 /**
@@ -36,6 +36,15 @@ export const isSongLength = (lengthMs: number | null): boolean =>
  * @returns True for a special title.
  */
 export const isSpecialTitle = (title: string): boolean => /^\s*\[[^\]]*\]\s*$/.test(title);
+
+/**
+ * Whether a title names suicide, by {@link SUICIDE_TITLE}: "Suicide Blonde" and "Make Me Wanna Die" do, "I Don't Wanna
+ * Die" does not.
+ *
+ * @param title A title.
+ * @returns True for a title the page does not show.
+ */
+export const namesSuicide = (title: string): boolean => SUICIDE_TITLE.test(title);
 
 /**
  * A recording from the details ListenBrainz gives of it. Its year stays unknown: ListenBrainz names one release of the

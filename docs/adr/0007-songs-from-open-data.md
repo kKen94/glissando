@@ -25,24 +25,66 @@ III.9).
 
 Option 3.
 
-- **The atlas** (`public/atlas/<hash>.json`, built by `scripts/atlas`): the songs of the atlas before it, so a build
-  never loses one; songs from ListenBrainz radios by genre, with an Italian radio for each family; and the best known
-  songs of famous artists. Those artists are the singers, rappers and groups that Wikidata links to MusicBrainz with a
-  record label or a genre, the most linked first, so many Italian ones first; each takes its families from the tags
-  people gave it on MusicBrainz, or from its genres on Wikidata when no tag names a genre. Their songs are those
-  Wikidata knows with an article on some Wikipedia, up to twelve an artist: those with the most articles first, then
-  those on the most releases, as MusicBrainz counts them; a song of an artist not from Italy needs five articles. A
-  radio samples at random, often covers, and the radios of the artists missed Bohemian Rhapsody and Gli anni, which this
-  way finds. Their details from MusicBrainz (ISRC, year, language, country), the year being the earliest that Wikidata,
-  MusicBrainz's first release and the release ListenBrainz names give; their sound from ReccoBeats, the median of the
-  releases of each ISRC; and what listeners feel with each, as the next point says. A song with suicide or self-harm at
-  its centre stays out of the atlas; the songs found live are not read, so this check does not reach them.
+- **The atlas** (`public/atlas/<hash>/`, built by `scripts/atlas`) has 120,000 songs of 9,600 artists: those of the
+  atlas before it, so a build never loses one, and those of the artists people listen to on ListenBrainz. The candidates
+  are its most listened artists over eight periods, the artists of Italy that Wikidata links to MusicBrainz, those
+  people listen to together with them, and those near every artist so taken: Dalida and Art Garfunkel are near none of
+  the most famous. An artist is taken with at least 300,000 listens, an Italian one with 1,000, as few people listen to
+  Italian music there. Then each exact genre with fewer than 30 artists gets more, the most listened of those people
+  tagged with it on MusicBrainz: by listens alone there were four of salsa, none of bachata, and neither Chopin nor
+  Vivaldi.
+- **Its songs** are the most listened ones of each artist: up to 25 of an Italian artist, with at least 100 listens
+  each, and up to 15 of the others, with at least 5,000. The artists of a genre with few give up to 40, with at least
+  30: with 15 there were 177 songs of bachata, too few for its lists. Past those come the hits, up to 60 an artist: the
+  eighteenth song of The Beatles has more listens than the first of most artists. The songs with an article on Wikipedia
+  come too, up to twelve an artist, as some that everybody in Italy knows have few listens there. Until 23 December 2026
+  the artists came from their number of articles, and the songs from the articles and from radios that sample at random:
+  of the 1,000 most listened artists, 458 were missing, and the twelfth song of some artists had eight listens.
+- **Their details:** the code (ISRC) and the country from ListenBrainz; the year, the earlier of MusicBrainz's first
+  release and the release ListenBrainz names; the sound from ReccoBeats, the median of the releases of each code. When
+  it does not know the code, as with "Hotel California", the song is looked for in the list of all the tracks of its
+  artist, whom the code of another song tells, as by name the first of a dozen "Queen" is somebody else; and then by
+  title, with straight apostrophes: with the curly ones of MusicBrainz the search finds 9 titles in 100 instead of 69.
+  The language comes from the words, where LRCLIB has them, or else from the reader, who tells it right 96 times in 100.
+  An artist named in another script has the name in Latin letters MusicBrainz sorts it by.
+- **Its genres** come from the tags people gave the artist on MusicBrainz, or from Wikidata, or else from the artists
+  people listen to with it (right for its first family 86 times in 100, on artists with tags). The family most people
+  mean comes first: "jazz rap" counts half for jazz, so Kendrick Lamar is hip hop and has jazz only by the way. A genre
+  has many names (`STYLE_OTHER_NAMES`): with one for each, a single song counted as by an Italian songwriter, as De
+  André is tagged "cantautore" and the radios know "canzone d'autore". Who scores mostly TV series comes from the works
+  on Wikidata, as the tags say "soundtrack" for films too.
+- **The genres of the Italian artists** come from a reader, who gets the name and three songs of each: few people tag
+  them, and more than a quarter had no genre. Of 206 that many people tagged, all share a family with what the reader
+  said. Wikidata calls 370 of them singer-songwriters, dance acts included; the reader knows 163 as "cantautori".
+- **What stays out:** a song with suicide or self-harm at its centre. The readers flag the ones they know, and the words
+  on LRCLIB are searched for it, for a reader to judge the songs found. An artist with a third of its songs like that
+  stays out whole, and so does one people tagged with a music about suicide, or made to spread hate
+  (`ATLAS_PLAN.leftOut`), or that the reader of the Italian artists knows as of a neo-fascist scene, or as mostly
+  speech. A track whose sound is only speech stays out as well, and an artist with a third of its tracks like that: two
+  comedians are among the most listened. A title that names suicide (`SUICIDE_TITLE`) leaves its song out too, whatever
+  it is about, as people who feel down read the titles of their list. That is the only one of these checks that reaches
+  the songs found live, which nobody reads.
+- **Christmas songs** come only from 1 December to 6 January, on the person's own calendar (`CHRISTMAS_SEASON`). Their
+  title tells them: they are 1 in 400, so in July one list in twenty would have had one.
+- **The page downloads only what a playlist needs.** The atlas is cut in 72 pieces, each with artists of one language
+  and the same families, and an index says how many of its songs have each genre, decade and language. A playlist takes
+  the pieces of the artists typed and one of each family picked, then draws others until they hold 12,000 songs, about
+  350 kB: with 25,000 the songs suit the path as well, and the plan takes twice the time. A piece where twice the share
+  of the songs has what the person picked has four times the chances. Chosen by family alone, a quarter of a list of
+  grunge was grunge, with 280 songs of it in the atlas; now 91% is. Those with the best known artists come by turns with
+  the others; another draw gives other pieces; and those with artists the person plays come more often.
+- **A song many people listen to is cheaper** (`TASTE.heard`), by its tenth among the songs of its language: by mood
+  alone, a list of a library this large is mostly of songs few have heard. It counts people and not listens, as a few
+  fans can play a song thousands of times; and a song with an article is in the seventh tenth at least, as what people
+  of ListenBrainz play of Italy is mostly metal. The songs of a list went from the fifth tenth to the eighth, with the
+  same faces.
 - **What listeners feel** is an estimate by a language model (an AI), made once when the atlas is built: the page itself
-  runs no model. For each song the reader gets the title, the artist, the year, the genres, the numbers of the sound
-  and, where LRCLIB has them, the words. It imagines thirty listeners who understand the language, and says how strongly
-  they feel each of the ten faces, from 0, hardly anybody, to 9, almost everybody and very strongly; then how well it
-  knew the recording. The atlas keeps these eleven digits, never the words. Until 23 December 2026 the readers rated
-  what the words say instead, and a song about a killer that makes people dance came out dark.
+  runs no model. For each song the reader gets the title, the artist, the genres and the numbers of the sound, 800 songs
+  at a time. It imagines thirty listeners who understand the language, and says how strongly they feel each of the ten
+  faces, from 0, hardly anybody, to 9, almost everybody and very strongly; then how well it knew the recording. The
+  atlas keeps these eleven digits. The first 3,500 songs were read with their words, which are worth four points on the
+  songs of the study below, at five to nine times the price. Until 23 December 2026 the readers rated what the words say
+  instead, and a song about a killer that makes people dance came out dark.
 - **Live,** at each playlist: ListenBrainz radios for the artists the person types and the genres they pick, MusicBrainz
   to find a typed artist, ReccoBeats for the sound of the songs found. Each service has its time limit; a late or failed
   service means fewer new songs, and the page says which one.
@@ -61,8 +103,8 @@ Option 3.
   | Way                                 | Songs | Right | Opposite |
   | ----------------------------------- | ----- | ----- | -------- |
   | What the words say, and the sound   | 320   | 53%   | 13%      |
-  | **What listeners feel, with words** | 320   | 76%   | 5%       |
-  | What listeners feel, without words  | 194   | 72%   | 9%       |
+  | What listeners feel, with words     | 320   | 76%   | 5%       |
+  | **What listeners feel, no words**   | 513   | 76%   | 4%       |
   | The sound alone, as for a song live | 320   | 71%   | 3%       |
 
   The second is 785 well-known songs, each given one to four faces from memory before looking at its levels: 86%, where
@@ -71,23 +113,28 @@ Option 3.
   reader finds joy more often than people do, and peace and wonder less, and an estimate is not a vote.
 
 - **The way through the moods** is planned on the whole playlist at once (a beam search), with a limit on how far a song
-  may stray from its stop, no artist too often, and few songs the person knows. A face the person did not pick counts a
-  tenth in the distance, as almost every song has a little of many; where several faces are picked for an end, each has
-  its share of the songs there; and a little of a face looks for songs where it is clear, as looking for a faint one
-  finds songs with no clear mood (`ASKED`). Near the two ends a song is judged by its strongest faces, and one that
-  listeners feel as sad never takes a calm or joyful stop (`SAD_SONGS`). On the ways between every two faces, in twelve
-  genres, a face of the arrival is felt strongly in 87% of the last five songs, against 63% before 23 December: by the
-  reader's own estimate, so the listeners would say less. Of the well-known songs in those lists, 81% suit their place
-  by their faces given from memory, against 75%. Down, with 54%, and wonder, with 72%, still have too few songs.
+  may stray from its stop, no artist too often, no title twice, whoever plays it, and few songs the person knows. A face
+  the person did not pick counts a tenth in the distance, as almost every song has a little of many; where several faces
+  are picked for an end, each has its share of the songs there; and a little of a face looks for songs where it is
+  clear, as looking for a faint one finds songs with no clear mood (`ASKED`). Near the two ends a song is judged by its
+  strongest faces, and one that listeners feel as sad never takes a calm or joyful stop (`SAD_SONGS`). On the ways
+  between every two faces, in every family of genres, a face of the arrival is felt strongly in more than 99% of the
+  last five songs, against 90% with the first 3,500 songs, and 57% in jazz: by the reader's own estimate, so the
+  listeners would say less. In the lists of ten trips asked five times each, 97 of the 103 well-known songs suit their
+  place by the faces an AI model gave them from memory.
 - **What the person picks** is a cost on the same scale as the distance in mood (`TASTE`): a song of another decade or
-  genre has to be much nearer to its stop to be taken. With a decade picked, 92% of a list is of it, against 22% when it
-  only lowered the cost a little; with a genre of few songs, 51%, against 9%. A song found live is less sure, and is
-  cheaper because it is new, so two or three songs in twenty are new; never more than a fifth, as its face comes from
-  the sound alone.
+  genre has to be much nearer to its stop to be taken. The mood still comes first: a song that misses its stop costs
+  more too (`PATH.misses`), so where a genre has nothing for a stop, as bachata has nothing tense, a near song of its
+  family comes instead of a far one of the genre. With a decade picked, 99% of a list is of it, against 22% when it only
+  lowered the cost a little; with an exact genre, 96% on average, against 62% with the first 3,500 songs, and less with
+  one of few songs. With a family picked whole, an artist who has it only by the way is dearer (`TASTE.sideFamily`): 99%
+  of a list is by artists who have the family as their main one or with an exact genre of it, against 68% without. A
+  song found live is less sure, and is cheaper because it is new, so two or three songs in twenty are new; never more
+  than a fifth, as its face comes from the sound alone.
 - **The same choices give other songs** each time: the browser keeps the titles of the last ten playlists, whose songs
-  cost more, the recent ones most, and each playlist gives every song its own luck (`PATH.recent`, `PATH.luck`). Six
-  times the same trip: no song comes from the list before, and less than one in twenty from any of those before it; six
-  in twenty in a browser that keeps nothing. Changing the size keeps the luck, so more than eight songs in ten stay.
+  cost more, the recent ones most, and each playlist gives every song its own luck (`PATH.recent`, `PATH.luck`). Five
+  times the same trip give at least 99 different songs of 100; in a browser that keeps nothing, about one song in five
+  was in a list before. Changing the size keeps the luck, so more than eight songs in ten stay.
 - **Terms and privacy:** the page shows its terms of use and its privacy policy, with the minimum terms Spotify asks
   (Developer Terms V.11 and V.12), next to every sign-in and in the settings. Disconnecting forgets at once what came
   from Spotify: the listening, the genres it suggested, the songs found there and the link of the playlist saved.
@@ -95,16 +142,19 @@ Option 3.
 ## Consequences
 
 - A playlist starts from the atlas alone in a moment, and gets its new songs within the time limits.
-- **Licences:** MusicBrainz, ListenBrainz and Wikidata data are CC0, but genre tags are CC BY-NC-SA 3.0, so the atlas
-  file is published under that licence, with the credit in the page. ReccoBeats asks no credit and says nothing about
+- **Licences:** MusicBrainz, ListenBrainz and Wikidata data are CC0, but genre tags are CC BY-NC-SA 3.0, so the atlas is
+  published under that licence, with the credit in the page. ReccoBeats asks no credit and says nothing about
   republishing its numbers. The words of the songs are never stored nor shown.
-- Growing the atlas means building it again: `npm run atlas -- artists` (more famous artists: raise
-  `ATLAS_PLAN.artists`), then `fetch`, `years`, `batches`, the reading, and `merge`. Wikidata ranks artists by their
-  Wikipedia articles in every language, so artists famous mostly in Italy, such as 883, need a longer list. An artist
-  with fewer than seven songs with an article can take more from its most listened recordings on ListenBrainz, which
-  asks for a user token: the script reads `LISTENBRAINZ_TOKEN`, or the file `~/.config/glissando/listenbrainz-token`,
-  outside the repository, and sends it only in the header of those requests. Without a token those artists give the
-  songs with an article alone.
+- Growing the atlas means building it again, with `npm run atlas --` and one phase at a time: `artists`, `fetch`,
+  `words`, `years`, `batches`, then the reading, and `merge`. How many artists and songs it takes is in `ATLAS_PLAN`.
+  ListenBrainz tells the most listened songs of an artist only to who has a user token: the script reads
+  `LISTENBRAINZ_TOKEN`, or the file `~/.config/glissando/listenbrainz-token`, outside the repository, and sends it only
+  in the header of those requests.
+- A page left open while a new atlas comes out still asks for the pieces of its own, so the atlas published before stays
+  in `public/atlas` until the next one.
+- GitHub Pages sees which pieces a page downloads. They depend on the genres, decades and languages picked, the artists
+  typed and those the person plays, so they hint at them; the names never leave the browser, and the privacy policy says
+  so.
 - **Accepted risks:** from 7 January 2027 the Developer Policy forbids an app integrated with content of another
   service; the page uses open services next to Spotify, so Spotify could revoke a key. ReccoBeats' numbers for older
   songs match Spotify's, so republishing them in the atlas could be challenged.

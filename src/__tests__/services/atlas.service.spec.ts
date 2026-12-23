@@ -1,42 +1,42 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ATLAS_URL } from '@constants';
-import type { AtlasFile, AtlasFileSong } from '@models';
+import { ATLAS_FOLDER } from '@constants';
+import type { AtlasWanted } from '@models';
 import { AtlasService } from '@services';
 
+import { FIRST_PIECE, INDEX, SECOND_PIECE } from '../_atlas-file';
 import { clearStorage } from '../_dom';
 import { provideTestTranslations } from '../_translations';
 
-const SONG: AtlasFileSong = {
-  t: 'Gli anni',
-  a: 0,
-  y: 1995,
-  l: 'it',
-  f: ['pop'],
-  s: [],
-  snd: [20, 86, 60, 10, 0, 4, 1],
-  m: '0060000000',
-  c: 2,
-  i: 'ITB009500001',
-};
-
-const FILE: AtlasFile = {
-  version: 'test',
-  built: '2026-12-15',
-  credits: 'ListenBrainz, MusicBrainz, ReccoBeats',
-  artists: [
-    { n: '883', id: 'mbid-883', near: [1, 9] },
-    { n: 'Max Pezzali', id: 'mbid-max', near: [0] },
-  ],
-  songs: [SONG],
-};
+const ALL: AtlasWanted = { genres: {}, decades: [], lyrics: [], artists: [], played: new Set(), seed: 1 };
+const FAILURE = { status: 503, statusText: 'Unavailable' } as const;
 
 describe('Given the atlas of songs', () => {
   let atlas: AtlasService;
   let http: HttpTestingController;
+
+  /** Answers a file of the atlas, once the page asks for it. */
+  const answer = async (name: string, body: object): Promise<void> => {
+    const request = await vi.waitFor(() => http.expectOne(`${ATLAS_FOLDER}/${name}.json`));
+    request.flush(body);
+  };
+
+  /** Fails a file of the atlas, once the page asks for it: it is asked twice. */
+  const fail = async (name: string): Promise<void> => {
+    const request = await vi.waitFor(() => http.expectOne(`${ATLAS_FOLDER}/${name}.json`));
+    request.flush('', FAILURE);
+    http.expectOne(`${ATLAS_FOLDER}/${name}.json`).flush('', FAILURE);
+  };
+
+  /** How a download ends: watched from the start, so a failure never finds nobody waiting for it. */
+  const outcomeOf = (asked: Promise<unknown>): Promise<string> =>
+    asked.then(
+      () => 'loaded',
+      (error: unknown) => (error instanceof Error ? error.message : 'failed'),
+    );
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -51,46 +51,98 @@ describe('Given the atlas of songs', () => {
     clearStorage();
   });
 
-  it('Then it has no songs until a screen asks for it, and every screen that asks shares one download', async () => {
-    expect.assertions(3);
+  it('Then every screen that asks for it shares one download of its index', async () => {
+    expect.assertions(2);
 
-    expect(atlas.songs()).toEqual([]);
     const first = atlas.ready();
     const second = atlas.ready();
-    http.expectOne(ATLAS_URL).flush(FILE);
-    await Promise.all([first, second]);
+    await answer('index', INDEX);
 
-    expect(atlas.songs().map(song => [song.title, song.artist])).toEqual([['Gli anni', '883']]);
+    expect(await first).toBe(await second);
     await atlas.ready();
-    expect(atlas.songs()).toHaveLength(1);
+    expect((await first).version).toBe('test');
   });
 
   it('Then a failed download is tried once more, and a second failure is forgotten so the next ask tries again', async () => {
     expect.assertions(2);
 
-    const failing = atlas.ready();
-    http.expectOne(ATLAS_URL).flush('', { status: 503, statusText: 'Unavailable' });
-    http.expectOne(ATLAS_URL).flush('', { status: 503, statusText: 'Unavailable' });
-    await expect(failing).rejects.toBeDefined();
+    const first = outcomeOf(atlas.ready());
+    await fail('index');
+    expect(await first).toBe('failed');
 
     const again = atlas.ready();
-    http.expectOne(ATLAS_URL).flush(FILE);
-    await again;
-    expect(atlas.songs()).toHaveLength(1);
+    await answer('index', INDEX);
+    expect((await again).version).toBe('test');
   });
 
-  it('Then an artist of the atlas has its id however it is typed, and its neighbours by name', async () => {
-    expect.assertions(5);
+  it('Then a playlist gets the songs of the pieces it wants, each downloaded once', async () => {
+    expect.assertions(3);
 
-    expect([atlas.artistIdOf('883'), atlas.nearOf(['883'])]).toEqual([undefined, new Set()]);
-    const loading = atlas.ready();
-    http.expectOne(ATLAS_URL).flush(FILE);
+    const rock = atlas.load({ ...ALL, genres: { rock: 'all' }, lyrics: ['en'] });
+    await answer('index', INDEX);
+    await answer('1', SECOND_PIECE);
+    expect((await rock).songs.map(song => song.title)).toEqual(['Innuendo']);
+
+    const all = atlas.load(ALL);
+    await answer('0', FIRST_PIECE);
+    const titles = (await all).songs.map(song => song.title);
+    expect(titles.sort()).toEqual(['Due anime', 'Gli anni', 'Innuendo', 'Tema']);
+    expect((await atlas.load(ALL)).songs).toHaveLength(4);
+  });
+
+  it('Then a piece that does not download is left out, which the playlist knows, and asked again by the next one', async () => {
+    expect.assertions(4);
+
+    const first = atlas.load(ALL);
+    await answer('index', INDEX);
+    await Promise.all([fail('0'), answer('1', SECOND_PIECE)]);
+    expect((await first).songs.map(song => song.title)).toEqual(['Innuendo']);
+    expect((await first).came).toBe('some');
+
+    const second = atlas.load(ALL);
+    await answer('0', FIRST_PIECE);
+    expect((await second).songs).toHaveLength(4);
+    expect((await second).came).toBe('all');
+  });
+
+  it('Then with no piece at all the playlist knows the atlas did not come', async () => {
+    expect.assertions(1);
+
+    const loading = outcomeOf(atlas.load({ ...ALL, genres: { rock: 'all' }, lyrics: ['en'] }));
+    await answer('index', INDEX);
+    await fail('1');
+    expect(await loading).toBe('No piece of the atlas came.');
+  });
+
+  it('Then an artist of the atlas has its id however it is typed, from the piece with its songs', async () => {
+    expect.assertions(3);
+
+    const max = atlas.artistIdOf('max  PEZZALI');
+    await answer('index', INDEX);
+    await answer('0', FIRST_PIECE);
+
+    expect(await max).toBe('mbid-max');
+    expect(await atlas.artistIdOf('Nobody')).toBeUndefined();
+    // Two artists have this name: the most listened one is meant.
+    const queen = atlas.artistIdOf('Queen');
+    await answer('1', SECOND_PIECE);
+    expect(await queen).toBe('mbid-queen');
+  });
+
+  it('Then the families and the neighbours of an artist are known by name', async () => {
+    expect.assertions(6);
+
+    expect([atlas.familiesOf('883'), atlas.nearOf(['883'])]).toEqual([[], new Set()]);
+    const loading = atlas.load(ALL);
+    await answer('index', INDEX);
+    // The index is enough for the families; the neighbours come with the pieces.
+    expect(atlas.familiesOf('Max Pezzali')).toEqual(['pop']);
+    expect(atlas.nearOf(['883'])).toEqual(new Set());
+    await Promise.all([answer('0', FIRST_PIECE), answer('1', SECOND_PIECE)]);
     await loading;
 
-    expect(atlas.artistIdOf('max  PEZZALI')).toBe('mbid-max');
-    expect(atlas.artistIdOf('Nobody')).toBeUndefined();
-    // A neighbour the file does not have is left out.
-    expect(atlas.nearOf(['883', 'nobody'])).toEqual(new Set(['maxpezzali']));
+    expect(atlas.familiesOf('Queen')).toEqual(['rock', 'pop']);
+    expect(atlas.nearOf(['883', 'nobody'])).toEqual(new Set(['maxpezzali', 'queen']));
     expect(atlas.nearOf([])).toEqual(new Set());
   });
 });

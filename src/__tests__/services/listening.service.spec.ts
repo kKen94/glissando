@@ -188,7 +188,7 @@ describe('Given the reading of what a person plays most on Spotify', () => {
     expect(listening.taste()?.artists).toEqual(new Set(['radiohead']));
   });
 
-  it('Then an artist with no genres gets the families of their songs in the atlas, and an atlas that fails stops nothing', async () => {
+  it('Then an artist with no genres gets the families the atlas gives them, and an atlas that fails stops nothing', async () => {
     expect.assertions(3);
 
     const atlas = new FakeAtlas();

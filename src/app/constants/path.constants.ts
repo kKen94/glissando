@@ -24,6 +24,13 @@ export const PATH = {
    */
   foreign: 0.3,
   /**
+   * How much a song costs at a stop whose mood it misses, see `missesStop`: less than one of another genre or decade than
+   * those picked, but enough for a near song of another to come before a far one of the picked. So the genres with few
+   * songs, as bachata has none that is tense, keep to the way: without this, one song in twelve of a list of bachata was
+   * far from its stop.
+   */
+  misses: 0.3,
+  /**
    * Two faces of a song nearer than this are as strong as each other: it shows the one its stop is about, and leads with
    * both. The readers tell apart levels a third from each other, and the sound moves a face by less than this 97 times
    * in 100.
@@ -133,11 +140,14 @@ export const MIN_ARTIST_TEXT = 3;
 /**
  * What the person prefers, on the scale of the distance in mood: a song is dearer above 0, cheaper below. A song of
  * another decade, or of another genre of a family, has to be much nearer to its stop to be taken. With an era picked,
- * 92% of a list is of it, against 22% when the choice only lowered a little the cost of its songs; an artist typed
+ * 99% of a list is of it, and with an exact genre 96%, on the 80 genres with enough songs; an artist typed
  * takes about the two songs in twenty an artist may have, and the artists near them seven more. A song found live is
  * cheaper because it is new: its mood, from the sound alone, is always farther from a stop than the best songs of the
  * atlas, so without that none would come in. With it two songs in twenty do when a few are found, three when many are;
- * for seven in ten of them the face from the sound is one listeners feel.
+ * for seven in ten of them the face from the sound is one listeners feel. With a family picked whole, an artist who has
+ * it only by the way, as Kendrick Lamar has jazz, is dearer by up to {@link TASTE.sideFamily}: 99% of a list is by
+ * artists who have the family as their main one or with an exact genre of it, against 68% without. A song many people
+ * listen to is cheaper too: by mood alone, a list of a library of tens of thousands is mostly of songs few have heard.
  */
 export const TASTE = {
   typed: -0.3,
@@ -146,7 +156,9 @@ export const TASTE = {
   listened: -0.1,
   nearListened: -0.07,
   found: -0.15,
-  otherStyle: 0.3,
-  otherFamily: 0.4,
-  otherDecade: 0.3,
+  heard: -0.15,
+  sideFamily: 0.3,
+  otherStyle: 0.5,
+  otherFamily: 0.6,
+  otherDecade: 0.5,
 } as const;

@@ -13,7 +13,18 @@ import {
   toggled,
   withoutFamilies,
 } from '@helpers';
-import type { Decade, FamilyId, Flow, GenreStyle, Lyrics, Mode, MoodLevels, MoodStep, Taste } from '@models';
+import type {
+  AtlasWanted,
+  Decade,
+  FamilyId,
+  Flow,
+  GenreStyle,
+  Lyrics,
+  Mode,
+  MoodLevels,
+  MoodStep,
+  Taste,
+} from '@models';
 
 import { SpotifyAuthService } from './spotify-auth.service';
 import { SpotifyKeyService } from './spotify-key.service';
@@ -207,6 +218,24 @@ export class JourneyService {
   clearMoods(): void {
     this.moods.set({ feel: NO_MOODS, goal: NO_MOODS });
     this.storage.remove('session', STORAGE_KEYS.moods);
+  }
+
+  /**
+   * What a playlist for these choices wants of the atlas.
+   *
+   * @param seed The chance of the playlist.
+   * @param played The artists the person plays, as comparable names.
+   * @returns The genres, the decades, the languages and the artists picked, with those and the seed.
+   */
+  wanted(seed: number, played: ReadonlySet<string>): AtlasWanted {
+    return {
+      genres: this.genres(),
+      decades: this.decades(),
+      lyrics: this.lyrics(),
+      artists: this.artists(),
+      played,
+      seed,
+    };
   }
 
   /**

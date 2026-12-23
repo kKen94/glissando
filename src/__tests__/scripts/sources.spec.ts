@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  ATLAS_PLAN,
   LISTENBRAINZ_API_URL,
   LISTENBRAINZ_LABS_URL,
   MUSICBRAINZ_API_URL,
@@ -10,18 +9,11 @@ import {
   WIKIDATA_SPARQL_URL,
   WIKIDATA_TIMEOUT_MS,
 } from '@constants';
-import type { FeaturesRow, RecordingMetadata, SimilarArtistRow } from '@models';
+import type { FeaturesRow, OpenRecording, RecordingMetadata, SimilarArtistRow } from '@models';
 
-import { fetchArtistCandidates, fetchArtists } from '../../../scripts/atlas/artists';
-import type { Chosen, Radio, SeedArtist } from '../../../scripts/atlas/atlas-build.model';
-import {
-  fetchCandidates,
-  fetchMetadata,
-  fetchNeighbours,
-  fetchSound,
-  fetchYears,
-  radioKey,
-} from '../../../scripts/atlas/sources';
+import { fetchArtists, fetchCandidates } from '../../../scripts/atlas/artists';
+import type { Candidate, Chosen, SeedArtist, TopRecordingRow } from '../../../scripts/atlas/atlas-build.model';
+import { fetchMetadata, fetchNeighbours, fetchSound, fetchYears } from '../../../scripts/atlas/sources';
 
 /** The network and the cache of the script, in memory: each test gives the answers, and reads the files written. */
 const net = vi.hoisted(() => {
@@ -31,7 +23,13 @@ const net = vi.hoisted(() => {
     CACHE: '/cache',
     getJson:
       vi.fn<
-        (url: string, gapMs: number, timeoutMs?: number, headers?: Readonly<Record<string, string>>) => Promise<unknown>
+        (
+          url: string,
+          gapMs: number,
+          timeoutMs?: number,
+          headers?: Readonly<Record<string, string>>,
+          body?: { readonly artist_mbids: readonly string[] },
+        ) => Promise<unknown>
       >(),
     listenBrainzToken: vi.fn<() => string | null>(),
     readCache: <T>(name: string, fallback: T): T =>
@@ -59,7 +57,9 @@ const chosen = (mbid: string, isrcs: readonly string[] = []): Chosen => ({
   year: 1986,
   lengthMs: 240_000,
   isrcs,
-  popularity: 50,
+  listens: 50,
+  listeners: 5,
+  famous: false,
   families: ['songwriters'],
   styles: [],
   italian: true,
@@ -82,30 +82,6 @@ beforeEach(() => {
   net.say.mockClear();
   net.listenBrainzToken.mockReset();
   net.listenBrainzToken.mockReturnValue(null);
-});
-
-describe('Given the radios the candidates come from', () => {
-  const radio: Radio = { family: 'rock', style: 'classicRock', tags: ['classic rock'], count: 40 };
-
-  it('Then the key of an answer in the cache changes with the popularity window, so a new window asks again', () => {
-    expect(radioKey(radio, { from: 40, to: 100 })).not.toBe(radioKey(radio, { from: 20, to: 100 }));
-    expect(radioKey(radio, { from: 40, to: 100 })).toBe(radioKey({ ...radio }, { from: 40, to: 100 }));
-  });
-
-  it('Then each radio is asked once with the window of the plan, and the next run reads its answer from the cache', async () => {
-    expect.assertions(3);
-    net.getJson.mockResolvedValue([{ recording_mbid: 'r1', percent: 80 }]);
-    const window = `&pop_begin=${ATLAS_PLAN.popularity.from}&pop_end=${ATLAS_PLAN.popularity.to}&`;
-
-    await fetchCandidates();
-    const first = requested();
-    net.getJson.mockClear();
-    const candidates = await fetchCandidates();
-
-    expect(first.length).toBeGreaterThan(0);
-    expect(first.filter(url => !url.includes(window))).toEqual([]);
-    expect([requested(), candidates.map(candidate => candidate.mbid)]).toEqual([[], ['r1']]);
-  });
 });
 
 describe('Given the details of the candidates', () => {
@@ -132,17 +108,113 @@ describe('Given the sound of the chosen songs', () => {
       url.includes('/audio-features') ? Promise.reject(new Error('timeout')) : Promise.resolve({ content: [] }),
     );
 
-    await fetchSound(songs);
+    await fetchSound(songs, new Set());
 
     expect(requested()).toEqual([byCode]);
-    expect(net.files.get('sound.json')).toBeUndefined();
+    expect(net.files.get('sound.json')).toEqual({});
 
     net.getJson.mockReset();
     net.getJson.mockResolvedValue({ content: [features('ITB001'), features('ITB002')] });
-    const sound = await fetchSound(songs);
+    const sound = await fetchSound(songs, new Set());
 
     expect(requested()).toEqual([byCode]);
     expect(Object.keys(sound)).toEqual(['m1', 'm2']);
+  });
+
+  describe('When an artist has a song it knows by the code, and others it does not', () => {
+    const url = RECCOBEATS_API_URL;
+    const songs = [chosen('m1', ['ITB001']), { ...chosen('m2'), title: 'L’anno che verrà' }, chosen('m3')];
+
+    /** ReccoBeats with a list of so many pages, whose second one has the song with an apostrophe. */
+    const answerWith = (totalPages: number): void => {
+      net.getJson.mockImplementation(asked => {
+        const answers: Readonly<Record<string, unknown>> = {
+          [`${url}/audio-features?ids=ITB001`]: { content: [features('ITB001')] },
+          [`${url}/track?ids=ITB001`]: {
+            content: [
+              { artists: [{ id: 'other', name: 'Lucio Dalla' }] },
+              {
+                artists: [
+                  { id: 'ron', name: 'Ron' },
+                  { id: 'dalla', name: 'Lucio Dalla' },
+                ],
+              },
+              {
+                artists: [
+                  { id: 'ron', name: 'Ron' },
+                  { id: 'dalla', name: 'Lucio Dalla' },
+                ],
+              },
+              { artists: [{ id: 'ron', name: 'Ron' }] },
+            ],
+          },
+          [`${url}/artist/dalla/track?page=0&size=50`]: { totalPages, content: [{ id: 't0', trackTitle: 'Caruso' }] },
+          [`${url}/artist/dalla/track?page=1&size=50`]: {
+            totalPages,
+            content: [{ id: 't1', trackTitle: "L'Anno Che Verrà - Remastered 2009" }, { trackTitle: 'Song m3' }],
+          },
+          [`${url}/audio-features?ids=t1`]: { content: [{ ...features(''), id: 't1' }] },
+        };
+        return Promise.resolve(answers[asked] ?? { content: [] });
+      });
+    };
+    const lists = (): string[] => requested().filter(asked => asked.includes('/artist/'));
+
+    it('Then they come from the list of all its tracks, under the id that code has, not under a namesake', async () => {
+      expect.assertions(4);
+      answerWith(2);
+
+      const sound = await fetchSound(songs, new Set());
+
+      expect(Object.keys(sound)).toEqual(['m1', 'm2']);
+      expect(lists()).toEqual([0, 1].map(page => `${url}/artist/dalla/track?page=${page}&size=50`));
+      // Only the song the list has not is searched by title.
+      expect(requested().filter(asked => asked.includes('/track/search'))).toHaveLength(1);
+      net.getJson.mockClear();
+      await fetchSound([...songs, chosen('m4')], new Set());
+      expect(lists()).toEqual([]);
+    });
+
+    it('Then a list much too long for the songs to find is left after a page', async () => {
+      expect.assertions(1);
+      answerWith(96);
+
+      await fetchSound(songs, new Set());
+
+      expect(lists()).toHaveLength(1);
+    });
+
+    it('Then a list that fails is asked again on the next run', async () => {
+      expect.assertions(3);
+      net.getJson.mockImplementation(asked =>
+        asked.includes('/track?ids=')
+          ? Promise.reject(new Error('timeout'))
+          : Promise.resolve({ content: asked.includes('ITB001') ? [features('ITB001')] : [] }),
+      );
+
+      await fetchSound(songs, new Set());
+
+      expect(net.say).toHaveBeenCalledWith('the tracks of Lucio Dalla: timeout');
+      expect(net.files.get('listed.json')).toEqual({});
+      net.getJson.mockClear();
+      answerWith(2);
+      await fetchSound([...songs, chosen('m4')], new Set());
+      expect(lists()).toHaveLength(2);
+    });
+  });
+
+  it('Then a song without a code is searched by its title as people type it, with a straight apostrophe', async () => {
+    expect.assertions(2);
+    const song = { ...chosen('m1'), title: 'L’anno che verrà' };
+    const track = { id: 't1', trackTitle: "L'Anno Che Verrà", artists: [{ name: 'Lucio Dalla' }] };
+    net.getJson.mockImplementation(url =>
+      Promise.resolve({ content: url.includes('/track/search') ? [track] : [features('ITB001')] }),
+    );
+
+    const sound = await fetchSound([song], new Set());
+
+    expect(requested()[0]).toBe(`${RECCOBEATS_API_URL}/track/search?searchText=L'anno%20che%20verr%C3%A0&size=50`);
+    expect(Object.keys(sound)).toEqual(['m1']);
   });
 });
 
@@ -237,130 +309,296 @@ describe('Given the chosen songs to date', () => {
   });
 });
 
-describe('Given the famous artists of Wikidata', () => {
-  it('Then the Italian ones come first with the genres of their tags, and ListenBrainz is asked of each artist once', async () => {
-    expect.assertions(6);
-    net.getJson.mockImplementation(url => {
-      if (url.startsWith(WIKIDATA_SPARQL_URL) && decodeURIComponent(url).includes('rdfs:label')) {
-        // Wikidata knows Madonna's genre, and none of Sophia Loren's.
-        return Promise.resolve({
-          results: { bindings: [{ mbid: { value: 'us1' }, label: { value: 'Pop music' } }] },
-        });
+/** The rows of an answer of Wikidata, one for each value. */
+const bindings = (rows: readonly Readonly<Record<string, string>>[]): unknown => ({
+  results: {
+    bindings: rows.map(row => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, { value }]))),
+  },
+});
+
+describe('Given the artists people listen to', () => {
+  /** What each service answers about four artists and their neighbours; a test changes what it needs. */
+  const answers = {
+    italian: ['it1', 'it2', 'it3'],
+    famous: ['us1'],
+    near: [
+      { reference_mbid: 'us1', artist_mbid: 'us2', score: 0.9 },
+      { reference_mbid: 'it2', artist_mbid: 'us1', score: 0.8 },
+      { reference_mbid: 'it2', artist_mbid: 'it1', score: 0.7 },
+    ] as SimilarArtistRow[],
+    listens: {
+      it1: 90_000,
+      it2: 5000,
+      it3: 10,
+      us1: 8_000_000,
+      us2: 700_000,
+      us3: 400_000,
+      cu1: 600,
+    } as Record<string, number>,
+  };
+  const answer = (url: string, body?: { readonly artist_mbids: readonly string[] }): unknown => {
+    const query = decodeURIComponent(url);
+    if (url.startsWith(WIKIDATA_SPARQL_URL)) {
+      // Wikidata knows the genre of the second artist of the others, and none of the Italian one with no tag.
+      if (query.includes('rdfs:label')) {
+        return bindings([{ mbid: 'us2', label: 'Pop music' }]);
       }
-      if (url.startsWith(WIKIDATA_SPARQL_URL)) {
-        const query = decodeURIComponent(url);
-        // With a label, Wikidata finds the second Italian artist; with a genre, the first, which has more articles.
-        const found: [string, string][] = query.includes('wdt:P27')
-          ? query.includes('wdt:P264')
-            ? [['it2', '50']]
-            : [['it1', '90']]
-          : [
-              ['us1', '300'],
-              ['it1', '90'],
-            ];
-        return Promise.resolve({
-          results: { bindings: found.map(([value, n]) => ({ mbid: { value }, n: { value: n } })) },
-        });
-      }
-      return Promise.resolve([
-        { artist_mbid: 'it1', name: 'Vasco Rossi', area: 'Italy', tag: { artist: [{ tag: 'rock', count: 3 }] } },
-        { artist_mbid: 'it2', name: 'Sophia Loren', area: 'Italy', tag: { artist: [{ count: 2 }] } },
-        { artist_mbid: 'us1', name: 'Madonna', area: 'United States', tag: { artist: [{ tag: 'pop' }] } },
-      ]);
-    });
+      // By occupation, the second Italian one writes its songs; by its works, none of these scores TV series.
+      const ids = query.includes('wdt:P106') ? ['it2'] : answers.italian;
+      return bindings((query.includes('wdt:P86') ? ['nobody'] : ids).map(mbid => ({ mbid })));
+    }
+    if (url.startsWith(MUSICBRAINZ_API_URL)) {
+      const artists = query.includes('"salsa"')
+        ? [{ id: 'cu1', name: 'Celia Cruz', tags: [{ name: 'salsa', count: 4 }] }]
+        : [];
+      return { count: artists.length, artists };
+    }
+    if (url.includes('/stats/sitewide/artists')) {
+      return { payload: { artists: [...answers.famous.map(artist_mbid => ({ artist_mbid })), { artist_mbid: null }] } };
+    }
+    if (url.includes('/similar-artists/')) {
+      return answers.near;
+    }
+    if (url.includes('/popularity/artist')) {
+      return (body?.artist_mbids ?? []).map(mbid => ({ artist_mbid: mbid, total_listen_count: answers.listens[mbid] }));
+    }
+    return [
+      { artist_mbid: 'it1', name: 'Vasco Rossi', area: 'Italy', tag: { artist: [{ tag: 'rock', count: 3 }] } },
+      { artist_mbid: 'it2', name: 'Calcutta', area: 'Latina', tag: { artist: [{ count: 2 }] } },
+      { artist_mbid: 'us1', name: 'Radiohead', area: 'United Kingdom', tag: { artist: [{ tag: 'rock', count: 9 }] } },
+      { artist_mbid: 'us2', name: 'Madonna', area: 'United States', tag: { artist: [{ tag: 'pop' }] } },
+    ];
+  };
+
+  beforeEach(() => {
+    net.listenBrainzToken.mockReturnValue('token-1');
+    net.getJson.mockImplementation((url, _gap, _timeout, _headers, body) => Promise.resolve(answer(url, body)));
+  });
+
+  it('Then the Italian ones come first, then the most listened, those near them, and those of a genre with few', async () => {
+    expect.assertions(5);
 
     const artists = await fetchArtists();
 
-    // Sophia Loren's only tag has no name, and Madonna's no count: neither gives a genre, so Wikidata is asked theirs.
     expect(artists).toEqual([
-      { mbid: 'it1', name: 'Vasco Rossi', italian: true, families: ['rock'], styles: [] },
-      { mbid: 'us1', name: 'Madonna', italian: false, families: ['pop'], styles: [] },
+      { mbid: 'it1', name: 'Vasco Rossi', italian: true, families: ['rock'], styles: [], listens: 90_000, rare: false },
+      // Nobody gave it a genre: it takes the one its two neighbours have, and Wikidata says it writes its songs, as few
+      // of the others do.
+      {
+        mbid: 'it2',
+        name: 'Calcutta',
+        italian: true,
+        families: ['rock', 'songwriters'],
+        styles: ['italianSongwriters'],
+        listens: 5000,
+        rare: true,
+      },
+      {
+        mbid: 'us1',
+        name: 'Radiohead',
+        italian: false,
+        families: ['rock'],
+        styles: [],
+        listens: 8_000_000,
+        rare: false,
+      },
+      // Its tag has no count, so Wikidata gives its genre.
+      { mbid: 'us2', name: 'Madonna', italian: false, families: ['pop'], styles: [], listens: 700_000, rare: false },
+      // Nobody is near it: it comes because few of the others play salsa.
+      {
+        mbid: 'cu1',
+        name: 'Celia Cruz',
+        italian: false,
+        families: ['latin'],
+        styles: ['salsa'],
+        listens: 600,
+        rare: true,
+      },
     ]);
+    expect(requested().filter(url => url.includes('/stats/sitewide/artists?range=all_time&count=1000'))).toHaveLength(
+      1,
+    );
     expect(requested().filter(url => url.includes('/metadata/artist/'))).toEqual([
-      'https://api.listenbrainz.org/1/metadata/artist/?artist_mbids=it1,it2,us1&inc=tag',
+      `${LISTENBRAINZ_API_URL}/metadata/artist/?artist_mbids=it1,it2,us1,us2&inc=tag`,
     ]);
-    expect(requested().filter(url => url.startsWith(WIKIDATA_SPARQL_URL))).toHaveLength(5);
-    expect(
-      requested()
-        .map(url => decodeURIComponent(url))
-        .filter(query => query.includes('rdfs:label'))
-        .map(query => /VALUES \?mbid \{ ([^}]*) \}/u.exec(query)?.[1]),
-    ).toEqual(['"it2" "us1"']);
     expect(net.getJson.mock.calls[0]?.[2]).toBe(WIKIDATA_TIMEOUT_MS);
 
-    // Both answers are in the cache now: a second run asks nothing.
+    // Every answer is in the cache now: a second run asks nothing.
     net.getJson.mockClear();
     await fetchArtists();
+
     expect(requested()).toEqual([]);
+  });
+
+  it('Then a well-known artist near none of the most famous ones comes from those near the others', async () => {
+    expect.assertions(1);
+    net.getJson.mockImplementation((url, _gap, _timeout, _headers, body) =>
+      Promise.resolve(
+        url.includes('/similar-artists/') && url.includes('artist_mbids=us2')
+          ? [{ reference_mbid: 'us2', artist_mbid: 'us3', score: 0.9 }]
+          : url.includes('/metadata/artist/')
+            ? [
+                ...(answer(url) as object[]),
+                { artist_mbid: 'us3', name: 'Sade', tag: { artist: [{ tag: 'soul', count: 3 }] } },
+              ]
+            : answer(url, body),
+      ),
+    );
+
+    expect((await fetchArtists()).map(({ name }) => name)).toContain('Sade');
+  });
+
+  it('Then the token goes only in the header of the request that needs it, and no message shows it', async () => {
+    expect.assertions(3);
+
+    await fetchArtists();
+    const withToken = net.getJson.mock.calls.filter(([, , , headers]) => headers !== undefined);
+
+    expect(withToken.map(([url, , , headers, body]) => [url, headers, body])).toEqual([
+      [
+        `${LISTENBRAINZ_API_URL}/popularity/artist`,
+        { Authorization: 'Token token-1' },
+        { artist_mbids: ['it1', 'it2', 'it3', 'us1', 'us2'] },
+      ],
+      [`${LISTENBRAINZ_API_URL}/popularity/artist`, { Authorization: 'Token token-1' }, { artist_mbids: ['cu1'] }],
+    ]);
+    expect(requested().join()).not.toContain('token-1');
+    expect(JSON.stringify([net.say.mock.calls, ...net.files.values()])).not.toContain('token-1');
+  });
+
+  it('Then an id ListenBrainz refuses counts no listens, and the others of its request keep theirs', async () => {
+    expect.assertions(2);
+    net.getJson.mockImplementation((url, _gap, _timeout, _headers, body) =>
+      body?.artist_mbids.includes('it3') === true
+        ? Promise.reject(new Error(`400 for ${url}`))
+        : Promise.resolve(answer(url, body)),
+    );
+
+    await fetchArtists();
+
+    expect(net.files.get('artist-listens.json')).toEqual({
+      it1: 90_000,
+      it2: 5000,
+      it3: 0,
+      us1: 8_000_000,
+      us2: 700_000,
+      cu1: 600,
+    });
+    expect(net.getJson.mock.calls.filter(([url]) => url.includes('/popularity/artist'))).toHaveLength(6);
+  });
+
+  it('Then a request that fails is asked again on the next run', async () => {
+    expect.assertions(2);
+    net.getJson.mockImplementation((url, _gap, _timeout, _headers, body) =>
+      url.includes('range=week') || url.includes('/popularity/artist')
+        ? Promise.reject(new Error(`503 for ${url}`))
+        : Promise.resolve(answer(url, body)),
+    );
+
+    expect(await fetchArtists()).toEqual([]);
+
+    net.getJson.mockClear();
+    await fetchArtists();
+
+    expect(requested().filter(url => url.includes('/stats/') || url.includes('/popularity/'))).toEqual([
+      `${LISTENBRAINZ_API_URL}/stats/sitewide/artists?range=week&count=1000`,
+      `${LISTENBRAINZ_API_URL}/popularity/artist`,
+      // Those near the artists chosen, and those of a genre with few.
+      `${LISTENBRAINZ_API_URL}/popularity/artist`,
+      `${LISTENBRAINZ_API_URL}/popularity/artist`,
+    ]);
+  });
+
+  it('Then without a token, or when Wikidata names nobody, the phase stops and keeps nothing', async () => {
+    expect.assertions(4);
+    net.listenBrainzToken.mockReturnValue(null);
+
+    await expect(fetchArtists()).rejects.toThrow('user token');
+    expect(requested()).toEqual([]);
+
+    net.listenBrainzToken.mockReturnValue('token-1');
+    net.getJson.mockResolvedValue(null);
+
+    await expect(fetchArtists()).rejects.toThrow('no Italian artist');
+    expect(net.files.size).toBe(0);
   });
 });
 
-describe('Given the songs of the famous artists', () => {
+describe('Given the songs of the artists', () => {
   const queen: SeedArtist = {
     mbid: 'a-queen',
     name: 'Queen',
     italian: false,
     families: ['rock'],
     styles: ['hardRock'],
+    listens: 8_000_000,
+    rare: false,
   };
+  const TOPS = `${LISTENBRAINZ_API_URL}/popularity/top-recordings-for-artist/a-queen`;
+  const NOTHING_KEPT = { candidates: [], metadata: {} };
 
-  /** The details of a recording by Queen with this title. */
-  const details = (title: string): RecordingMetadata => ({
-    artist: { name: 'Queen', artists: [{ artist_mbid: 'a-queen', name: 'Queen', area: 'United Kingdom' }] },
-    recording: { name: title, length: 200_000, isrcs: [] },
-    release: { year: 1975 },
+  /** One of Queen's most listened recordings. */
+  const top = (recording_mbid: string, recording_name: string, total_listen_count: number): TopRecordingRow => ({
+    recording_mbid,
+    recording_name,
+    total_listen_count,
+    total_user_count: total_listen_count / 10,
+    artist_mbids: ['a-queen'],
+    length: 200_000,
   });
 
-  /** What Wikidata and MusicBrainz say of the songs with an article: these titles, or none; null for another address. */
-  const known = (url: string, titles: readonly string[] = []): Promise<unknown> | null => {
-    if (url.startsWith(WIKIDATA_SPARQL_URL)) {
-      const bindings = titles.map((title, index) => ({
-        mbid: { value: 'a-queen' },
-        song: { value: `http://www.wikidata.org/entity/Q${index}` },
-        titles: { value: title },
-        n: { value: String(50 - index) },
-        year: { value: '1974' },
-      }));
-      return Promise.resolve({ results: { bindings } });
-    }
-    return url.startsWith(MUSICBRAINZ_API_URL)
-      ? Promise.resolve({
+  /** Wikidata and MusicBrainz know these songs with an article; ListenBrainz gives these most listened recordings. */
+  const answer = (titles: readonly string[], tops: () => Promise<unknown>): void => {
+    net.getJson.mockImplementation(url => {
+      if (url.startsWith(WIKIDATA_SPARQL_URL)) {
+        return Promise.resolve(
+          bindings(
+            titles.map((title, place) => ({
+              mbid: 'a-queen',
+              song: `http://www.wikidata.org/entity/Q${place}`,
+              titles: title,
+              n: String(50 - place),
+              year: '1974',
+            })),
+          ),
+        );
+      }
+      if (url.startsWith(MUSICBRAINZ_API_URL)) {
+        return Promise.resolve({
           count: titles.length,
-          recordings: titles.map((title, index) => ({
-            id: `k${index}`,
+          recordings: titles.map((title, place) => ({
+            id: `k${place}`,
             title,
             length: 200_000,
-            isrcs: [`GB${index}`],
+            isrcs: [`GB${place}`],
             releases: [{}],
             'artist-credit': [{ name: 'Queen', artist: { id: 'a-queen' } }],
           })),
-        })
-      : null;
+        });
+      }
+      return url === TOPS ? tops() : Promise.reject(new Error(`not expected: ${url}`));
+    });
   };
 
-  it('Then those with an article come first, with their details and their year, and a token adds only other songs', async () => {
-    expect.assertions(5);
-    net.listenBrainzToken.mockReturnValue('token-1');
-    net.getJson.mockImplementation(
-      url =>
-        known(url, ['Bohemian Rhapsody', 'Killer Queen']) ??
-        Promise.resolve(
-          url.includes('/popularity/')
-            ? [{ recording_mbid: 'r1' }, { recording_mbid: 'r2' }]
-            : { r1: details('Killer Queen'), r2: details('Don’t Stop Me Now') },
-        ),
+  beforeEach(() => net.listenBrainzToken.mockReturnValue('token-1'));
+
+  it('Then those with an article come first, then the most listened ones that are not among them, with their listens', async () => {
+    expect.assertions(3);
+    answer(['Bohemian Rhapsody', 'Killer Queen'], () =>
+      Promise.resolve([
+        top('r3', 'Killer Queen (Remastered 2011)', 700_000),
+        top('r1', 'Don’t Stop Me Now', 900_000),
+        top('r2', 'Seldom heard', 10),
+      ]),
     );
+    const own = { families: ['rock'], styles: ['hardRock'], italian: false };
 
-    const candidates = await fetchArtistCandidates([queen]);
-
-    expect(candidates.map(({ mbid }) => mbid)).toEqual(['k0', 'k1', 'r2']);
-    expect(candidates[2]).toEqual({
-      mbid: 'r2',
-      popularity: 100,
-      families: ['rock'],
-      styles: ['hardRock'],
-      italianRadio: false,
-    });
+    expect(await fetchCandidates([queen], NOTHING_KEPT)).toEqual([
+      { mbid: 'k0', listens: 0, listeners: 0, famous: true, ...own },
+      { mbid: 'k1', listens: 700_000, listeners: 70_000, famous: true, ...own },
+      { mbid: 'r1', listens: 900_000, listeners: 90_000, famous: false, ...own },
+    ]);
+    // Their details and years are kept, so no phase asks for them again.
     expect((net.files.get('metadata.json') as Record<string, unknown>)['k0']).toEqual({
       mbid: 'k0',
       title: 'Bohemian Rhapsody',
@@ -372,85 +610,72 @@ describe('Given the songs of the famous artists', () => {
       isrcs: ['GB0'],
     });
     expect(net.files.get('years.json')).toEqual({ k0: 1974, k1: 1974 });
-    expect(requested().filter(url => url.includes('/metadata/recording/') && url.includes('k0'))).toEqual([]);
   });
 
-  it('Then without a token an artist gives those alone, and ListenBrainz is not asked', async () => {
+  it('Then a song of the atlas before counts the people who listen to it now, and one of another artist nobody', async () => {
+    expect.assertions(1);
+    answer([], () => Promise.resolve([top('r1', 'Killer Queen (Remastered 2011)', 700_000), top('r2', '’39', 10)]));
+    const of = (mbid: string, title: string, artistMbid: string): [Candidate, OpenRecording] => [
+      { mbid, listens: 0, listeners: 0, famous: false, families: ['pop'], styles: [], italian: false },
+      { mbid, title, artist: '', artistMbid, area: '', year: null, lengthMs: null, isrcs: [] },
+    ];
+    const songs = [of('kept:1', 'Killer Queen', 'a-queen'), of('kept:2', 'Volare', 'a-modugno')];
+    const kept = {
+      candidates: songs.map(([candidate]) => candidate),
+      metadata: Object.fromEntries(songs.map(([, recording]) => [recording.mbid, recording])),
+    };
+
+    expect((await fetchCandidates([queen], kept)).map(({ mbid, listeners }) => [mbid, listeners])).toEqual([
+      ['kept:1', 70_000],
+      ['kept:2', 0],
+      ['r1', 70_000],
+    ]);
+  });
+
+  it('Then the most listened recordings of an artist are asked once, with the token in a header', async () => {
     expect.assertions(2);
-    net.getJson.mockImplementation(url => known(url, ['Killer Queen']) ?? Promise.reject(new Error('not expected')));
+    answer([], () => Promise.resolve([top('r1', 'Killer Queen', 900_000)]));
 
-    expect((await fetchArtistCandidates([queen])).map(({ mbid }) => mbid)).toEqual(['k0']);
-    expect(requested().filter(url => url.startsWith(LISTENBRAINZ_API_URL))).toEqual([]);
-  });
+    await fetchCandidates([queen], NOTHING_KEPT);
 
-  it('Then an artist with enough of them asks for no other, even with a token', async () => {
-    expect.assertions(2);
-    net.listenBrainzToken.mockReturnValue('token-1');
-    const titles = Array.from({ length: ATLAS_PLAN.listened.upTo }, (_, index) => `Song ${index}`);
-    net.getJson.mockImplementation(url => known(url, titles) ?? Promise.reject(new Error('not expected')));
-
-    expect(await fetchArtistCandidates([queen])).toHaveLength(titles.length);
-    expect(requested().filter(url => url.startsWith(LISTENBRAINZ_API_URL))).toEqual([]);
-  });
-
-  it('Then with a token each artist gives its most listened recordings, asked once with the token in a header', async () => {
-    expect.assertions(4);
-    net.listenBrainzToken.mockReturnValue('token-1');
-    net.getJson.mockImplementation(
-      url =>
-        known(url) ??
-        Promise.resolve(
-          url.includes('/popularity/top-recordings-for-artist/a-queen')
-            ? [
-                { recording_mbid: 'r0', total_listen_count: 2_265_390 },
-                { recording_mbid: 'r2', total_listen_count: 1_400_000 },
-                { recording_mbid: 'r3', total_listen_count: 1_338_249 },
-              ]
-            : { r0: details('Bohemian Rhapsody'), r2: details('Killer Queen (Live)'), r3: details('Killer Queen') },
-        ),
-    );
-
-    const candidates = await fetchArtistCandidates([queen]);
-
-    expect(candidates.map(candidate => candidate.mbid)).toEqual(['r0', 'r3']);
-    expect(
-      net.getJson.mock.calls.filter(([url]) => url.includes('/popularity/')).map(([, , , headers]) => headers),
-    ).toEqual([{ Authorization: 'Token token-1' }]);
-    expect(requested().filter(url => url.includes('/lb-radio/'))).toEqual([]);
+    expect(net.getJson.mock.calls.filter(([url]) => url === TOPS).map(([, , , headers]) => headers)).toEqual([
+      { Authorization: 'Token token-1' },
+    ]);
 
     net.getJson.mockClear();
-    await fetchArtistCandidates([queen]);
+    await fetchCandidates([queen], NOTHING_KEPT);
+
+    expect(requested()).toEqual([]);
+  });
+
+  it('Then without a token the phase stops before asking anything', async () => {
+    expect.assertions(2);
+    net.listenBrainzToken.mockReturnValue(null);
+
+    await expect(fetchCandidates([queen], NOTHING_KEPT)).rejects.toThrow('user token');
     expect(requested()).toEqual([]);
   });
 
   it('Then a token ListenBrainz refuses stops the phase, and no message shows the token', async () => {
     expect.assertions(2);
-    net.listenBrainzToken.mockReturnValue('token-1');
-    net.getJson.mockImplementation(
-      url =>
-        known(url) ??
-        Promise.reject(new Error(`401 for ${LISTENBRAINZ_API_URL}/popularity/top-recordings-for-artist/a-queen`)),
-    );
+    answer([], () => Promise.reject(new Error(`401 for ${TOPS}`)));
 
-    await expect(fetchArtistCandidates([queen])).rejects.toThrow('refused the token');
+    await expect(fetchCandidates([queen], NOTHING_KEPT)).rejects.toThrow('refused the token');
     expect(JSON.stringify(net.say.mock.calls)).not.toContain('token-1');
   });
 
   it('Then an artist whose recordings fail is logged without the token, and asked again on the next run', async () => {
     expect.assertions(3);
-    net.listenBrainzToken.mockReturnValue('token-1');
-    net.getJson.mockImplementation(
-      url =>
-        known(url) ??
-        Promise.reject(new Error(`500 for ${LISTENBRAINZ_API_URL}/popularity/top-recordings-for-artist/a-queen`)),
-    );
+    answer([], () => Promise.reject(new Error(`500 for ${TOPS}`)));
 
-    await fetchArtistCandidates([queen]);
+    await fetchCandidates([queen], NOTHING_KEPT);
 
     expect(JSON.stringify(net.say.mock.calls)).toContain('artist tops of Queen: 500');
     expect(JSON.stringify(net.say.mock.calls)).not.toContain('token-1');
+
     net.getJson.mockClear();
-    await fetchArtistCandidates([queen]);
-    expect(requested().filter(url => url.includes('/popularity/'))).toHaveLength(1);
+    await fetchCandidates([queen], NOTHING_KEPT);
+
+    expect(requested()).toEqual([TOPS]);
   });
 });

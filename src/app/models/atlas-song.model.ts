@@ -20,6 +20,11 @@ export interface AtlasSong {
   readonly energy: number;
   /** How sure its mood is, from 0 to 1: a mood from the sound alone is the least sure. */
   readonly confidence: number;
+  /**
+   * How many people listen to it, next to the other songs in its language: from 0, the least known, to 1; in the middle
+   * for a song nobody counted, as one found live.
+   */
+  readonly heard: number;
   /** Whether a reader estimated what listeners feel with it: false when its mood comes from the sound alone. */
   readonly read: boolean;
   /** Whether listeners feel it as sad (SAD_SONGS): such a song never takes a calm or joyful stop. */

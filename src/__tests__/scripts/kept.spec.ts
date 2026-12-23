@@ -1,73 +1,71 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AtlasFile, AtlasFileSong } from '@models';
-
 import { keptSongs } from '../../../scripts/atlas/kept';
+import { FIRST_PIECE, INDEX, SECOND_PIECE } from '../_atlas-file';
 
-const song = (change: Partial<AtlasFileSong>): AtlasFileSong => ({
-  t: 'Gli anni',
-  a: 0,
-  y: 1995,
-  l: 'it',
-  f: ['pop'],
-  s: ['italianPop'],
-  snd: [20, 30, 40, 50, 0, 5, 1],
-  m: '0040000000',
-  c: 2,
-  i: 'ITB009600128',
-  ...change,
-});
-
-const atlas = (songs: readonly AtlasFileSong[]): AtlasFile => ({
-  version: 'v1',
-  built: '2026-12-15',
-  credits: '',
-  artists: [{ n: '883', id: 'a-883', near: [] }],
-  songs,
-});
+const ANNI = 'kept:mbid-883:glianni';
+const ANIME = 'kept:mbid-max:dueanime';
+const TEMA = 'kept:mbid-max:tema';
+const INNUENDO = 'kept:mbid-queen:innuendo';
 
 describe('Given the atlas the page uses now', () => {
-  it('Then a new build has each of its songs, with its details, its sound and its reading, under an id that stays', () => {
-    const id = 'kept:a-883:glianni';
+  const kept = keptSongs({ index: INDEX, pieces: [FIRST_PIECE, SECOND_PIECE] });
 
-    expect(keptSongs(atlas([song({})]))).toEqual({
-      candidates: [{ mbid: id, popularity: 100, families: ['pop'], styles: ['italianPop'], italianRadio: true }],
-      metadata: {
-        [id]: {
-          mbid: id,
-          title: 'Gli anni',
-          artist: '883',
-          artistMbid: 'a-883',
-          area: '',
-          year: 1995,
-          lengthMs: null,
-          isrcs: ['ITB009600128'],
-        },
-      },
-      sound: {
-        [id]: {
-          valence: 0.2,
-          energy: 0.3,
-          danceability: 0.4,
-          acousticness: 0.5,
-          instrumentalness: 0,
-          speechiness: 0.05,
-          mode: 1,
-        },
-      },
-      lyrics: { [id]: 'missing' },
-      ratings: { [id]: { v: '0040000000', c: 2, l: 'it' } },
+  it('Then a new build has each of its songs, with the genres of its artist, under an id that stays', () => {
+    const unheard = { listens: 0, listeners: 0, famous: false };
+    const pop = { ...unheard, families: ['pop'], styles: ['italoDisco'] };
+
+    expect(kept.candidates).toEqual([
+      { mbid: ANNI, ...pop, italian: true },
+      { mbid: ANIME, ...pop, italian: true },
+      { mbid: TEMA, ...pop, italian: false },
+      { mbid: INNUENDO, ...unheard, families: ['rock'], styles: [], italian: false },
+    ]);
+  });
+
+  it('Then each has its details: its own credit, no year when it is unknown, and no code when it has none', () => {
+    expect(kept.metadata[ANNI]).toEqual({
+      mbid: ANNI,
+      title: 'Gli anni',
+      artist: '883',
+      artistMbid: 'mbid-883',
+      area: '',
+      year: 1995,
+      lengthMs: null,
+      isrcs: ['ITB009500001'],
+    });
+    expect(kept.metadata[ANIME]).toMatchObject({ artist: 'Max Pezzali & Nek', isrcs: [] });
+    expect(kept.metadata[TEMA]).toMatchObject({ artist: 'Max Pezzali', year: null });
+  });
+
+  it('Then each has its sound and its reading, with no levels for a song nobody read', () => {
+    expect(kept.sound[ANNI]).toEqual({
+      valence: 0,
+      energy: 51 / 63,
+      danceability: 1,
+      acousticness: 52 / 63,
+      instrumentalness: 52 / 63,
+      speechiness: 52 / 63,
+      mode: 0,
+    });
+    expect(kept.ratings).toEqual({
+      [ANNI]: { v: '1492101430', c: 2, l: 'it' },
+      [ANIME]: { v: '0000000000', c: 0, l: 'it' },
+      [TEMA]: { v: '', c: 0, l: 'none' },
+      [INNUENDO]: { v: '0000003090', c: 1, l: 'en' },
+    });
+    expect(kept.lyrics).toEqual({
+      [ANNI]: 'missing',
+      [ANIME]: 'missing',
+      [TEMA]: 'instrumental',
+      [INNUENDO]: 'missing',
     });
   });
 
-  it('Then a song with no words stays so, and one with no code has none', () => {
-    const kept = keptSongs(atlas([song({ l: 'none', i: '' })]));
-
-    expect(Object.values(kept.lyrics)).toEqual(['instrumental']);
-    expect(Object.values(kept.metadata).map(({ isrcs }) => isrcs)).toEqual([[]]);
-  });
-
-  it('Then a row with no artist or no sound is left out, as the page does', () => {
-    expect(keptSongs(atlas([song({ a: 7 }), song({ snd: [] })])).candidates).toEqual([]);
+  it('Then its artists have their name and genres, for those a new build does not find', () => {
+    expect(kept.artists).toMatchObject({
+      'mbid-883': { mbid: 'mbid-883', name: '883', italian: true, families: ['pop'], listens: 0 },
+      'mbid-queen': { mbid: 'mbid-queen', name: 'Queen', italian: false, families: ['rock'], listens: 0 },
+    });
   });
 });

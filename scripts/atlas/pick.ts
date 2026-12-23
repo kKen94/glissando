@@ -1,64 +1,33 @@
 /**
- * The choices of the script that builds the atlas, with no network: which candidates become songs, the year of each,
- * which songs the readers still have to rate, and the file.
+ * The choices of the script that builds the atlas about its songs, with no network: which candidates become songs, the
+ * year of each, and what goes into the atlas.
  */
-import {
-  AREA_LANGUAGES,
-  ATLAS_PLAN,
-  FAMILY_TAGS,
-  GENRE_FAMILIES,
-  MOODS,
-  STYLE_KEY_PREFIX,
-  STYLE_TAGS,
-} from '@constants';
-import { comparableTitle, isAlternate, isSongLength, isSpecialTitle, recordingOf } from '@helpers';
-import type {
-  AtlasFile,
-  AtlasFileArtist,
-  AtlasFileSong,
-  FamilyId,
-  Lyrics,
-  OpenRecording,
-  RecordingMetadata,
-  SoundFeatures,
-} from '@models';
+import { AREA_LANGUAGES, ATLAS_PLAN, MOODS, WIKIDATA_STYLES } from '@constants';
+import { comparableTitle, isAlternate, isSongLength, isSpecialTitle, namesSuicide, recordingOf } from '@helpers';
+import type { OpenRecording, RecordingMetadata, SoundFeatures } from '@models';
 
 import type {
-  ArtistTag,
+  AtlasArtist,
+  AtlasRow,
   Candidate,
   Chosen,
-  KnownArtist,
   KnownRecording,
   KnownSong,
-  LyricsState,
   MergeInput,
   MusicBrainzRecording,
-  Rating,
+  PickedSong,
   SeedArtist,
   SongRecording,
-  SongToRead,
   TopRecordingRow,
   WikidataAnswer,
 } from './atlas-build.model';
-
-const CREDITS =
-  'Songs and artists: MusicBrainz and ListenBrainz (CC0; genre tags CC BY-NC-SA 3.0). Sound: ReccoBeats. ' +
-  'Moods: estimated by a language model, which read the words on LRCLIB and kept only the levels.';
-
-/** How many artists of the atlas each artist lists as its neighbours, the closest first. */
-const NEAR_KEPT = 15;
+import { isLatin } from './pick-artists';
 
 const union = <T>(a: readonly T[], b: readonly T[]): T[] => [...new Set([...a, ...b])];
 
-/** Whether a song is by an Italian artist: by the country of the artist, or by an Italian radio when it is unknown. */
-const isItalian = (area: string, italianRadio: boolean): boolean => {
-  const language = AREA_LANGUAGES[area];
-  return language === 'it' || (language === undefined && italianRadio);
-};
-
-/** Songs with a code first, since the sound is found by it, then the more popular. */
+/** Songs with a code first, since the sound is found by it, then the more listened. */
 const byPriority = (a: Chosen, b: Chosen): number =>
-  Number(b.isrcs.length > 0) - Number(a.isrcs.length > 0) || b.popularity - a.popularity;
+  Number(b.isrcs.length > 0) - Number(a.isrcs.length > 0) || b.listens - a.listens;
 
 /** The candidates as songs: their details, no other versions, no odd lengths, one entry per song and artist. */
 const songsOf = (candidates: readonly Candidate[], metadata: Readonly<Record<string, OpenRecording>>): Chosen[] => {
@@ -70,24 +39,27 @@ const songsOf = (candidates: readonly Candidate[], metadata: Readonly<Record<str
     }
     const key = `${comparableTitle(recording.title)}|${recording.artistMbid}`;
     const known = songs.get(key);
-    const italian = isItalian(recording.area, candidate.italianRadio);
     songs.set(
       key,
       known === undefined
         ? {
             ...recording,
-            popularity: candidate.popularity,
+            listens: candidate.listens,
+            listeners: candidate.listeners,
+            famous: candidate.famous,
             families: candidate.families,
             styles: candidate.styles,
-            italian,
+            italian: candidate.italian,
           }
         : {
             ...known,
             isrcs: union(known.isrcs, recording.isrcs),
-            popularity: Math.max(known.popularity, candidate.popularity),
+            listens: Math.max(known.listens, candidate.listens),
+            listeners: Math.max(known.listeners, candidate.listeners),
+            famous: known.famous || candidate.famous,
             families: union(known.families, candidate.families),
             styles: union(known.styles, candidate.styles),
-            italian: known.italian || italian,
+            italian: known.italian || candidate.italian,
           },
     );
   }
@@ -95,9 +67,9 @@ const songsOf = (candidates: readonly Candidate[], metadata: Readonly<Record<str
 };
 
 /**
- * Every candidate that is a song, once: those with a code first, then the more popular.
+ * Every candidate that is a song, once: those with a code first, then the more listened.
  *
- * @param candidates What the radios proposed.
+ * @param candidates The songs of the atlas before, then those of the artists.
  * @param metadata The details of the recordings, by id.
  * @returns The chosen songs.
  */
@@ -105,130 +77,91 @@ export const choose = (candidates: readonly Candidate[], metadata: Readonly<Reco
   [...songsOf(candidates, metadata)].sort(byPriority);
 
 /**
- * Whether a tag holds a genre's tag as whole words, as "gothic metal" holds "metal" and "pop rock" holds "rock"; a hyphen
- * counts as a space, so "hip-hop" holds "hip hop".
+ * Whether two comparable titles differ by one letter at most: a slip of who wrote one, or the song in a sister language.
+ * Two numbers are two works, as Symphony No. 5 and No. 6.
  */
-const holds = (tag: string, genre: string): boolean =>
-  ` ${tag.replaceAll('-', ' ')} `.includes(` ${genre.replaceAll('-', ' ')} `);
-
-/**
- * The families and genres of an artist, from the tags people gave it on MusicBrainz: a tag counts when it was given at
- * least a share of the times of the artist's most given tag. A genre's own tag gives the genre and its family; a tag
- * that holds a family's tag or one of its genres' tags gives the family, as "gothic metal" gives metal.
- *
- * @param tags The artist's tags, with how many people gave each.
- * @returns Its families and genres, such as rock and hardRock for Queen; none when no tag matches.
- */
-export const genresOfTags = (tags: readonly ArtistTag[]): Pick<SeedArtist, 'families' | 'styles'> => {
-  const most = Math.max(0, ...tags.map(tag => tag.count));
-  const kept = new Set(
-    tags
-      .filter(tag => tag.count > 0 && tag.count >= most * ATLAS_PLAN.artistTagShare)
-      .map(tag => tag.tag.toLowerCase()),
-  );
-  const families: FamilyId[] = [];
-  const styles: string[] = [];
-  for (const family of GENRE_FAMILIES) {
-    const own = family.styles.filter(style => (STYLE_TAGS[style] ?? []).some(tag => kept.has(tag)));
-    const names = [FAMILY_TAGS[family.id], ...family.styles.flatMap(style => STYLE_TAGS[style] ?? [])];
-    if (own.length > 0 || [...kept].some(tag => names.some(name => holds(tag, name)))) {
-      families.push(family.id);
-      styles.push(...own.map(style => style.slice(STYLE_KEY_PREFIX.length)));
-    }
+const nearlySame = (a: string, b: string): boolean => {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  if (short.length < 6 || long.length - short.length > 1) {
+    return a === b;
   }
-  return { families, styles };
+  let start = 0;
+  while (start < short.length && short[start] === long[start]) {
+    start += 1;
+  }
+  let end = 0;
+  while (end < short.length - start && short.at(-1 - end) === long.at(-1 - end)) {
+    end += 1;
+  }
+  return long.length - start - end <= 1 && !/\d/.test(short.charAt(start) + long.charAt(start));
+};
+
+/** How many times ListenBrainz counted a recording. */
+const listensOf = (row: TopRecordingRow): number => row.total_listen_count ?? 0;
+
+/** How many people it counted a recording from. */
+const listenersOf = (row: TopRecordingRow): number => row.total_user_count ?? 0;
+
+/** The most listened recording first. */
+export const byListens = (a: TopRecordingRow, b: TopRecordingRow): number => listensOf(b) - listensOf(a);
+
+/**
+ * How many times ListenBrainz counted a song, and from how many people: the most of any recording with one of its titles.
+ *
+ * @param titles The titles of the song.
+ * @param rows The recordings of its artist, from ListenBrainz's popularity.
+ * @returns The listens and the listeners; 0 when none of those recordings is the song.
+ */
+export const heardUnderTitles = (
+  titles: readonly string[],
+  rows: readonly TopRecordingRow[],
+): Pick<PickedSong, 'listens' | 'listeners'> => {
+  const wanted = new Set(titles.map(comparableTitle));
+  const own = rows.filter(row => wanted.has(comparableTitle(row.recording_name ?? '')));
+  return { listens: Math.max(0, ...own.map(listensOf)), listeners: Math.max(0, ...own.map(listenersOf)) };
 };
 
 /**
- * The famous artists the atlas starts from: so many from Italy, in Wikidata's order, then so many others. An artist
- * ListenBrainz does not know, with no genre among its tags, or not from Italy for the Italian list, is left out.
+ * The most listened songs of an artist, each once: see `ATLAS_PLAN.listened`. Left out: songs where it is a guest, other
+ * versions, two songs in one track, odd lengths, and titles that are no song.
  *
- * @param italianIds The MusicBrainz ids of the Italian artists Wikidata found, the most linked first.
- * @param allIds The same for every country.
- * @param known What ListenBrainz says of each artist.
- * @returns The artists, each once, the Italian ones first.
+ * @param artist The artist.
+ * @param rows Its recordings, from ListenBrainz's popularity, the most listened first.
+ * @param known The songs of the artist already taken, which are not taken again.
+ * @returns The songs, the most listened first.
  */
-export const seedArtists = (
-  italianIds: readonly string[],
-  allIds: readonly string[],
-  known: Readonly<Record<string, KnownArtist | null>>,
-): SeedArtist[] => {
-  const seeds: SeedArtist[] = [];
-  const fromWikidataItaly = new Set(italianIds);
-  const take = (ids: readonly string[], count: number, fromItaly: boolean): void => {
-    const start = seeds.length;
-    for (const mbid of ids) {
-      const artist = known[mbid];
-      // Wikidata names the Italian artists: an area MusicBrainz gives as a city, or none, does not say otherwise.
-      const language: Lyrics | undefined = AREA_LANGUAGES[artist?.area ?? ''];
-      const italian = language === 'it' || (language === undefined && fromWikidataItaly.has(mbid));
-      const genres = genresOfTags(artist?.tags ?? []);
-      if (
-        seeds.length - start < count &&
-        artist !== undefined &&
-        artist !== null &&
-        (italian || !fromItaly) &&
-        genres.families.length > 0 &&
-        !seeds.some(seed => seed.mbid === mbid)
-      ) {
-        seeds.push({ mbid, name: artist.name, italian, ...genres });
-      }
-    }
-  };
-  take(italianIds, ATLAS_PLAN.artists.italian, true);
-  take(allIds, ATLAS_PLAN.artists.international, false);
-  return seeds;
-};
-
-/**
- * The recordings of an artist, each once, the most listened first.
- *
- * @param rows What ListenBrainz's popularity gave.
- * @returns The ids of the recordings.
- */
-export const mostListened = (rows: readonly TopRecordingRow[]): string[] => {
-  const listens = new Map<string, number>();
+export const mostListened = (
+  artist: Pick<SeedArtist, 'mbid' | 'italian' | 'rare'>,
+  rows: readonly TopRecordingRow[],
+  known: readonly Pick<KnownRecording, 'titles'>[] = [],
+): PickedSong[] => {
+  const { italian, genre, others, most } = ATLAS_PLAN.listened;
+  const other = artist.italian ? italian : others;
+  const rule = artist.rare ? genre : other;
+  const titles = known.flatMap(song => song.titles.map(comparableTitle));
+  const picked: PickedSong[] = [];
   for (const row of rows) {
-    if (row.recording_mbid !== undefined) {
-      listens.set(row.recording_mbid, Math.max(listens.get(row.recording_mbid) ?? 0, row.total_listen_count ?? 0));
+    const name = row.recording_name ?? '';
+    const title = comparableTitle(name);
+    const listens = listensOf(row);
+    if (listens < rule.listens || picked.length >= (listens >= rule.hit ? most : rule.kept)) {
+      break;
     }
-  }
-  return [...listens].sort((a, b) => b[1] - a[1]).map(([mbid]) => mbid);
-};
-
-/**
- * The best known songs of an artist: its recordings in the order given, each song once, without other versions, odd
- * lengths, or titles that are no song.
- *
- * @param ranked The ids of the artist's recordings, the most listened first.
- * @param metadata The details of the recordings, by id.
- * @param count How many songs to keep.
- * @param known The songs of the artist already kept, whose titles are not taken again.
- * @returns The ids of the songs kept.
- */
-export const hitsOf = (
-  ranked: readonly string[],
-  metadata: Readonly<Record<string, OpenRecording>>,
-  count: number,
-  known: readonly KnownRecording[] = [],
-): string[] => {
-  const titles = new Set(known.flatMap(song => song.titles.map(comparableTitle)));
-  const hits: string[] = [];
-  for (const mbid of ranked) {
-    const recording = metadata[mbid];
-    const title = recording === undefined ? '' : comparableTitle(recording.title);
     if (
-      recording !== undefined &&
-      !isAlternate(recording.title) &&
-      isSongLength(recording.lengthMs) &&
-      !isSpecialTitle(recording.title) &&
-      !titles.has(title)
+      row.recording_mbid !== undefined &&
+      row.artist_mbids?.[0] === artist.mbid &&
+      title !== '' &&
+      !isAlternate(name) &&
+      !isSpecialTitle(name) &&
+      !name.includes(' / ') &&
+      isSongLength(row.length ?? null) &&
+      !titles.some(other => nearlySame(other, title))
     ) {
-      titles.add(title);
-      hits.push(mbid);
+      titles.push(title);
+      picked.push({ mbid: row.recording_mbid, listens, listeners: listenersOf(row) });
     }
   }
-  return hits.slice(0, Math.max(0, count));
+  return picked;
 };
 
 /**
@@ -397,99 +330,108 @@ export const yearsOf = (
   return Object.fromEntries(asked.map(mbid => [mbid, found.get(mbid) ?? null]));
 };
 
-/** The sound in hundredths, and the key as 0 or 1. */
-const soundRow = (sound: SoundFeatures): number[] => [
-  ...[
-    sound.valence,
-    sound.energy,
-    sound.danceability,
-    sound.acousticness,
-    sound.instrumentalness,
-    sound.speechiness,
-  ].map(value => Math.round(value * 100)),
-  sound.mode,
-];
-
 /**
- * The songs for the readers: those with a sound that no reader has rated yet, whether their words were found or not.
+ * The songs whose sound, not found by a code, is looked for by the title, which is slow: those of the Italian artists and
+ * of the artists of a genre with few, the hits, and so many of each of the others.
  *
- * @param chosen The chosen songs.
- * @param sound Their sound, null when none was found.
- * @param lyrics What LRCLIB had for each.
- * @param ratings What the readers said, by id.
- * @returns The songs to read, in the order they were chosen.
+ * @param songs The songs with no sound, those that matter most first.
+ * @param rare The ids of the artists of a genre with few.
+ * @returns The songs to look for.
  */
-export const toRead = (
-  chosen: readonly Chosen[],
-  sound: Readonly<Record<string, SoundFeatures | null>>,
-  lyrics: Readonly<Record<string, LyricsState>>,
-  ratings: Readonly<Record<string, Rating>>,
-): SongToRead[] =>
-  chosen.flatMap(song => {
-    const heard = sound[song.mbid];
-    return heard === undefined || heard === null || ratings[song.mbid] !== undefined
-      ? []
-      : [
-          {
-            id: song.mbid,
-            title: song.title,
-            artist: song.artist,
-            year: song.year,
-            genres: song.styles.length > 0 ? song.styles : song.families,
-            sound: soundRow(heard),
-            words: lyrics[song.mbid] === 'text',
-          },
-        ];
+export const worthSearching = (songs: readonly Chosen[], rare: ReadonlySet<string>): Chosen[] => {
+  const { others, uncoded } = ATLAS_PLAN.listened;
+  const taken = new Map<string, number>();
+  return songs.filter(({ italian, artistMbid, listens }) => {
+    const before = taken.get(artistMbid) ?? 0;
+    taken.set(artistMbid, before + 1);
+    return italian || rare.has(artistMbid) || listens >= others.hit || before < uncoded;
   });
+};
+
+/** The name of an artist from its songs: the credit most of them have, the shortest of those. */
+const nameOf = (songs: readonly Chosen[]): string => {
+  const credits = songs.map(song => song.artist);
+  const times = (credit: string): number => credits.filter(other => other === credit).length;
+  return [...new Set(credits)].sort((a, b) => times(b) - times(a) || a.length - b.length)[0] as string;
+};
+
+/** Whether at least half of the songs with words are in Italian: by an Italian songwriter people mean one who is. */
+const singsInItalian = (rows: readonly AtlasRow[]): boolean => {
+  const sung = rows.filter(({ language }) => language !== 'none');
+  return sung.filter(({ language }) => language === 'it').length >= sung.length / 2;
+};
+
+/** The notes on a recording that titles carry in brackets and nobody says: "(2019 remaster)", "(radio edit)", "(’96)". */
+const RECORDING_NOTES =
+  /\s*[([](?:(?:\d{4} )?(?:digital(?:ly)? )?remaster(?:ed)?(?: \d{4})?|(?:(?:radio|single|album|video|7[″"]) )?edit|stereo|mono|\d{4}|[’'‘]\d\d)[)\]]/giu;
+
+/** A title as people say it, without {@link RECORDING_NOTES}: the page shows it, and looks for it on Spotify. */
+const shownTitle = (title: string): string => title.replace(RECORDING_NOTES, '').trim() || title;
 
 /**
- * The atlas: every chosen song that has a sound, with its artists and, for each artist, the artists of the atlas that
- * people listen to with it.
+ * The artists of the atlas, each with its chosen songs that have a sound, the most listened first. A song is left out
+ * when its title is that of no song, when it is only speech, or with suicide or self-harm at its centre or in its title;
+ * and so is an artist with many of those: see `ATLAS_PLAN.leftOut`.
  *
  * @param input What the phases saved.
- * @param built The day, as YYYY-MM-DD.
- * @returns The file, with its version still empty: the caller names it by its content.
+ * @returns The artists.
  */
-export const assemble = (input: MergeInput, built: string): AtlasFile => {
-  const songs = input.chosen.filter(
-    song =>
-      input.sound[song.mbid] !== undefined && !isSpecialTitle(song.title) && input.ratings[song.mbid]?.harm !== true,
-  );
-  // One artist per id and credit: two artists with one name stay apart, and each song keeps its own credit, a duet too.
-  const keyOf = (song: Chosen): string => `${song.artistMbid}|${song.artist}`;
-  const artists: AtlasFileArtist[] = [];
-  const artistIndex = new Map<string, number>();
-  for (const song of songs) {
-    if (!artistIndex.has(keyOf(song))) {
-      artistIndex.set(keyOf(song), artists.length);
-      artists.push({ n: song.artist, id: song.artistMbid, near: [] });
+export const assemble = (input: MergeInput): AtlasArtist[] => {
+  const byArtist = new Map<string, Chosen[]>();
+  for (const song of input.chosen) {
+    if (input.sound[song.mbid] !== undefined && !isSpecialTitle(song.title) && !namesSuicide(song.title)) {
+      byArtist.set(song.artistMbid, [...(byArtist.get(song.artistMbid) ?? []), song]);
     }
   }
-  const byMbid = new Map<string, number[]>();
-  artists.forEach((artist, index) => byMbid.set(artist.id, [...(byMbid.get(artist.id) ?? []), index]));
-  // The closest artists that are in the atlas, each once, under every credit the atlas has for them.
-  const nearOf = (mbid: string): number[] =>
-    [...new Set(input.neighbours[mbid] ?? [])]
-      .filter(other => other !== mbid && byMbid.has(other))
-      .slice(0, NEAR_KEPT)
-      .flatMap(other => byMbid.get(other) ?? []);
-  const withNear = artists.map(artist => ({ ...artist, near: nearOf(artist.id) }));
-  const rows: AtlasFileSong[] = songs.map(song => {
+  const { leftOut } = ATLAS_PLAN;
+  const isHarmful = (song: Chosen): boolean => input.ratings[song.mbid]?.harm === true;
+  const isSpeech = (song: Chosen, least: number): boolean =>
+    (input.sound[song.mbid] as SoundFeatures).speechiness >= least;
+  for (const [id, songs] of byArtist) {
+    const safe = songs.filter(song => !isHarmful(song) && !isSpeech(song, leftOut.speech.track));
+    const isMany = (some: readonly Chosen[]): boolean =>
+      some.length >= leftOut.songs && some.length >= leftOut.share * songs.length;
+    const spoken = songs.filter(song => isSpeech(song, leftOut.speech.likely));
+    if (safe.length === 0 || isMany(songs.filter(isHarmful)) || isMany(spoken)) {
+      byArtist.delete(id);
+    } else {
+      byArtist.set(id, safe);
+    }
+  }
+  const rowOf = (song: Chosen, name: string): AtlasRow => {
     const rating = input.ratings[song.mbid];
-    const instrumental = input.lyrics[song.mbid] === 'instrumental' || rating?.l === 'none';
-    const language = rating?.l ?? AREA_LANGUAGES[song.area] ?? '';
+    const sound = input.sound[song.mbid] as SoundFeatures;
+    // LRCLIB, the readers and the sound are each wrong at times: nobody sings when two of them say so.
+    const silent = [input.lyrics[song.mbid] === 'instrumental', rating?.l === 'none', sound.instrumentalness >= 0.5];
+    const language = input.languages[song.mbid] ?? rating?.l ?? AREA_LANGUAGES[song.area] ?? '';
     return {
-      t: song.title,
-      a: artistIndex.get(keyOf(song)) ?? 0,
-      y: earlierYear(input.years[song.mbid], song.year),
-      l: instrumental ? 'none' : ['it', 'en', 'es', 'fr', 'de'].includes(language) ? language : '',
-      f: song.families,
-      s: song.styles,
-      snd: soundRow(input.sound[song.mbid] as SoundFeatures),
-      m: rating?.v.length === MOODS.length ? rating.v : '',
-      c: rating?.c ?? 0,
-      i: song.isrcs[0] ?? '',
+      title: shownTitle(song.title),
+      // A credit in another script is given as the artist's name, in Latin letters.
+      credit: isLatin(song.artist) ? song.artist : name,
+      year: earlierYear(input.years[song.mbid], song.year),
+      language: silent.filter(Boolean).length >= 2 ? 'none' : language,
+      sound,
+      levels: rating?.v.length === MOODS.length ? rating.v : '',
+      known: rating?.c ?? 0,
+      isrc: song.isrcs[0] ?? '',
+      listeners: song.listeners,
+      famous: song.famous,
+    };
+  };
+  return [...byArtist].map(([id, songs]) => {
+    const known = input.artists[id];
+    const own = known === undefined || known.families.length === 0;
+    const name = known?.name ?? nameOf(songs);
+    const rows = [...songs].sort((a, b) => b.listens - a.listens).map(song => rowOf(song, name));
+    const styles = own ? [...new Set(songs.flatMap(song => song.styles))] : known.styles;
+    return {
+      id,
+      name,
+      families: own ? [...new Set(songs.flatMap(song => song.families))] : known.families,
+      styles: singsInItalian(rows) ? styles : styles.filter(style => style !== WIKIDATA_STYLES.songwriters),
+      listens: known?.listens ?? 0,
+      near: input.neighbours[id] ?? [],
+      songs: rows,
     };
   });
-  return { version: '', built, credits: CREDITS, artists: withNear, songs: rows };
 };

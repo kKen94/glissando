@@ -206,8 +206,8 @@ describe('Given the songs of an artist with their recordings', () => {
 
 describe('Given the famous artists of the atlas', () => {
   const artists: SeedArtist[] = [
-    { mbid: 'a-queen', name: 'Queen', italian: false, families: ['rock'], styles: [] },
-    { mbid: 'a-883', name: '883', italian: true, families: ['pop'], styles: [] },
+    { mbid: 'a-queen', name: 'Queen', italian: false, families: ['rock'], styles: [], listens: 0, rare: false },
+    { mbid: 'a-883', name: '883', italian: true, families: ['pop'], styles: [], listens: 0, rare: false },
   ];
   const wikidata = {
     results: {

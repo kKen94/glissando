@@ -1,8 +1,9 @@
 import { type Provider, type WritableSignal, signal } from '@angular/core';
 import { type Mock, vi } from 'vitest';
 
-import { AROUSAL, MOODS } from '@constants';
-import type { AtlasSong, Discovery, DiscoverySeeds, FamilyId } from '@models';
+import { AROUSAL, HEARD_UNKNOWN, MOODS } from '@constants';
+import { comparableName } from '@helpers';
+import type { AtlasLoaded, AtlasSong, AtlasWanted, Discovery, DiscoverySeeds, FamilyId } from '@models';
 import { AtlasService, DiscoveryService } from '@services';
 
 const FAMILIES: readonly FamilyId[] = ['pop', 'rock', 'songwriters', 'jazz'];
@@ -26,6 +27,7 @@ export const testSong = (title: string, moods: readonly number[], change: Partia
     moods,
     energy: 0.5 + 0.5 * arousal,
     confidence: 1,
+    heard: HEARD_UNKNOWN,
     read: true,
     sad: false,
     families: ['pop'],
@@ -70,17 +72,25 @@ export const testAtlas = (): AtlasSong[] => {
   return songs;
 };
 
-/** The atlas as the screens and services see it: loaded at once with the test songs, unless the test says otherwise. */
+/** The atlas as the screens and services see it: all its songs come at once, unless the test says otherwise. */
 export class FakeAtlas {
+  /** The songs a download brings. */
   readonly songs: WritableSignal<readonly AtlasSong[]> = signal(testAtlas());
   readonly ready: Mock<() => Promise<void>> = vi.fn(() => Promise.resolve());
-  readonly artistIdOf: Mock<(name: string) => string | undefined> = vi.fn(() => undefined);
+  readonly load: Mock<(wanted: AtlasWanted) => Promise<AtlasLoaded>> = vi.fn(() =>
+    Promise.resolve({ songs: this.songs(), came: 'all' }),
+  );
+  readonly artistIdOf: Mock<(name: string) => Promise<string | undefined>> = vi.fn(() => Promise.resolve(undefined));
+  readonly familiesOf: Mock<(name: string) => readonly FamilyId[]> = vi.fn(name =>
+    this.songs()
+      .filter(song => comparableName(song.artist) === comparableName(name))
+      .flatMap(song => song.families),
+  );
   readonly nearOf: Mock<(names: Iterable<string>) => Set<string>> = vi.fn(() => new Set<string>());
 }
 
 /**
- * An atlas that does not download at first, as when the page is offline: its songs come only with a download that
- * succeeds, as the real atlas's do.
+ * An atlas whose songs do not download at first, as when the page is offline.
  *
  * @param fails How many downloads fail before one succeeds; all of them unless the test says otherwise.
  * @param songs The songs a download brings.
@@ -91,15 +101,10 @@ export const offlineAtlas = (
   songs: readonly AtlasSong[] = testAtlas(),
 ): FakeAtlas => {
   const atlas = new FakeAtlas();
-  atlas.songs.set([]);
   let left = fails;
-  atlas.ready.mockImplementation(() => {
-    if (left > 0) {
-      left -= 1;
-      return Promise.reject(new Error('offline'));
-    }
-    atlas.songs.set(songs);
-    return Promise.resolve();
+  atlas.load.mockImplementation(() => {
+    left -= 1;
+    return left < 0 ? Promise.resolve({ songs, came: 'all' }) : Promise.reject(new Error('offline'));
   });
   return atlas;
 };

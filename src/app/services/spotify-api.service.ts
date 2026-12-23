@@ -11,7 +11,7 @@ import {
   SPOTIFY_TIMEOUT_MS,
   TOP_LIMIT,
 } from '@constants';
-import { coverOf, isList, isRecord, mapLimited, sameArtist, stringsOf } from '@helpers';
+import { coverOf, isList, isRecord, mapLimited, plainText, sameArtist, stringsOf } from '@helpers';
 import {
   type ListenedTrack,
   type ListenedTrackItem,
@@ -50,10 +50,10 @@ export class SpotifyApiService {
    * @returns The song, or null when Spotify has no song by that artist with that title.
    */
   async findTrack(title: string, artist: string, isrc = ''): Promise<SpotifyTrack | null> {
-    const quoted = (text: string): string => `"${text.replace(/"/g, '')}"`;
+    const quoted = (text: string): string => `"${plainText(text).replace(/"/g, '')}"`;
     const byCode = /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(isrc) ? await this.search(`isrc:${isrc}`) : [];
     const exact = byCode.length > 0 ? byCode : await this.search(`track:${quoted(title)} artist:${quoted(artist)}`);
-    const items = exact.length > 0 ? exact : await this.search(`${title} ${artist}`);
+    const items = exact.length > 0 ? exact : await this.search(plainText(`${title} ${artist}`));
     const match = byCode[0] ?? items.find(item => item.artists?.some(found => sameArtist(artist, found.name)));
     return match ? { uri: match.uri, url: match.external_urls?.spotify ?? '', cover: coverOf(match) } : null;
   }

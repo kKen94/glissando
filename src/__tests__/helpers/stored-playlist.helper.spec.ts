@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { HEARD_UNKNOWN } from '@constants';
 import { storedLists, storedSong, storedSources, storedStops } from '@helpers';
 
 import { levels, testSong } from '../_atlas';
@@ -11,6 +12,7 @@ describe('Given a song read back from the browser', () => {
       isrc: 'USSM19100001',
       styles: ['grunge'],
       sad: true,
+      heard: 0.9,
     });
 
     expect(storedSong(JSON.parse(JSON.stringify(song)))).toEqual(song);
@@ -37,6 +39,7 @@ describe('Given a song read back from the browser', () => {
       moods: levels({ joy: 1 }),
       energy: 0.5,
       confidence: 1,
+      heard: HEARD_UNKNOWN,
       read: false,
       sad: false,
       families: ['rock'],

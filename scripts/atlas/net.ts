@@ -7,8 +7,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { ATLAS_URL } from '@constants';
-import type { AtlasFile } from '@models';
+import { ATLAS_FOLDER } from '@constants';
+import type { AtlasIndexFile, AtlasPieceFile } from '@models';
+
+import type { AtlasFiles } from './atlas-build.model';
 
 /** A generic client name: no project, no person. */
 const USER_AGENT = 'music-mood-atlas/1.0';
@@ -29,8 +31,9 @@ export const say = (line: string): void => {
 };
 
 /**
- * A GET that answers JSON, at most one every `gapMs` on the same host, waiting `timeoutMs` at most for each answer.
- * The `headers`, such as a token, are only sent: a message names the address alone.
+ * A request that answers JSON, at most one every `gapMs` on the same host, waiting `timeoutMs` at most for each answer: a
+ * GET, or a POST of the `body` when there is one. The `headers`, such as a token, are only sent: a message names the
+ * address alone.
  *
  * @returns The answer, or null for a 404.
  * @throws On a timeout, at once, and on any other failure after the last try.
@@ -40,18 +43,25 @@ export const getJson = async <T>(
   gapMs: number,
   timeoutMs = TIMEOUT_MS,
   headers: Readonly<Record<string, string>> = {},
+  body?: unknown,
 ): Promise<T | null> => {
   const host = new URL(url).host;
   for (let attempt = 1; ; attempt += 1) {
-    const wait = (turns.get(host) ?? 0) - Date.now();
-    if (wait > 0) {
-      await sleep(wait);
-    }
-    turns.set(host, Date.now() + gapMs);
+    // The turn is taken before the wait, so requests made side by side keep the pace too.
+    const turn = Math.max(Date.now(), turns.get(host) ?? 0);
+    turns.set(host, turn + gapMs);
+    await sleep(Math.max(0, turn - Date.now()));
     let retryAfter = 0;
     try {
       const response = await fetch(url, {
-        headers: { ...headers, 'User-Agent': USER_AGENT, Accept: 'application/json' },
+        method: body === undefined ? 'GET' : 'POST',
+        headers: {
+          ...headers,
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+          'User-Agent': USER_AGENT,
+          Accept: 'application/json',
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (response.status === 404) {
@@ -92,8 +102,14 @@ export const listenBrainzToken = (): string | null => {
 };
 
 /** The atlas the page uses now, from the repository. */
-export const readAtlas = (): AtlasFile =>
-  JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'public', ATLAS_URL), 'utf8')) as AtlasFile;
+export const readAtlas = (): AtlasFiles => {
+  const read = <T>(name: string): T =>
+    JSON.parse(
+      readFileSync(join(import.meta.dirname, '..', '..', 'public', ATLAS_FOLDER, `${name}.json`), 'utf8'),
+    ) as T;
+  const index = read<AtlasIndexFile>('index');
+  return { index, pieces: index.pieces.map((_, place) => read<AtlasPieceFile>(String(place))) };
+};
 
 /** A file of the cache as JSON, or the fallback when it is not there yet. */
 export const readCache = <T>(name: string, fallback: T): T => {
@@ -104,6 +120,12 @@ export const readCache = <T>(name: string, fallback: T): T => {
 /** Saves a file of the cache as JSON. */
 export const writeCache = (name: string, value: unknown): void => {
   writeText(join(CACHE, name), JSON.stringify(value));
+};
+
+/** A text file of the cache; '' when it is not there. */
+export const readText = (name: string): string => {
+  const path = join(CACHE, name);
+  return existsSync(path) ? readFileSync(path, 'utf8') : '';
 };
 
 /** Writes a text file, with its folders. */

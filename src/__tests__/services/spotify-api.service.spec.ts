@@ -85,6 +85,16 @@ describe('Given the calls to Spotify', () => {
       expect(await found).toBeNull();
     });
 
+    it('Then the search has the characters people type, not the curly apostrophe of the open data', async () => {
+      expect.assertions(1);
+
+      const found = connectedApi().findTrack('L’anno che verrà', 'Lucio Dalla');
+      const search = await nextRequest(SEARCH);
+      expect(search.request.params.get('q')).toBe('track:"L\'anno che verrà" artist:"Lucio Dalla"');
+      search.flush({ tracks: { items: [item('Lucio Dalla')] } });
+      await found;
+    });
+
     it('Then a song with its international code is searched by the code first, and its first result taken', async () => {
       expect.assertions(2);
 

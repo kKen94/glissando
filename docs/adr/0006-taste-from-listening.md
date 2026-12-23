@@ -18,7 +18,8 @@ Terms forbid transferring Spotify Content to third parties (IV.2.5).
 
 1. **Read the most played in the browser, and match them to the atlas.** The genres come from the artists' genres and
    from the families of their songs in the atlas; in the playlist, the atlas songs the person plays, or whose artists
-   they play, count more. Nothing leaves the browser. A person's own songs join only when the atlas has them.
+   they play, count more. Nothing leaves the browser: only which pieces of the atlas the page downloads depends on it
+   (ADR 0007). A person's own songs join only when the atlas has them.
 2. **Also send the person's songs to ReccoBeats, for their sound.** Their songs would join the playlist, but it
    transfers Spotify Content to a third party.
 3. **Keep asking.** The simplest, but it asks for what Spotify already knows.

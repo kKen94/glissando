@@ -1,9 +1,8 @@
-import { AREA_LANGUAGES, FELT_PER_LEVEL, MOODS, SOUND_FEATURES } from '@constants';
-import type { AtlasFile, AtlasSong, Decade, FamilyId, OpenRecording, SoundFeatures } from '@models';
+import { AREA_LANGUAGES, HEARD_UNKNOWN } from '@constants';
+import type { AtlasSong, Decade, FamilyId, OpenRecording, SoundFeatures } from '@models';
 
-import { isDecade, isLyrics } from './details.helper';
-import { isFamilyId } from './genres.helper';
-import { isSadSong, moodConfidence, songLevels, soundLevels } from './song-mood.helper';
+import { isDecade } from './details.helper';
+import { moodConfidence, soundLevels } from './song-mood.helper';
 
 /**
  * The decade of a year, or null when the page does not offer it.
@@ -15,63 +14,6 @@ export const decadeOf = (year: number | null): Decade | null => {
   const decade = year === null ? null : Math.floor(year / 10) * 10;
   return isDecade(decade) ? decade : null;
 };
-
-/**
- * The sound of a song as the atlas keeps it: seven numbers in hundredths, and the key as 0 or 1.
- *
- * @param row Valence, energy, danceability, acousticness, instrumentalness, speechiness, mode.
- * @returns The features, or null when a number is missing.
- */
-export const soundOfRow = (row: readonly number[]): SoundFeatures | null => {
-  if (row.length < SOUND_FEATURES.length) {
-    return null;
-  }
-  // The row has every feature, in the order of SOUND_FEATURES.
-  const share = (feature: number): number => (row[feature] as number) / 100;
-  return {
-    valence: share(0),
-    energy: share(1),
-    danceability: share(2),
-    acousticness: share(3),
-    instrumentalness: share(4),
-    speechiness: share(5),
-    mode: row[6] as number,
-  };
-};
-
-/**
- * The songs of the atlas, with the mood of each from what listeners feel with it and from its sound.
- *
- * @param file The atlas.
- * @returns The songs; a row with no artist or no sound is left out.
- */
-export const atlasSongs = (file: AtlasFile): AtlasSong[] =>
-  file.songs.flatMap(row => {
-    const artist = file.artists[row.a];
-    const sound = soundOfRow(row.snd);
-    if (artist === undefined || sound === null) {
-      return [];
-    }
-    const felt = row.m.length === MOODS.length ? [...row.m].map(digit => Number(digit) / FELT_PER_LEVEL) : null;
-    return [
-      {
-        title: row.t,
-        artist: artist.n,
-        artistId: artist.id,
-        isrc: row.i,
-        moods: songLevels(sound, felt),
-        energy: sound.energy,
-        confidence: moodConfidence(felt === null ? null : row.c),
-        read: felt !== null,
-        sad: felt !== null && isSadSong(felt),
-        families: row.f.filter(isFamilyId),
-        styles: row.s,
-        decade: decadeOf(row.y),
-        lyrics: isLyrics(row.l) ? row.l : null,
-        origin: 'atlas' as const,
-      },
-    ];
-  });
 
 /**
  * A song found while the playlist is made: nobody estimated what listeners feel with it, so its mood comes from its
@@ -96,6 +38,7 @@ export const liveSong = (
   moods: soundLevels(sound),
   energy: sound.energy,
   confidence: moodConfidence(null),
+  heard: HEARD_UNKNOWN,
   read: false,
   sad: false,
   families,
@@ -126,3 +69,18 @@ export const comparableName = (name: string): string =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '');
+
+/**
+ * A title or a name with the characters people type: MusicBrainz writes "L’anno che verrà" and "a‐ha" with a curly
+ * apostrophe and a hyphen of its own, and a search that looks for the very same characters finds neither.
+ *
+ * @param text A title or a name.
+ * @returns It with straight quotes, plain hyphens, three dots and plain spaces.
+ */
+export const plainText = (text: string): string =>
+  text
+    .replace(/[\u2018-\u201b\u02bc\u2032]/g, "'")
+    .replace(/[\u201c-\u201f\u2033]/g, '"')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/\u2026/g, '...')
+    .replace(/[\u00a0\u202f]/g, ' ');

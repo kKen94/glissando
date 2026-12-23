@@ -99,14 +99,19 @@ describe('Given the search for new songs in the open services', () => {
     it('Then its radio brings the songs of its own and of the artists near it, with their sound', async () => {
       expect.assertions(6);
 
-      atlas.artistIdOf.mockReturnValue('a-dalla');
+      atlas.artistIdOf.mockResolvedValue('a-dalla');
       const found = run({ artists: ['Lucio Dalla'] });
       const radio = await next(ARTIST_RADIO);
       expect(radio.request.url).toBe(
         `${ARTIST_RADIO}a-dalla?mode=easy&max_similar_artists=8&max_recordings_per_artist=4&pop_begin=0&pop_end=100`,
       );
       radio.flush({
-        'a-dalla': [{ recording_mbid: 'r1' }, { recording_mbid: 'r2' }, { recording_mbid: 'r4' }],
+        'a-dalla': [
+          { recording_mbid: 'r1' },
+          { recording_mbid: 'r2' },
+          { recording_mbid: 'r4' },
+          { recording_mbid: 'r5' },
+        ],
         'a-degregori': [
           { recording_mbid: 'r3', similar_artist_name: 'Francesco De Gregori' },
           { recording_mbid: 'r1', similar_artist_name: 'Francesco De Gregori' },
@@ -114,11 +119,12 @@ describe('Given the search for new songs in the open services', () => {
         ],
       });
       const metadata = await next(METADATA);
-      expect(metadata.request.url).toBe(`${METADATA}?recording_mbids=r1,r2,r4,r3&inc=artist%20release`);
+      expect(metadata.request.url).toBe(`${METADATA}?recording_mbids=r1,r2,r4,r5,r3&inc=artist%20release`);
       metadata.flush({
         r1: details('Caruso', ['ITB008600001', 'ITB008600002', 'ITB008600003']),
         r2: details('Caruso (Live)', ['ITB008600009']),
         r4: details('[encore break 1]', ['ITB008600010']),
+        r5: details('Suicide Song', ['ITB008600011']),
         r3: details('Intro', ['ITB007900001'], {
           recording: { name: 'Intro', length: 30_000, isrcs: ['ITB007900001'] },
         }),
@@ -138,7 +144,7 @@ describe('Given the search for new songs in the open services', () => {
     it('Then a recording with no code, or no sound on ReccoBeats, is left out, and what is not found brings nothing', async () => {
       expect.assertions(4);
 
-      atlas.artistIdOf.mockImplementation(name => `a-${name}`);
+      atlas.artistIdOf.mockImplementation(name => Promise.resolve(`a-${name}`));
       const found = run({ artists: ['Dalla'] });
       (await next(ARTIST_RADIO)).flush({ 'a-Dalla': [{ recording_mbid: 'r1' }, { recording_mbid: 'r2' }] });
       (await next(METADATA)).flush({ r1: details('Caruso', []), r2: details('Anna e Marco', ['ITB007900002']) });
@@ -241,16 +247,11 @@ describe('Given the search for new songs in the open services', () => {
       expect.assertions(2);
 
       let load = (): void => undefined;
-      atlas.ready.mockReturnValue(
-        new Promise<void>(resolve => {
-          load = (): void => resolve();
-        }),
-      );
+      atlas.artistIdOf.mockReturnValue(new Promise(resolve => (load = (): void => resolve('a-dalla'))));
       const found = run({ artists: ['Lucio Dalla'] });
       await settle();
       expect(take(SEARCH)).toEqual([]);
 
-      atlas.artistIdOf.mockReturnValue('a-dalla');
       load();
       const radio = await next(ARTIST_RADIO);
       expect(radio.request.url).toContain(`${ARTIST_RADIO}a-dalla?`);
@@ -261,7 +262,7 @@ describe('Given the search for new songs in the open services', () => {
     it('Then an artist looked for while the atlas failed is looked for again the next time', async () => {
       expect.assertions(2);
 
-      atlas.ready.mockRejectedValueOnce(new Error('No atlas'));
+      atlas.artistIdOf.mockRejectedValueOnce(new Error('No atlas'));
       const first = run({ artists: ['Mina'] });
       (await next(SEARCH)).flush(searchOf({ id: 'm-mina', name: 'Mina', score: 100 }));
       const searched = await next(ARTIST_RADIO);
@@ -270,7 +271,7 @@ describe('Given the search for new songs in the open services', () => {
       await first;
 
       // The atlas loads for the next playlist, and has the artist.
-      atlas.artistIdOf.mockReturnValue('a-mina');
+      atlas.artistIdOf.mockResolvedValue('a-mina');
       const second = run({ artists: ['Mina'] });
       const known = await next(ARTIST_RADIO);
       expect(known.request.url).toContain(`${ARTIST_RADIO}a-mina?`);
@@ -361,7 +362,7 @@ describe('Given the search for new songs in the open services', () => {
       expect((await first).failed).toEqual(['ReccoBeats']);
 
       // Without ReccoBeats no song found would have its sound: neither the radios nor the artists are asked.
-      atlas.artistIdOf.mockImplementation(name => (name === 'Lucio Dalla' ? 'a-dalla' : undefined));
+      atlas.artistIdOf.mockImplementation(name => Promise.resolve(name === 'Lucio Dalla' ? 'a-dalla' : undefined));
       const second = run({ artists: ['Lucio Dalla', 'Verdena'], radios: [SONGWRITERS] });
       await settle();
       expect(take('https://')).toEqual([]);

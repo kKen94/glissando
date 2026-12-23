@@ -78,6 +78,8 @@ export interface PoolSong {
   readonly key: string;
   /** The comparable name of the whole credit, such as `zuccherofeatpavarotti`. */
   readonly artist: string;
+  /** The comparable title, which a cover of the song shares. */
+  readonly title: string;
   /**
    * The names the song goes by, which another version of it shares: its code, and its comparable title with its
    * artist's MusicBrainz id and with its artist's name.

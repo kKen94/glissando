@@ -1,48 +1,71 @@
 import type { Page } from '@playwright/test';
 
-import type { AtlasFile, AtlasFileSong } from '@models';
+import { SOUND_LETTERS } from '@constants';
+import type { AtlasIndexFile, AtlasPieceFile } from '@models';
 
 import type { AddedSongs } from './models/added-songs.model';
 import { RECORDINGS } from './open-data';
 
+/** The sound of a song as a piece of the atlas keeps it: see `AtlasFileSongs`. */
+const lettersOf = (sound: Omit<(typeof RECORDINGS)[number]['sound'], 'mode'>, mode: number): string =>
+  [sound.valence, sound.energy, sound.danceability, sound.acousticness, 0, 0]
+    .map(share => SOUND_LETTERS.charAt(Math.round(share * (SOUND_LETTERS.length - 1))))
+    .join('') + String(mode);
+
+/** The artists of the invented atlas, with three songs each: no title twice, as a playlist takes each title once. */
+const BANDS = Array.from({ length: 60 }, (_, place) => `Invented Band ${place + 1}`);
+const LOUD = lettersOf({ valence: 0.95, energy: 0.95, danceability: 0.9, acousticness: 0 }, 1);
+
 /**
- * Takes what listeners feel away from the atlas the page downloads, so each song is known by its sound alone, and
- * adds songs by one artist if asked, with the sound of the invented recordings of the open services. A song read by
- * nobody has its mood in doubt, more than one found live or by an artist the person plays: one of these reaches the
- * playlist whatever songs the real atlas holds, and whatever luck they have.
+ * Stands in for the atlas of the page: invented rock songs, all of them loud and happy, so along a way from sad to calm
+ * any song that suits comes before them; and songs by one artist if asked, with the sound of the invented recordings of
+ * the open services. Nobody read any, so each is known by its sound alone, as a song found live. What these tests check
+ * does not depend on the songs the real atlas holds, or on luck.
  *
  * @param page The page.
  * @param added The songs to add: up to one for each invented sound, the start, the middle and the end of the way.
  */
-export const plainAtlas = async (page: Page, added?: AddedSongs): Promise<void> => {
-  await page.route(
-    url => /\/atlas\/[0-9a-f]+\.json$/.test(url.pathname),
-    async route => {
-      const response = await route.fetch();
-      const atlas = (await response.json()) as AtlasFile;
-      const songs: AtlasFileSong[] = (added?.titles ?? []).map((title, index) => {
-        const { sound } = RECORDINGS[index % RECORDINGS.length] as (typeof RECORDINGS)[number];
-        return {
-          t: title,
-          a: atlas.artists.length,
-          y: null,
-          l: 'en',
-          f: ['rock'],
-          s: [],
-          snd: [sound.valence, sound.energy, sound.danceability, sound.acousticness, 0, 0]
-            .map(value => Math.round(value * 100))
-            .concat(sound.mode),
-          m: '',
-          c: 0,
-          i: '',
-        };
-      });
-      const json: AtlasFile = {
-        ...atlas,
-        artists: [...atlas.artists, ...(added ? [{ n: added.artist, id: 'e2e-artist', near: [] }] : [])],
-        songs: [...atlas.songs.map(song => ({ ...song, m: '', c: 0 as const })), ...songs],
-      };
-      await route.fulfill({ response, json });
+export const fakeAtlas = async (page: Page, added?: AddedSongs): Promise<void> => {
+  const songs = [
+    ...BANDS.flatMap((_, artist) =>
+      [1, 2, 3].map(turn => ({ title: `Loud Song ${3 * artist + turn}`, artist, letters: LOUD })),
+    ),
+    ...(added?.titles ?? []).map((title, index) => {
+      const { sound } = RECORDINGS[index % RECORDINGS.length] as (typeof RECORDINGS)[number];
+      return { title, artist: BANDS.length, letters: lettersOf(sound, sound.mode) };
+    }),
+  ];
+  const artists = [...BANDS, ...(added === undefined ? [] : [added.artist])];
+  const index: AtlasIndexFile = {
+    version: 'e2e',
+    built: '2026-12-23',
+    credits: '',
+    genres: [{ f: ['rock'], s: [] }],
+    artists: { n: artists, g: artists.map(() => 0), p: artists.map(() => 0) },
+    pieces: [{ n: songs.length, f: { rock: songs.length }, s: {}, d: {}, l: { en: songs.length }, best: true }],
+  };
+  const piece: AtlasPieceFile = {
+    artists: {
+      a: artists.map((_, place) => place),
+      id: artists.map((_, place) => `e2e-artist-${place}`),
+      near: artists.map(() => []),
     },
+    songs: {
+      t: songs.map(({ title }) => title),
+      a: songs.map(({ artist }) => artist),
+      w: songs.map(() => ''),
+      y: songs.map(() => 0),
+      l: 'e'.repeat(songs.length),
+      snd: songs.map(({ letters }) => letters).join(''),
+      m: '-'.repeat(10 * songs.length),
+      c: '0'.repeat(songs.length),
+      h: '5'.repeat(songs.length),
+      i: songs.map(() => ''),
+    },
+  };
+  await page.route(
+    url => /\/atlas\/[0-9a-f]+\/\w+\.json$/.test(url.pathname),
+    async route =>
+      route.fulfill({ json: new URL(route.request().url()).pathname.endsWith('/index.json') ? index : piece }),
   );
 };

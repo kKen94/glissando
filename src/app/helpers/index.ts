@@ -1,4 +1,5 @@
 export * from './async.helper';
+export * from './atlas-file.helper';
 export * from './atlas.helper';
 export * from './details.helper';
 export * from './dialog.helper';
@@ -18,6 +19,7 @@ export * from './path-faces.helper';
 export * from './path.helper';
 export * from './pkce.helper';
 export * from './playlist.helper';
+export * from './season.helper';
 export * from './song-mood.helper';
 export * from './spotify.helper';
 export * from './storage.helper';

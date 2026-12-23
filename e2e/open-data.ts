@@ -13,8 +13,7 @@ const RECCOBEATS = 'https://api.reccobeats.com';
 
 /**
  * Three invented recordings, with invented codes: every radio brings them. Of all sounds, theirs are the closest to the
- * start, the middle and the end of a way from sad to calm, so a playlist along that way takes at least one of them over
- * songs nobody read: in 150 playlists of 150, each with another luck.
+ * start, the middle and the end of a way from sad to calm.
  */
 export const RECORDINGS = [
   {

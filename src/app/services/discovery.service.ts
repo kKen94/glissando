@@ -18,6 +18,7 @@ import {
   isSongLength,
   isSpecialTitle,
   liveSong,
+  namesSuicide,
   recordingOf,
   soundOf,
 } from '@helpers';
@@ -145,11 +146,11 @@ export class DiscoveryService {
     // The atlas may still be on its way: the id it has is surer than a search by name. The wait is part of finding the
     // artist, so a playlist out of time meanwhile names MusicBrainz. An artist looked for without the atlas, when it
     // failed, is looked for again next time, when the atlas may have it.
-    const lasting = await this.atlas.ready().then(
-      () => true,
-      () => false,
+    const { known, lasting } = await this.atlas.artistIdOf(name).then(
+      id => ({ known: id, lasting: true }),
+      () => ({ known: undefined, lasting: false }),
     );
-    const mbid = this.atlas.artistIdOf(name) ?? (await this.findArtist(name));
+    const mbid = known ?? (await this.findArtist(name));
     if (mbid === undefined) {
       return { songs: [], near: [], lasting };
     }
@@ -226,6 +227,7 @@ export class DiscoveryService {
           recording.isrcs.length > 0 &&
           !isAlternate(recording.title) &&
           !isSpecialTitle(recording.title) &&
+          !namesSuicide(recording.title) &&
           isSongLength(recording.lengthMs),
       );
     stage.source = 'ReccoBeats';

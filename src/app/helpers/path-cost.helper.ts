@@ -1,4 +1,13 @@
-import { MIN_ARTIST_TEXT, PATH, POOL_MIN, SAD_SONGS, STYLE_KEY_PREFIX, TASTE } from '@constants';
+import {
+  HEARD_UNKNOWN,
+  MIN_ARTIST_TEXT,
+  PATH,
+  POOL_MIN,
+  SAD_SONGS,
+  STYLE_FAMILIES,
+  STYLE_KEY_PREFIX,
+  TASTE,
+} from '@constants';
 import type {
   AtlasSong,
   GenreChoice,
@@ -32,18 +41,27 @@ import { byTurns, cheapestOf, sharedFaces } from './path-faces.helper';
 
 /**
  * What a song costs for the genres picked: nothing in one of them, when none is picked, or when its genre is not known,
- * as for one found through a typed artist; {@link TASTE.otherStyle} in the family of one of them, but in another genre
- * of it or in none we know; {@link TASTE.otherFamily} elsewhere.
+ * as for one found through a typed artist; {@link TASTE.sideFamily} in a family picked whole that its artist has only by
+ * the way, neither as the main one nor with an exact genre of it, and a third of it for each family past the second one
+ * when it has a genre; {@link TASTE.otherStyle} in the family of a genre picked, but in another genre of it or in none we
+ * know; {@link TASTE.otherFamily} elsewhere.
  */
 const genreCost = (song: AtlasSong, genres: GenreChoice): number => {
   if (Object.keys(genres).length === 0 || song.families.length === 0) {
     return 0;
   }
-  const choices = song.families.flatMap(family => genres[family] ?? []);
-  if (choices.some(choice => choice === 'all' || song.styles.includes(choice.slice(STYLE_KEY_PREFIX.length)))) {
-    return 0;
-  }
-  return choices.length > 0 ? TASTE.otherStyle : TASTE.otherFamily;
+  const costs = song.families.map((family, rank) => {
+    const choice = genres[family];
+    if (choice === undefined) {
+      return TASTE.otherFamily;
+    }
+    if (choice === 'all') {
+      const plays = rank === 0 || song.styles.some(style => STYLE_FAMILIES.get(style) === family);
+      return plays ? TASTE.sideFamily * Math.min(1, Math.max(0, rank - 1) / 3) : TASTE.sideFamily;
+    }
+    return choice.some(style => song.styles.includes(style.slice(STYLE_KEY_PREFIX.length))) ? 0 : TASTE.otherStyle;
+  });
+  return Math.min(...costs);
 };
 
 /** Whether a song is by an artist the person typed. */
@@ -70,7 +88,8 @@ const tasteOf = (
       : TASTE.otherDecade;
   const typed = isTyped(artist, preferences.artists);
   const found = song.origin === 'live' ? TASTE.found : 0;
-  const cost = (typed ? 0 : genreCost(song, preferences.genres)) + other + found;
+  const heard = TASTE.heard * (song.heard - HEARD_UNKNOWN);
+  const cost = (typed ? 0 : genreCost(song, preferences.genres)) + other + found + heard;
   if (liked || typed) {
     return { taste: cost + (typed ? TASTE.typed : TASTE.liked), doubt: PATH.doubt.asked * unsure };
   }
@@ -88,22 +107,26 @@ const tasteOf = (
   };
 };
 
+/** The title of a song as its other versions have it; as it is written, for one that is all signs. */
+const titleKey = (title: string): string => comparableTitle(title) || title;
+
 /**
  * The names a song goes by, which another version of it shares: its code, and its comparable title with the
  * MusicBrainz id of its first artist and with its credit. "Vampires" and "Vampires - 2011 Remaster" by one artist
  * share one, and so do "Here Comes The Sun" and "Here Comes the Sun (Radio Edit)", as the atlas counts them.
  *
  * @param song The song.
+ * @param title Its comparable title, when it is known already.
  * @returns Its names.
  */
-export const identitiesOf = (song: Pick<AtlasSong, 'title' | 'artist' | 'artistId' | 'isrc'>): string[] => {
-  const title = comparableTitle(song.title) || song.title;
-  return [
-    ...(song.isrc === '' ? [] : [song.isrc]),
-    ...(song.artistId === '' ? [] : [`${title}|id:${song.artistId}`]),
-    `${title}|${comparableName(song.artist) || song.artist}`,
-  ];
-};
+export const identitiesOf = (
+  song: Pick<AtlasSong, 'title' | 'artist' | 'artistId' | 'isrc'>,
+  title = titleKey(song.title),
+): string[] => [
+  ...(song.isrc === '' ? [] : [song.isrc]),
+  ...(song.artistId === '' ? [] : [`${title}|id:${song.artistId}`]),
+  `${title}|${comparableName(song.artist) || song.artist}`,
+];
 
 /**
  * The songs a playlist may take, with what the planner needs of each: one version of each song, the first one, by its
@@ -116,9 +139,10 @@ export const identitiesOf = (song: Pick<AtlasSong, 'title' | 'artist' | 'artistI
  * @returns The pool.
  */
 export const poolOf = (songs: readonly AtlasSong[], preferences: PathPreferences): PoolSong[] => {
-  // Both lists follow the songs, so the place of a song is the place of its key and of its names.
+  // The three lists follow the songs, so the place of a song is the place of its key, its title and its names.
   const keys = songs.map(songKey);
-  const identities = songs.map(identitiesOf);
+  const titles = songs.map(song => titleKey(song.title));
+  const identities = songs.map((song, index) => identitiesOf(song, titles[index]));
   // A mark on one version of a song marks every version: a change, a like, a place in a recent playlist.
   const marked = (wanted: ReadonlySet<string>): Set<string> =>
     new Set(identities.flatMap((own, index) => (wanted.has(keys[index] as string) ? own : [])));
@@ -133,7 +157,7 @@ export const poolOf = (songs: readonly AtlasSong[], preferences: PathPreferences
     return !duplicate &&
       !own.some(name => avoided.has(name)) &&
       (preferences.lyrics.size === 0 || (song.lyrics !== null && preferences.lyrics.has(song.lyrics)))
-      ? [{ song, key: keys[index] as string, own, artist: comparableName(song.artist) }]
+      ? [{ song, key: keys[index] as string, title: titles[index] as string, own, artist: comparableName(song.artist) }]
       : [];
   });
   const picked = allowed.filter(
@@ -141,12 +165,13 @@ export const poolOf = (songs: readonly AtlasSong[], preferences: PathPreferences
       genreCost(song, preferences.genres) < TASTE.otherFamily || isTyped(artist, preferences.artists),
   );
   const hasAtlas = songs.some(song => song.origin === 'atlas');
-  return (picked.length >= POOL_MIN ? picked : allowed).map(({ song, key, own, artist }) => {
+  return (picked.length >= POOL_MIN ? picked : allowed).map(({ song, key, title, own, artist }) => {
     const age = recent.findIndex(list => own.some(name => list.has(name)));
     return {
       song,
       key,
       artist,
+      title,
       identities: own,
       smooth: smoothLevels(song.moods),
       ...tasteOf(
@@ -194,8 +219,8 @@ export const moodCost = (entry: PoolSong, target: PathTarget): number =>
   Math.hypot(stopDistance(entry.song.moods, target.levels), entry.doubt);
 
 /**
- * Builds the function that tells a song's own cost at a stop: its mood, more when it leads with a face the stop has not,
- * what the person prefers, where it was heard last, and a little chance.
+ * Builds the function that tells a song's own cost at a stop: its mood, more when it leads with a face the stop has not
+ * or misses the stop, what the person prefers, where it was heard last, and a little chance.
  */
 export const unaryOf = (
   request: PathRequest,
@@ -206,6 +231,7 @@ export const unaryOf = (
     return (
       mood +
       PATH.foreign * foreignLead(entry.song.moods, target.levels) +
+      (missesStop(entry.song.moods, target.levels) ? PATH.misses : 0) +
       entry.taste -
       (entry.known ? (atEnds ? PATH.knownAtEnds : PATH.known) : 0) +
       (entry.age === undefined ? 0 : (PATH.recent[entry.age] ?? 0)) +
@@ -309,8 +335,9 @@ const sameArtistAs = (a: PoolSong, b: PoolSong): boolean =>
   (a.song.artistId !== '' && a.song.artistId === b.song.artistId) || a.artist === b.artist;
 
 /**
- * Whether a song may take a place in a list: never twice, its artist, under any credit, not within
- * {@link PATH.artistGap} places nor more than once every ten songs, and few songs the person knows or found live.
+ * Whether a song may take a place in a list: never twice, nor in a list that has another song with its title, such as a
+ * cover; its artist, under any credit, not within {@link PATH.artistGap} places nor more than once every ten songs; and
+ * few songs the person knows or found live.
  *
  * @param pool The pool.
  * @param picks The list, as places in the pool; -1 for a place left empty.
@@ -338,7 +365,11 @@ export const fitsAt = (
     if (other === place || song === undefined) {
       continue;
     }
-    if (pick === index || (entry.song.isrc !== '' && song.song.isrc === entry.song.isrc)) {
+    if (
+      pick === index ||
+      song.title === entry.title ||
+      (entry.song.isrc !== '' && song.song.isrc === entry.song.isrc)
+    ) {
       return false;
     }
     if (sameArtistAs(song, entry)) {

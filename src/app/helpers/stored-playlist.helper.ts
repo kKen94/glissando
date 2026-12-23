@@ -1,4 +1,4 @@
-import { MOODS, OPEN_SOURCES, TOP_LEVEL } from '@constants';
+import { HEARD_UNKNOWN, MOODS, OPEN_SOURCES, TOP_LEVEL } from '@constants';
 import type { AtlasSong, OpenSource, PathStop, RecentList } from '@models';
 
 import { isDecade, isLyrics } from './details.helper';
@@ -24,7 +24,7 @@ export const storedSong = (value: unknown): AtlasSong | undefined => {
   if (!isRecord(value)) {
     return undefined;
   }
-  const { title, artist, artistId, isrc, moods, energy, confidence, read, sad, decade, lyrics, origin } = value;
+  const { title, artist, artistId, isrc, moods, energy, confidence, heard, read, sad, decade, lyrics, origin } = value;
   const levels =
     isList(moods) &&
     moods.length === MOODS.length &&
@@ -48,6 +48,7 @@ export const storedSong = (value: unknown): AtlasSong | undefined => {
     moods: levels,
     energy,
     confidence,
+    heard: isShare(heard) ? heard : HEARD_UNKNOWN,
     read: read === true,
     sad: sad === true,
     families: stringsOf(value['families']).filter(isFamilyId),

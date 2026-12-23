@@ -558,7 +558,7 @@ describe('Given the screen of the playlist', () => {
       });
       await screen.fixture.whenStable();
 
-      expect([atlas.ready.mock.calls.length, discovery.discover.mock.calls.length]).toEqual([2, 2]);
+      expect([atlas.load.mock.calls.length, discovery.discover.mock.calls.length]).toEqual([2, 2]);
       expect(screen.page.querySelectorAll('.track')).toHaveLength(20);
       // The button went with the failure: the focus waits on the heading of the list, not at the top of the page.
       expect(document.activeElement?.textContent?.trim()).toBe(TRANSLATIONS.en['playlist.preview']);

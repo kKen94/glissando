@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MOOD_CONFIDENCE, PATH, POOL_MIN, TASTE } from '@constants';
+import { HEARD_UNKNOWN, MOOD_CONFIDENCE, PATH, POOL_MIN, TASTE } from '@constants';
 import {
   fitsAt,
   identitiesOf,
@@ -14,7 +14,7 @@ import {
   transition,
   unaryOf,
 } from '@helpers';
-import type { AtlasSong, PathPreferences, PathRequest, PathTarget } from '@models';
+import type { AtlasSong, FamilyId, PathPreferences, PathRequest, PathTarget } from '@models';
 
 import { levels, testAtlas, testSong } from '../_atlas';
 
@@ -184,6 +184,34 @@ describe('Given what the person prefers', () => {
     expect(tasteOf(live, { artists: ['vasco'] })).toBeCloseTo(TASTE.found + TASTE.typed);
   });
 
+  it('Then a song many people listen to is cheaper than one few do, with one nobody counted halfway', () => {
+    const [few, unknown, many] = [0, HEARD_UNKNOWN, 1].map(heard => tasteOf({ ...song, heard }, {})) as [
+      number,
+      number,
+      number,
+    ];
+
+    expect(unknown).toBeCloseTo(0);
+    expect(many - few).toBeCloseTo(TASTE.heard);
+    expect(few).toBeCloseTo(-many);
+  });
+
+  it('Then a family picked whole is dearer for an artist who has it only by the way, or after two others', () => {
+    const cost = (families: readonly FamilyId[], styles: readonly string[]): number | undefined =>
+      tasteOf(testSong('Song', levels({ joy: 1 }), { families, styles }), { genres: { jazz: 'all' } });
+
+    expect(cost(['jazz', 'pop'], [])).toBeCloseTo(0);
+    expect(cost(['hiphop', 'jazz'], ['rap'])).toBeCloseTo(TASTE.sideFamily);
+    expect(cost(['pop', 'jazz'], ['vocalJazz'])).toBeCloseTo(0);
+    expect(cost(['pop', 'rock', 'jazz'], ['vocalJazz'])).toBeCloseTo(TASTE.sideFamily / 3);
+    expect(cost(['pop', 'rock', 'soul', 'blues', 'latin', 'jazz'], ['vocalJazz'])).toBeCloseTo(TASTE.sideFamily);
+    expect(
+      tasteOf(testSong('Song', levels({ joy: 1 }), { families: ['hiphop', 'jazz'], styles: ['rap'] }), {
+        genres: { jazz: 'all', hiphop: 'all' },
+      }),
+    ).toBeCloseTo(0);
+  });
+
   it('Then a song of no known family costs nothing for the genres, one of no known genre as much as another genre', () => {
     const unknown = testSong('Unknown', levels({ joy: 1 }), { families: [] });
     const plain = testSong('Plain', levels({ joy: 1 }), { families: ['rock'] });
@@ -279,21 +307,42 @@ describe('Given the stops of a playlist', () => {
     ]).toEqual([[true], [true], [false], [false], [false]]);
   });
 
-  it('Then a song that leads with a face its stop has not costs more, by how much it leads', () => {
+  it('Then a song that leads with a face its stop has not costs more, by how much it leads, and still more a whole level on', () => {
+    expect.assertions(2);
     const arrival = request({ feel: levels({ tension: 2 }), goal: levels({ peace: 2, power: 2 }) });
-    const [power, love] = poolOf(
-      [testSong('Power', levels({ power: 2, peace: 0.5 })), testSong('Love', levels({ tenderness: 2.5, power: 1.5 }))],
-      prefs(),
-    );
     const target = targetsOf(arrival, pool)[7] as PathTarget;
-    const extra = (entry: typeof power): number =>
-      entry === undefined
-        ? Number.NaN
-        : unaryOf({ ...arrival, seed: 5 })(entry, target, 7) -
-          moodCost(entry, target) -
-          PATH.luck * luckOf(5, entry.key);
+    const extra = (moods: readonly number[]): number =>
+      poolOf([testSong('One', moods)], prefs())
+        .map(entry => unaryOf(arrival)(entry, target, 7) - moodCost(entry, target))
+        .reduce((sum, cost) => sum + cost);
+    const power = extra(levels({ power: 2, peace: 0.5 }));
 
-    expect(extra(love) - extra(power)).toBeCloseTo(PATH.foreign);
+    expect(extra(levels({ tenderness: 2, power: 1.5 })) - power).toBeCloseTo(PATH.foreign / 2);
+    expect(extra(levels({ tenderness: 2.5, power: 1.5 })) - power).toBeCloseTo(PATH.foreign + PATH.misses);
+  });
+
+  it('Then the genre picked comes first while its songs suit the stop, and a near song of another genre when they miss it', () => {
+    expect.assertions(1);
+    const latin = (title: string, moods: readonly number[], style: string): AtlasSong =>
+      testSong(title, moods, { families: ['latin'], styles: [style] });
+    const songs = poolOf(
+      [
+        latin('Bachata, near', levels({ tension: 1.6, power: 0.5 }), 'bachata'),
+        latin('Salsa, on it', levels({ tension: 2 }), 'salsa'),
+        latin('Bachata, far', levels({ joy: 1.5, tension: 1 }), 'bachata'),
+      ],
+      prefs({ genres: { latin: ['genres.style.bachata'] } }),
+    );
+    const tense = request({ feel: levels({ tension: 2 }), goal: levels({ peace: 2 }) });
+    const [target] = targetsOf(tense, pool);
+    const cost = (entry: (typeof songs)[number]): number =>
+      unaryOf(tense)(entry, target as PathTarget, 0) - PATH.luck * luckOf(tense.seed, entry.key);
+
+    expect([...songs].sort((x, y) => cost(x) - cost(y)).map(({ song }) => song.title)).toEqual([
+      'Bachata, near',
+      'Salsa, on it',
+      'Bachata, far',
+    ]);
   });
 
   it('Then a known song costs less, more so at the ends, and a recent one costs more', () => {
@@ -490,6 +539,21 @@ describe('Given a place of a list to fill', () => {
     expect(fitsAt(pool, [at('A1')], 0, at('A1'), 20)).toBe(true);
     expect(fitsAt(pool, [-1], 1, at('B'), 20)).toBe(true);
     expect(fitsAt(pool, [], 0, 99, 20)).toBe(false);
+  });
+
+  it('Then a title comes once, whoever plays it: the list never has a song and its cover', () => {
+    const covers = poolOf(
+      [
+        testSong('Bold as Love', levels({ joy: 1 })),
+        testSong('Bold As Love (Live)', levels({ joy: 1 }), { artist: 'Another' }),
+        testSong('Bold', levels({ joy: 1 })),
+      ],
+      prefs(),
+    );
+
+    expect(covers).toHaveLength(3);
+    expect(fitsAt(covers, [0, -1, -1, -1], 4, 1, 20)).toBe(false);
+    expect(fitsAt(covers, [0, -1, -1, -1], 4, 2, 20)).toBe(true);
   });
 
   it('Then an artist comes back only after three places, and once every ten songs', () => {

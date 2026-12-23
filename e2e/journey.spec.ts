@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { plainAtlas } from './atlas';
+import { fakeAtlas } from './atlas';
 import { expect, test } from './fixtures';
 import { CLIENT_ID } from './spotify';
 import { textsOf } from './translations';
@@ -116,7 +116,7 @@ test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => 
   test('Then a song found by the radio of a genre reaches the playlist, not only the calls that found it', async ({
     page,
   }) => {
-    await plainAtlas(page);
+    await fakeAtlas(page);
 
     await page.goto('./');
     await page.getByTestId('start').click();
@@ -130,7 +130,7 @@ test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => 
     page,
     openData,
   }) => {
-    await plainAtlas(page);
+    await fakeAtlas(page);
 
     await page.goto('./');
     await page.getByTestId('start').click();
@@ -164,8 +164,8 @@ test.describe('Given a playlist saved in Spotify', () => {
     openData,
   }) => {
     const problems = watchProblems(page);
-    // Songs by an artist the person plays: the playlist takes one of them, whatever the real atlas holds.
-    await plainAtlas(page, { artist: 'Radiohead', titles: ['Creep', 'Karma Police', 'No Surprises'] });
+    // Songs by an artist the person plays: the playlist takes one of them.
+    await fakeAtlas(page, { artist: 'Radiohead', titles: ['Creep', 'Karma Police', 'No Surprises'] });
 
     await page.goto('./');
     await page.getByTestId('start').click();

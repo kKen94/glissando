@@ -76,7 +76,7 @@ export interface FeaturesRow {
 export interface ReccoTrack {
   readonly id?: string;
   readonly trackTitle?: string;
-  readonly artists?: readonly { readonly name?: string }[];
+  readonly artists?: readonly { readonly id?: string; readonly name?: string }[];
   readonly durationMs?: number;
   readonly isrc?: string | null;
 }
@@ -84,6 +84,7 @@ export interface ReccoTrack {
 /** A page of ReccoBeats: the rows it found. */
 export interface ReccoPage<T> {
   readonly content?: readonly T[];
+  readonly totalPages?: number;
 }
 
 /** What LRCLIB has for a song. */

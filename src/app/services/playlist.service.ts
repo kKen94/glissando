@@ -12,18 +12,22 @@ import {
   isRecord,
   levelsOf,
   pathStops,
+  plainText,
   planPath,
   playlistText,
   radiosOf,
   replacementFor,
+  seedOf,
   shownFace,
   songKey,
+  songsToPlan,
   stopLevels,
   storedSources,
   storedStops,
   strongestFaces,
 } from '@helpers';
 import {
+  type AtlasLoaded,
   type AtlasSong,
   type DiscoverySeeds,
   type MoodLevels,
@@ -83,8 +87,8 @@ export class PlaylistService {
   private takeBack: (() => void) | undefined;
   /** The songs the playlist is planned from: the atlas once it is in, and {@link known}. */
   private pool: readonly AtlasSong[] = [];
-  /** Whether the pool has the atlas: until it has, each new plan asks for the atlas again. */
-  private atlasIn = false;
+  /** How much of the atlas the pool has: while it has none, each new plan asks for the atlas again. */
+  private atlasIn: 'none' | AtlasLoaded['came'] = 'none';
   /** The songs to plan from besides the atlas: the songs found live; after the page opens again, the list's songs. */
   private known: readonly AtlasSong[] = [];
   /** The artists the open services found near the typed ones, as comparable names. */
@@ -102,7 +106,7 @@ export class PlaylistService {
   /** The open services that did not answer in time while the playlist was made. */
   readonly failedSources = this.late.asReadonly();
 
-  /** Whether the songs were planned without the atlas, which did not download: from fewer songs than usual. */
+  /** Whether the songs were planned without the atlas, or without a part of it, which did not download. */
   readonly withoutAtlas = this.atlasMissing.asReadonly();
 
   /** The mood the playlist starts from. */
@@ -136,7 +140,8 @@ export class PlaylistService {
         corrected: faces.has(key),
         liked: liked.has(key),
         track,
-        link: track?.url ?? `${SPOTIFY_OPEN_URL}/search/${encodeURIComponent(`${song.title} ${song.artist}`)}`,
+        link:
+          track?.url ?? `${SPOTIFY_OPEN_URL}/search/${encodeURIComponent(plainText(`${song.title} ${song.artist}`))}`,
         familiar: familiarityOf(song, taste),
         approximate,
       };
@@ -164,6 +169,8 @@ export class PlaylistService {
    */
   async build(): Promise<void> {
     const build = ++this.builds;
+    this.made.set(new Date());
+    this.seed = seedOf(this.made());
     this.moods.set({ feel: this.journey.feel(), goal: this.journey.goal() });
     this.state.set('gathering');
     this.list.set([]);
@@ -171,16 +178,14 @@ export class PlaylistService {
     this.takeBack = undefined;
     // The playlist replaced is forgotten in the browser too: a page opened again meanwhile does not bring it back.
     this.persist();
-    const [atlasIn, found] = await Promise.all([this.atlasLoaded(), this.discovery.discover(this.seeds())]);
+    const [songs, found] = await Promise.all([this.atlasSongs(), this.discovery.discover(this.seeds())]);
     if (build !== this.builds) {
       return;
     }
     this.known = found.songs;
-    this.usePool(atlasIn);
+    this.usePool(songs);
     this.near = found.near;
     this.late.set(found.failed);
-    this.made.set(new Date());
-    this.seed = this.made().getTime() % 2_147_483_647;
     this.plan();
     this.madeWithListening.set(this.listening.taste() !== undefined);
     this.state.set(this.list().length > 0 ? 'ready' : 'failed');
@@ -413,33 +418,28 @@ export class PlaylistService {
 
   /** The songs to plan from, as a list is planned again or changed: the atlas is asked again until it is in. */
   private async ensurePool(): Promise<void> {
-    if (!this.atlasIn) {
-      this.usePool(await this.atlasLoaded());
-      this.seed ||= this.made().getTime() % 2_147_483_647;
+    if (this.atlasIn === 'none') {
+      this.seed ||= seedOf(this.made());
+      this.usePool(await this.atlasSongs());
     }
   }
 
-  /** Whether the atlas is loaded, once it is downloaded: false when it does not download. */
-  private atlasLoaded(): Promise<boolean> {
-    return this.atlas.ready().then(
-      () => true,
-      () => false,
-    );
+  /** The songs of the atlas the playlist may need; undefined when they do not download. */
+  private atlasSongs(): Promise<AtlasLoaded | undefined> {
+    const played = this.listening.taste()?.artists ?? new Set<string>();
+    return this.atlas.load(this.journey.wanted(this.seed, played)).catch(() => undefined);
   }
 
-  /**
-   * Plans from the atlas and the songs found live; without the atlas, from the songs known alone. After the page opens
-   * again those are the songs of the list, so a list is never planned again from fewer songs than it has.
-   */
-  private usePool(atlasIn: boolean): void {
-    this.atlasIn = atlasIn;
-    this.pool = atlasIn ? [...this.atlas.songs(), ...this.known.filter(song => song.origin === 'live')] : this.known;
+  /** Takes the songs to plan from: what came of the atlas, and the songs known besides it. */
+  private usePool(atlas: AtlasLoaded | undefined): void {
+    this.atlasIn = atlas?.came ?? 'none';
+    this.pool = songsToPlan(atlas, this.known, this.made());
   }
 
   /** Plans the list from the pool for the size asked: a change before it can no longer be taken back. */
   private plan(): void {
     this.list.set(planPath(this.request(), this.felt()));
-    this.atlasMissing.set(!this.atlasIn);
+    this.atlasMissing.set(this.atlasIn !== 'all');
     this.takeBack = undefined;
   }
 

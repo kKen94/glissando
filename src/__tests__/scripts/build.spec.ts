@@ -1,10 +1,11 @@
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AtlasFile, SoundFeatures } from '@models';
+import { ATLAS_PLAN } from '@constants';
+import type { AtlasIndexFile, AtlasPieceFile, SoundFeatures } from '@models';
 
-import type { Chosen, Rating } from '../../../scripts/atlas/atlas-build.model';
-import { fetchAll, findArtists, findYears, merge, writeBatches } from '../../../scripts/atlas/build';
+import type { AtlasFiles, Chosen, Rating, SeedArtist } from '../../../scripts/atlas/atlas-build.model';
+import { fetchAll, findArtists, findWords, findYears, merge, writeBatches } from '../../../scripts/atlas/build';
 
 /** The network and the cache of the script, in memory: each test fills the cache, and reads what is written. */
 const net = vi.hoisted(() => {
@@ -13,9 +14,11 @@ const net = vi.hoisted(() => {
     files,
     CACHE: '/cache',
     getJson: vi.fn<(url: string, gapMs: number) => Promise<unknown>>(),
-    readAtlas: vi.fn<() => AtlasFile>(),
+    listenBrainzToken: (): string => 'token-1',
+    readAtlas: vi.fn<() => AtlasFiles>(),
     readCache: <T>(name: string, fallback: T): T =>
       files.has(name) ? (structuredClone(files.get(name)) as T) : fallback,
+    readText: vi.fn<(name: string) => string>(),
     writeCache: (name: string, value: unknown): void => {
       files.set(name, structuredClone(value));
     },
@@ -39,7 +42,7 @@ const SOUND: SoundFeatures = {
 const RATED: Rating = { v: '0000000404', c: 2, l: 'it' };
 
 /** A chosen song by this artist, from the release year 1986. */
-const chosen = (mbid: string, artistMbid = 'a-dalla'): Chosen => ({
+const chosen = (mbid: string, artistMbid = 'a-dalla', change: Partial<Chosen> = {}): Chosen => ({
   mbid,
   title: `Song ${mbid}`,
   artist: `Artist ${artistMbid}`,
@@ -48,52 +51,95 @@ const chosen = (mbid: string, artistMbid = 'a-dalla'): Chosen => ({
   year: 1986,
   lengthMs: 240_000,
   isrcs: [`ITB00${mbid}`],
-  popularity: 50,
+  listens: 50,
+  listeners: 5,
+  famous: false,
   families: ['songwriters'],
   styles: [],
   italian: true,
+  ...change,
+});
+
+const seed = (mbid: string, listens: number): SeedArtist => ({
+  mbid,
+  name: `Name ${mbid}`,
+  italian: true,
+  families: ['pop'],
+  styles: [],
+  listens,
+  rare: false,
 });
 
 /** The whole cache of a run: two songs by two artists, each with a sound and words, the first rated. */
 const fillCache = (): void => {
   net.files.set('chosen.json', [chosen('m1', 'a1'), chosen('m2', 'a2')]);
+  net.files.set('artists.json', [seed('a1', 20), seed('a2', 10)]);
   net.files.set('sound.json', { m1: SOUND, m2: SOUND });
   net.files.set('lyrics.json', { m1: 'text', m2: 'text' });
   net.files.set('ratings.json', { m1: RATED });
   net.files.set('similar.json', { a1: ['a2'] });
-  net.files.set('neighbours.json', { a1: [] });
   net.files.set('years.json', { m1: 1974 });
 };
 
 /** The atlas the page uses now: these songs by 883, each with a sound and a reading. */
-const published = (titles: readonly string[] = []): AtlasFile => ({
-  version: 'v1',
-  built: '2026-12-15',
-  credits: '',
-  artists: [{ n: '883', id: 'a-883', near: [] }],
-  songs: titles.map(t => ({
-    t,
-    a: 0,
-    y: 1995,
-    l: 'it',
-    f: ['pop'],
-    s: [],
-    snd: [20, 30, 40, 50, 0, 5, 1],
-    m: '0040000000',
-    c: 2,
-    i: '',
-  })),
+const published = (titles: readonly string[] = []): AtlasFiles => ({
+  index: {
+    version: 'v1',
+    built: '2026-12-15',
+    credits: '',
+    genres: [{ f: ['pop'], s: [] }],
+    artists: { n: ['883'], g: [0], p: [0] },
+    pieces: [
+      {
+        n: titles.length,
+        f: { pop: titles.length },
+        s: {},
+        d: { 1990: titles.length },
+        l: { it: titles.length },
+        best: true,
+      },
+    ],
+  },
+  pieces: [
+    {
+      artists: { a: [0], id: ['a-883'], near: [[]] },
+      songs: {
+        t: titles,
+        a: titles.map(() => 0),
+        w: titles.map(() => ''),
+        y: titles.map(() => 1995),
+        l: 'i'.repeat(titles.length),
+        snd: 'MTZgAD1'.repeat(titles.length),
+        m: '0040000000'.repeat(titles.length),
+        c: '2'.repeat(titles.length),
+        h: '9'.repeat(titles.length),
+        i: titles.map(() => ''),
+      },
+    },
+  ],
 });
+
+/** The files of the atlas a merge wrote: the path and the content of the index, of its only piece and of the constant. */
+const written = (): { paths: string[]; index: AtlasIndexFile; piece: AtlasPieceFile; constant: string } => {
+  const [index, piece, constant] = net.writeText.mock.calls.map(([, text]) => text) as [string, string, string];
+  return {
+    paths: net.writeText.mock.calls.map(([path]) => path),
+    index: JSON.parse(index) as AtlasIndexFile,
+    piece: JSON.parse(piece) as AtlasPieceFile,
+    constant,
+  };
+};
 
 beforeEach(() => {
   net.files.clear();
   net.getJson.mockReset();
   net.writeText.mockReset();
+  net.readText.mockReset().mockReturnValue('');
   net.readAtlas.mockReset().mockReturnValue(published());
 });
 
 describe('Given the merge of the atlas', () => {
-  it.each(['chosen.json', 'sound.json', 'lyrics.json', 'ratings.json', 'similar.json', 'years.json'])(
+  it.each(['chosen.json', 'artists.json', 'sound.json', 'lyrics.json', 'ratings.json', 'similar.json', 'years.json'])(
     'Then without %s in the cache it stops, naming the file, and writes nothing',
     name => {
       fillCache();
@@ -112,77 +158,124 @@ describe('Given the merge of the atlas', () => {
     expect(net.writeText).not.toHaveBeenCalled();
   });
 
-  it('Then the atlas takes the neighbours from the whole lists, the years from MusicBrainz, and the constant names it', () => {
+  it('Then the index and the pieces go in a folder named by their content, which the constant names', () => {
     fillCache();
 
     merge();
-    const [[atlasPath, text] = [], [constantPath, constant] = []] = net.writeText.mock.calls;
-    const atlas = JSON.parse(text ?? '') as AtlasFile;
+    const { paths, index, piece, constant } = written();
 
-    expect(atlasPath).toMatch(new RegExp(`public/atlas/${atlas.version}\\.json$`));
-    expect(constantPath).toMatch(/src\/app\/constants\/atlas-file\.constants\.ts$/);
-    expect(constant).toContain(`export const ATLAS_URL = 'atlas/${atlas.version}.json';`);
-    expect(atlas.artists.map(artist => [artist.id, artist.near])).toEqual([
-      ['a1', [1]],
-      ['a2', []],
+    expect(index.version).toMatch(/^[0-9a-f]{12}$/);
+    expect(paths.map(path => path.replace(/^.*(?=public|src)/, ''))).toEqual([
+      `public/atlas/${index.version}/index.json`,
+      `public/atlas/${index.version}/0.json`,
+      'src/app/constants/atlas-file.constants.ts',
     ]);
-    expect(atlas.songs.map(row => [row.t, row.y, row.m])).toEqual([
-      ['Song m1', 1974, RATED.v],
-      ['Song m2', 1986, ''],
+    expect(constant).toContain(`export const ATLAS_FOLDER = 'atlas/${index.version}';`);
+    expect(index.artists.n).toEqual(['Name a1', 'Name a2']);
+    expect(piece.artists.near).toEqual([[1], []]);
+    expect([piece.songs.t, piece.songs.y, piece.songs.m]).toEqual([
+      ['Song m1', 'Song m2'],
+      [1974, 1986],
+      `${RATED.v}----------`,
     ]);
+  });
+
+  it('Then the genres of an artist are the ones a reader told, and one the reader leaves out brings no song', () => {
+    fillCache();
+    net.files.set('artist-genres.json', {
+      a1: { families: ['jazz'], styles: ['vocalJazz'], c: 2 },
+      a2: { families: ['rock'], styles: [], c: 1, out: true },
+    });
+
+    merge();
+    const { index, piece } = written();
+
+    expect(index.artists.n).toEqual(['Name a1']);
+    expect(index.genres).toEqual([{ f: ['jazz'], s: ['vocalJazz'] }]);
+    expect(piece.songs.t).toEqual(['Song m1']);
+  });
+
+  it('Then the words of a song, when they were found, tell its language', () => {
+    fillCache();
+    net.files.set('chosen.json', [chosen('m1', 'a1'), chosen('m2', 'a1')]);
+    net.readText.mockImplementation(name =>
+      name === join('lyrics', 'm1.txt')
+        ? 'When I come home at night I never know what to say, but then I think of you and it all gets lighter'
+        : '',
+    );
+
+    merge();
+
+    // The reader said Italian of the first; the second takes the language of its artist's country.
+    expect(written().piece.songs.l).toBe('ei');
   });
 });
 
 describe('Given an atlas the page already uses', () => {
   const kept = 'kept:a-883:glianni';
 
-  it('Then a new build starts from its songs, and asks for the sound and the words of the others only', async () => {
-    expect.assertions(3);
+  it('Then a new build starts from its songs, and asks for the sound of the others only', async () => {
+    expect.assertions(2);
     net.readAtlas.mockReturnValue(published(['Gli anni']));
-    // One radio proposes the same song, by the same artist, and another song.
+    net.files.set('artists.json', [{ ...seed('a-883', 900), name: '883' }]);
+    // Among the artist's most listened recordings there is the same song, and another one.
     const details = (title: string): unknown => ({
       artist: { name: '883', artists: [{ artist_mbid: 'a-883', name: '883', area: 'Italy' }] },
       recording: { name: title, length: 240_000, isrcs: [`IT-${title}`] },
     });
+    const top = (recording_mbid: string, recording_name: string): unknown => ({
+      recording_mbid,
+      recording_name,
+      artist_mbids: ['a-883'],
+      length: 240_000,
+      total_listen_count: 5000,
+    });
     net.getJson.mockImplementation(url =>
       Promise.resolve(
-        url.includes('/lb-radio/tags')
-          ? [{ recording_mbid: 'r1' }, { recording_mbid: 'r2' }]
-          : url.includes('/metadata/recording/')
-            ? { r1: details('Gli anni'), r2: details('Come mai') }
-            : null,
+        url.includes('wikidata')
+          ? { results: { bindings: [] } }
+          : url.includes('/popularity/')
+            ? [top('r1', 'Gli anni'), top('r2', 'Come mai')]
+            : url.includes('/metadata/recording/')
+              ? { r1: details('Gli anni'), r2: details('Come mai') }
+              : null,
       ),
     );
 
     await fetchAll();
 
-    expect((net.files.get('chosen.json') as Chosen[]).map(({ mbid, isrcs }) => [mbid, isrcs]).sort()).toEqual([
-      [kept, ['IT-Gli anni']],
-      ['r2', ['IT-Come mai']],
+    expect(
+      (net.files.get('chosen.json') as Chosen[]).map(({ mbid, isrcs, listens }) => [mbid, isrcs, listens]).sort(),
+    ).toEqual([
+      [kept, ['IT-Gli anni'], 5000],
+      ['r2', ['IT-Come mai'], 5000],
     ]);
-    const asked = net.getJson.mock.calls.map(([url]) => decodeURIComponent(url));
-    expect(asked.filter(url => url.includes('reccobeats') && url.includes('Gli anni'))).toEqual([]);
-    expect(asked.filter(url => url.includes('lrclib') && !url.includes('Come mai'))).toEqual([]);
+    expect(
+      net.getJson.mock.calls
+        .map(([url]) => decodeURIComponent(url))
+        .filter(url => url.includes('reccobeats') && url.includes('Gli anni')),
+    ).toEqual([]);
   });
 
   it('Then the merge keeps its songs with their sound and reading, unless a reader said something new', () => {
     fillCache();
     net.readAtlas.mockReturnValue(published(['Gli anni', 'Come mai']));
     net.files.set('chosen.json', [
-      { ...chosen(kept, 'a-883'), year: 1995 },
-      { ...chosen('kept:a-883:comemai', 'a-883'), year: 1993 },
-      chosen('m1', 'a1'),
+      chosen(kept, 'a-883', { year: 1995, listens: 9 }),
+      chosen('kept:a-883:comemai', 'a-883', { year: 1993, listens: 8 }),
     ]);
     net.files.set('ratings.json', { [kept]: RATED });
 
     merge();
-    const atlas = JSON.parse(net.writeText.mock.calls[0]?.[1] ?? '') as AtlasFile;
+    const { index, piece } = written();
 
-    expect(atlas.songs.map(row => [row.t, row.m, row.y, row.snd[0]])).toEqual([
-      [`Song ${kept}`, RATED.v, 1995, 20],
-      ['Song kept:a-883:comemai', '0040000000', 1993, 20],
-      ['Song m1', '', 1974, 20],
+    expect(index.artists.n).toEqual(['883']);
+    expect([piece.songs.t, piece.songs.y, piece.songs.m]).toEqual([
+      [`Song ${kept}`, 'Song kept:a-883:comemai'],
+      [1995, 1993],
+      `${RATED.v}0040000000`,
     ]);
+    expect(piece.songs.snd).toBe('MTZgAD1MTZgAD1');
   });
 
   it('Then the years are asked for the new songs only', async () => {
@@ -198,35 +291,70 @@ describe('Given an atlas the page already uses', () => {
   });
 });
 
-describe('Given the batches for the readers', () => {
-  it('Then they hold the songs with a sound that no reader has rated yet, with the file of their words if any', () => {
+describe('Given the words of the new songs', () => {
+  it('Then they are asked for the songs with a sound, the most listened first', async () => {
+    expect.assertions(1);
     fillCache();
-    net.files.set('chosen.json', [chosen('m1'), chosen('m2'), chosen('m3'), chosen('m4')]);
-    net.files.set('sound.json', { m1: SOUND, m2: SOUND, m3: SOUND, m4: null });
-    net.files.set('lyrics.json', { m1: 'text', m2: 'text', m3: 'instrumental', m4: 'text' });
+    net.files.delete('lyrics.json');
+    net.files.set('chosen.json', [chosen('m1'), chosen('m2', 'a2', { listens: 900 }), chosen('m3')]);
+    net.files.set('sound.json', { m1: SOUND, m2: SOUND, m3: null });
+    net.getJson.mockResolvedValue({ instrumental: true });
+
+    await findWords();
+
+    expect(net.getJson.mock.calls.map(([url]) => /track_name=([^&]*)/.exec(decodeURIComponent(url))?.[1])).toEqual([
+      'Song m2',
+      'Song m1',
+    ]);
+  });
+});
+
+describe('Given the batches for the readers', () => {
+  it('Then they hold a line for each song with a sound that no reader has rated yet, and the id of each key', () => {
+    fillCache();
+    net.files.set('artists.json', []);
+    net.files.set('chosen.json', [chosen('m1'), chosen('m2'), chosen('m3')]);
+    net.files.set('sound.json', { m1: SOUND, m2: SOUND, m3: null });
 
     writeBatches();
 
-    const about = { artist: 'Artist a-dalla', year: 1986, genres: ['songwriters'], sound: [20, 30, 40, 50, 0, 5, 1] };
-    expect(net.files.get(join('batches', '001.json'))).toEqual([
-      { id: 'm2', title: 'Song m2', ...about, file: join('/cache', 'lyrics', 'm2.txt') },
-      { id: 'm3', title: 'Song m3', ...about, file: null },
+    expect(net.writeText.mock.calls).toEqual([
+      [
+        join('/cache', 'batches', '001-1.txt'),
+        'n00001 | Song m2 | Artist a-dalla | songwriters | 20 30 40 50 0 5 major\n',
+      ],
     ]);
-    expect(net.files.has(join('batches', '002.json'))).toBe(false);
+    expect(net.files.get(join('batches', 'keys.json'))).toEqual({ n00001: 'm2' });
   });
 
-  it('Then before any reading every song with a sound is in them, fifty a batch', () => {
-    const songs = Array.from({ length: 51 }, (_, index) => chosen(`m${index}`));
-    net.files.set('chosen.json', songs);
-    net.files.set('sound.json', Object.fromEntries(songs.map(song => [song.mbid, SOUND])));
-    net.files.set('lyrics.json', Object.fromEntries(songs.map(song => [song.mbid, 'text'])));
+  it('Then they hold a line for each Italian artist whose genres no reader has told, and the id of each key', () => {
+    fillCache();
+    net.files.set('artists.json', [seed('a1', 20), seed('a2', 10), { ...seed('us1', 900), italian: false }]);
+    net.files.set('artist-genres.json', { a2: { families: ['pop'], styles: [], c: 2 } });
 
     writeBatches();
 
-    expect([
-      (net.files.get(join('batches', '001.json')) as unknown[]).length,
-      (net.files.get(join('batches', '002.json')) as unknown[]).length,
-    ]).toEqual([50, 1]);
+    expect(net.writeText.mock.calls.at(-1)).toEqual([
+      join('/cache', 'batches', 'artists-1.txt'),
+      'a0001 | Name a1 | Song m1\n',
+    ]);
+    expect(net.files.get(join('batches', 'artist-keys.json'))).toEqual({ a0001: 'a1' });
+  });
+
+  it('Then each reader has so many songs, in files it can read whole', () => {
+    const { songs: size, file } = ATLAS_PLAN.readers;
+    const songs = Array.from({ length: size + 1 }, (_, index) => chosen(`m${index}`));
+    net.files.set('artists.json', []);
+    net.files.set('chosen.json', songs);
+    net.files.set('sound.json', Object.fromEntries(songs.map(song => [song.mbid, SOUND])));
+
+    writeBatches();
+    const parts = net.writeText.mock.calls.map(([path, text]) => [path.slice(-9), text.trimEnd().split('\n').length]);
+
+    expect(parts).toEqual([
+      ...Array.from({ length: size / file }, (_, index) => [`001-${index + 1}.txt`, file]),
+      ['002-1.txt', 1],
+    ]);
   });
 
   it('Then without the chosen songs it stops and writes nothing', () => {
@@ -254,10 +382,20 @@ describe('Given the dating of the chosen songs', () => {
   });
 });
 
-describe('Given the search of the famous artists', () => {
+describe('Given the search of the artists', () => {
   it('Then without an answer of Wikidata it stops and writes nothing', async () => {
     expect.assertions(2);
     net.getJson.mockResolvedValue(null);
+
+    await expect(findArtists()).rejects.toThrow('no Italian artist');
+    expect(net.files.has('artists.json')).toBe(false);
+  });
+
+  it('Then with no artist people listen to it stops and writes nothing', async () => {
+    expect.assertions(2);
+    net.getJson.mockImplementation(url =>
+      Promise.resolve(url.includes('wikidata') ? { results: { bindings: [{ mbid: { value: 'a1' } }] } } : []),
+    );
 
     await expect(findArtists()).rejects.toThrow('no artist');
     expect(net.files.has('artists.json')).toBe(false);
@@ -268,15 +406,19 @@ describe('Given the search of the famous artists', () => {
     net.getJson.mockImplementation(url =>
       Promise.resolve(
         url.includes('wikidata')
-          ? { results: { bindings: [{ mbid: { value: 'a1' } }] } }
-          : [{ artist_mbid: 'a1', name: 'Mina', area: 'Italy', tag: { artist: [{ tag: 'pop', count: 4 }] } }],
+          ? { results: { bindings: /P106|P86/.test(url) ? [] : [{ mbid: { value: 'a1' } }] } }
+          : url.includes('/popularity/')
+            ? [{ artist_mbid: 'a1', total_listen_count: 7000 }]
+            : url.includes('/metadata/artist/')
+              ? [{ artist_mbid: 'a1', name: 'Mina', area: 'Italy', tag: { artist: [{ tag: 'pop', count: 4 }] } }]
+              : null,
       ),
     );
 
     await findArtists();
 
     expect(net.files.get('artists.json')).toEqual([
-      { mbid: 'a1', name: 'Mina', italian: true, families: ['pop'], styles: [] },
+      { mbid: 'a1', name: 'Mina', italian: true, families: ['pop'], styles: [], listens: 7000, rare: false },
     ]);
   });
 });

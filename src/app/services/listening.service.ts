@@ -86,7 +86,7 @@ export class ListeningService {
         firstValueFrom(from(reading).pipe(timeout(LISTENING_BUDGET_MS))),
         this.atlas.ready().catch(() => undefined),
       ]);
-      const taste = listeningOf({ artists, tracks, liked }, this.atlas.songs());
+      const taste = listeningOf({ artists, tracks, liked }, artist => this.atlas.familiesOf(artist));
       this.settle(connection, { connection, status: 'ready', taste });
     } catch {
       // Any failure fails the whole reading: half of a person's listening would pick their genres wrong.

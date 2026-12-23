@@ -158,6 +158,11 @@ export const GENRE_FAMILIES = [
   },
 ] as const satisfies readonly GenreFamily[];
 
+/** The family of each exact genre, by its own name: `grunge` is rock. */
+export const STYLE_FAMILIES: ReadonlyMap<string, FamilyId> = new Map(
+  GENRE_FAMILIES.flatMap(({ id, styles }) => styles.map(style => [style.slice(STYLE_KEY_PREFIX.length), id] as const)),
+);
+
 /**
  * The MusicBrainz tags of each genre, as ListenBrainz's radio by genre knows them: the page asks the radio for songs
  * of a genre, and the script that builds the atlas does the same. Checked live on 2026-12-15, each answering songs.
@@ -243,38 +248,4 @@ export const STYLE_TAGS: Readonly<Record<GenreStyle, readonly string[]>> = {
   'genres.style.videoGames': ['video game music'],
   'genres.style.musicals': ['show tunes'],
   'genres.style.tvSeries': ['soundtrack'],
-};
-
-/**
- * Extra radios for the Italian songs of a family, each a set of tags that must all apply: the atlas keeps at least a
- * third of Italian songs, and the radio by genre alone would bring few. Each answered songs on 2026-12-15; "italian"
- * alone, "cantautori" and "rap italiano" answered 502.
- */
-export const ITALIAN_TAGS: Readonly<Partial<Record<FamilyId, readonly (readonly string[])[]>>> = {
-  pop: [['italian', 'pop'], ['italo-disco'], ['italian', 'ballad'], ['italian', 'dance']],
-  rock: [
-    ['italian', 'rock'],
-    ['italian', 'progressive rock'],
-    ['italian', 'punk'],
-  ],
-  songwriters: [["canzone d'autore"], ['italian', 'singer-songwriter'], ['italian', 'folk'], ['neapolitan']],
-  hiphop: [
-    ['rap', 'italian'],
-    ['italian', 'hip hop'],
-  ],
-  electronic: [
-    ['italian', 'electronic'],
-    ['italian', 'dance'],
-  ],
-  soul: [['italian', 'soul']],
-  jazz: [['italian', 'jazz']],
-  classical: [
-    ['opera', 'italian'],
-    ['italian', 'classical'],
-  ],
-  metal: [['italian', 'metal']],
-  soundtracks: [
-    ['film score', 'italian'],
-    ['italian', 'soundtrack'],
-  ],
 };
