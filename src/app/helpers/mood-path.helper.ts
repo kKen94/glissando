@@ -29,11 +29,13 @@ export const smoothLevels = (levels: MoodLevels): number[] =>
  * @returns The distance.
  */
 export const stopDistance = (song: MoodLevels, stop: readonly number[]): number => {
-  // Both have a level for each face, so the place of one is the place of the other.
-  const sum = song.reduce((total, level, face) => {
+  // A plain loop: a plan asks this of every song at every stop. Both have a level for each face, so the place of one is
+  // the place of the other.
+  let sum = 0;
+  for (let face = 0; face < MOODS.length; face += 1) {
     const wanted = stop[face] as number;
-    return total + (wanted >= PATH.faceFloor ? 1 : PATH.extra) * (level - wanted) ** 2;
-  }, 0);
+    sum += (wanted >= PATH.faceFloor ? 1 : PATH.extra) * ((song[face] as number) - wanted) ** 2;
+  }
   return Math.sqrt(sum / MOODS.length);
 };
 
@@ -113,9 +115,16 @@ export const missesStop = (song: MoodLevels, stop: readonly number[]): boolean =
  * would come out pleasant.
  */
 const pleasantLead = (levels: MoodLevels): number => {
-  const strongest = (pleasant: boolean): number =>
-    Math.max(...levels.filter((_, face) => UNPLEASANT_FACES.includes(face) !== pleasant));
-  return strongest(true) - strongest(false);
+  let pleasant = 0;
+  let unpleasant = 0;
+  levels.forEach((level, face) => {
+    if (UNPLEASANT_FACES.includes(face)) {
+      unpleasant = Math.max(unpleasant, level);
+    } else {
+      pleasant = Math.max(pleasant, level);
+    }
+  });
+  return pleasant - unpleasant;
 };
 
 /**

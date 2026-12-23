@@ -32,11 +32,17 @@ export const strongestFaces = (levels: MoodLevels, count = 2): string =>
  * @param stop The levels of the song's stop, possibly between two whole levels.
  * @returns The place of the face in {@link MOODS}; for a song with no level above 0, the face its stop is most about.
  */
-export const shownFace = (song: MoodLevels, stop: readonly number[]): number =>
-  MOODS.map((_, face) => ({ face, own: song[face] ?? 0, stop: stop[face] ?? 0 }))
-    .filter(({ own }) => own >= Math.max(...song) - PATH.tie)
-    .reduce((best, next) => (next.stop > best.stop || (next.stop === best.stop && next.own > best.own) ? next : best))
-    .face;
+export const shownFace = (song: MoodLevels, stop: readonly number[]): number => {
+  const least = Math.max(...song) - PATH.tie;
+  let best = { face: -1, own: 0, stop: -1 };
+  MOODS.forEach((_, face) => {
+    const next = { face, own: song[face] ?? 0, stop: stop[face] ?? 0 };
+    if (next.own >= least && (next.stop > best.stop || (next.stop === best.stop && next.own > best.own))) {
+      best = next;
+    }
+  });
+  return best.face;
+};
 
 /**
  * The color of a mood: the colors of its faces, mixed by their levels.

@@ -28,7 +28,7 @@ import {
   valenceOf,
 } from './mood-path.helper';
 import { shownFace } from './moods.helper';
-import { byTurns, sharedFaces } from './path-faces.helper';
+import { byTurns, cheapestOf, sharedFaces } from './path-faces.helper';
 
 /**
  * What a song costs for the genres picked: nothing in one of them, when none is picked, or when its genre is not known,
@@ -197,12 +197,14 @@ export const moodCost = (entry: PoolSong, target: PathTarget): number =>
  * Builds the function that tells a song's own cost at a stop: its mood, more when it leads with a face the stop has not,
  * what the person prefers, where it was heard last, and a little chance.
  */
-export const unaryOf = (request: PathRequest): ((entry: PoolSong, target: PathTarget, stop: number) => number) => {
+export const unaryOf = (
+  request: PathRequest,
+): ((entry: PoolSong, target: PathTarget, stop: number, mood?: number) => number) => {
   const first = startStay(request.feel, request.size);
-  return (entry, target, stop) => {
+  return (entry, target, stop, mood = moodCost(entry, target)) => {
     const atEnds = stop < first || stop >= request.size - PATH.endStay;
     return (
-      moodCost(entry, target) +
+      mood +
       PATH.foreign * foreignLead(entry.song.moods, target.levels) +
       entry.taste -
       (entry.known ? (atEnds ? PATH.knownAtEnds : PATH.known) : 0) +
@@ -241,44 +243,41 @@ export const stopCandidates = (
   every = false,
   taken = 0,
 ): StopCandidate[] => {
-  const first = startStay(request.feel, request.size);
-  const guardEnd = Math.ceil(request.size / 4);
+  const atStart = stop < startStay(request.feel, request.size);
+  const atEnd = stop >= request.size - Math.ceil(request.size / 4);
   const shared = sharedFaces(request, stop);
-  const open = pool.flatMap((entry, index) => (target.sadFree && entry.song.sad ? [] : [{ entry, index }]));
+  const moodsOf = (index: number): MoodLevels => (pool[index] as PoolSong).song.moods;
+  const open = [...pool.keys()].filter(index => !target.sadFree || !(pool[index] as PoolSong).song.sad);
   const guarded = open.filter(
-    ({ entry }) =>
-      (stop >= first || fitsEnd(entry.song.moods, request.feel)) &&
-      (stop < request.size - guardEnd || fitsEnd(entry.song.moods, request.goal)),
+    index => (!atStart || fitsEnd(moodsOf(index), request.feel)) && (!atEnd || fitsEnd(moodsOf(index), request.goal)),
   );
   const led = guarded.filter(
-    ({ entry }) =>
-      (stop >= first || leadsWith(entry.song.moods, request.feel)) &&
-      (stop < request.size - guardEnd || leadsWith(entry.song.moods, request.goal)),
+    index =>
+      (!atStart || leadsWith(moodsOf(index), request.feel)) && (!atEnd || leadsWith(moodsOf(index), request.goal)),
   );
   const fitting = led.length >= PATH.fewest + taken ? led : guarded;
-  const scored = (fitting.length > 0 ? fitting : open).map(({ entry, index }) => ({
+  const scored = (fitting.length > 0 ? fitting : open).map(index => ({
     index,
-    mood: moodCost(entry, target),
-    cost: unary(entry, target, stop),
+    mood: moodCost(pool[index] as PoolSong, target),
   }));
   let chosen = scored;
   if (!every) {
-    const within = scored.filter(candidate => candidate.mood <= (shared === undefined ? PATH.gate : PATH.gateRelaxed));
-    const wider = scored.filter(candidate => candidate.mood <= PATH.gateRelaxed);
-    chosen = within.length >= PATH.fewest ? within : wider.length >= PATH.fewest ? wider : scored;
+    const within = (gate: number): typeof scored => scored.filter(({ mood }) => mood <= gate);
+    const near = within(shared === undefined ? PATH.gate : PATH.gateRelaxed);
+    const wider = near.length >= PATH.fewest ? near : within(PATH.gateRelaxed);
+    chosen = wider.length >= PATH.fewest ? wider : scored;
   }
-  const candidates = chosen
-    .sort((a, b) => a.cost - b.cost)
-    .map(({ index, cost }) => {
-      const { moods } = (pool[index] as PoolSong).song;
-      return {
-        index,
-        cost,
-        approximate: missesStop(moods, target.levels),
-        face: shownFace(moods, target.levels),
-      };
-    });
-  return byTurns(candidates, shared, limit);
+  const priced = chosen.map(({ index, mood }) => ({
+    index,
+    cost: unary(pool[index] as PoolSong, target, stop, mood),
+    face: shared === undefined ? 0 : shownFace(moodsOf(index), target.levels),
+  }));
+  return (shared === undefined ? cheapestOf(priced, limit) : byTurns(priced, shared, limit)).map(({ index, cost }) => ({
+    index,
+    cost,
+    approximate: missesStop(moodsOf(index), target.levels),
+    face: shownFace(moodsOf(index), target.levels),
+  }));
 };
 
 /** What going from one song to the next costs: an energy or a mood that jumps more than the path does. */

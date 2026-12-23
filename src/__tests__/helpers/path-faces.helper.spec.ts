@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MOODS, PATH } from '@constants';
-import { byTurns, crowding, sharedFaces } from '@helpers';
+import { byTurns, cheapestOf, crowding, sharedFaces } from '@helpers';
 import type { PathRequest, ShownFaces, StopCandidate } from '@models';
 
 import { levels } from '../_atlas';
@@ -92,7 +92,7 @@ describe('Given an end where several faces were picked', () => {
   });
 });
 
-describe('Given the songs near a stop, the cheapest first', () => {
+describe('Given the songs near a stop', () => {
   const face = (id: string): number => MOODS.findIndex(mood => mood.id === id);
   const songs = (...faces: readonly string[]): StopCandidate[] =>
     faces.map((id, index) => ({ index, cost: index / 10, approximate: false, face: face(id) }));
@@ -112,9 +112,32 @@ describe('Given the songs near a stop, the cheapest first', () => {
     expect(kept(songs('joy', 'sadness', 'nostalgia', 'power', 'peace'), 3)).toEqual([0, 3, 4]);
   });
 
-  it('Then anywhere else the cheapest ones are kept, whatever their faces', () => {
-    expect(byTurns(songs('power', 'power', 'power', 'peace'), undefined, 3).map(({ index }) => index)).toEqual([
-      0, 1, 2,
-    ]);
+  it('Then the order they come in does not matter, at an end two faces share', () => {
+    const many = songs('power', 'power', 'power', 'power', 'peace', 'peace');
+
+    expect(kept([...many].reverse(), 4)).toEqual([0, 1, 4, 5]);
+  });
+
+  it.each([
+    ['a few of many', 3, ['b', 'd', 'e']],
+    ['all of them', 9, ['b', 'd', 'e', 'a', 'c']],
+    ['none', 0, []],
+  ] as const)('Then anywhere else the cheapest ones are kept, the cheapest first: %s', (_, limit, expected) => {
+    const costs = [
+      { name: 'a', cost: 5 },
+      { name: 'b', cost: 1 },
+      { name: 'c', cost: 9 },
+      { name: 'd', cost: 2 },
+      { name: 'e', cost: 2 },
+    ];
+
+    // "d" and "e" cost the same: the one that came first stays first.
+    expect(cheapestOf(costs, limit).map(({ name }) => name)).toEqual(expected);
+  });
+
+  it('Then with thousands of songs the ones kept are those a full sort would give', () => {
+    const many = Array.from({ length: 5000 }, (_, index) => ({ index, cost: (index * 7919) % 1009 }));
+
+    expect(cheapestOf(many, 60)).toEqual([...many].sort((a, b) => a.cost - b.cost).slice(0, 60));
   });
 });

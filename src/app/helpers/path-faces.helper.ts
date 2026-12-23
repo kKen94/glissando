@@ -42,36 +42,57 @@ export const crowding = (request: PathRequest, list: ShownFaces, stop: number, f
 };
 
 /**
- * The songs to try at a stop, by turns at an end where several faces were picked: the cheapest of each face, then the
- * second cheapest of each, and so on, so a face few songs have is not left out by one that many have. The faces nobody
- * picked take one turn together.
+ * The cheapest songs, without putting all of them in order: thousands are asked about at every stop, and few are kept.
  *
- * @param candidates The songs, the cheapest first.
- * @param shared The faces that share the end, if any.
+ * @param songs The songs, in any order.
+ * @param limit How many to keep.
+ * @returns The songs kept, the cheapest first; of two that cost the same, the one that came first.
+ */
+export const cheapestOf = <T extends Pick<StopCandidate, 'cost'>>(songs: readonly T[], limit: number): T[] => {
+  if (songs.length <= limit) {
+    return [...songs].sort((a, b) => a.cost - b.cost);
+  }
+  const kept: T[] = [];
+  for (const song of songs) {
+    const dearest = kept.at(-1);
+    if (kept.length < limit || (dearest !== undefined && song.cost < dearest.cost)) {
+      const dearer = kept.findIndex(other => other.cost > song.cost);
+      kept.splice(dearer === -1 ? kept.length : dearer, 0, song);
+      kept.length = Math.min(kept.length, limit);
+    }
+  }
+  return kept;
+};
+
+/**
+ * The songs to try at an end where several faces were picked, by turns: the cheapest of each face, then the second
+ * cheapest of each, and so on, so a face few songs have is not left out by one that many have. The faces nobody picked
+ * take one turn together.
+ *
+ * @param songs The songs, in any order.
+ * @param shared The faces that share the end.
  * @param limit How many to keep.
  * @returns The songs kept, the cheapest first.
  */
-export const byTurns = (
-  candidates: readonly StopCandidate[],
-  shared: SharedFaces | undefined,
+export const byTurns = <T extends Pick<StopCandidate, 'cost' | 'face'>>(
+  songs: readonly T[],
+  shared: SharedFaces,
   limit: number,
-): StopCandidate[] => {
-  if (shared === undefined) {
-    return candidates.slice(0, limit);
+): T[] => {
+  const faces = new Map<number, T[]>();
+  for (const song of songs) {
+    const face = shared.levels[song.face] === 0 ? -1 : song.face;
+    const own = faces.get(face);
+    if (own === undefined) {
+      faces.set(face, [song]);
+    } else {
+      own.push(song);
+    }
   }
-  const taken = new Map<number, number>();
-  return (
-    candidates
-      .map(candidate => {
-        const face = shared.levels[candidate.face] === 0 ? -1 : candidate.face;
-        const turn = taken.get(face) ?? 0;
-        taken.set(face, turn + 1);
-        return { candidate, turn };
-      })
-      // Within a turn the order stays: the cheapest first.
-      .sort((a, b) => a.turn - b.turn)
-      .slice(0, limit)
-      .map(({ candidate }) => candidate)
-      .sort((a, b) => a.cost - b.cost)
-  );
+  return [...faces.values()]
+    .flatMap(own => cheapestOf(own, limit).map((song, turn) => ({ song, turn })))
+    .sort((a, b) => a.turn - b.turn || a.song.cost - b.song.cost)
+    .slice(0, limit)
+    .map(({ song }) => song)
+    .sort((a, b) => a.cost - b.cost);
 };
