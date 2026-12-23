@@ -60,7 +60,14 @@ jobs:
         with:
           name: dist
           path: dist/glissando/browser
-      - run: npx playwright install --with-deps
+      # The installation of the browsers takes a minute, and sometimes stops for good: then it is tried once more.
+      - id: browsers
+        run: npx playwright install --with-deps
+        timeout-minutes: 4
+        continue-on-error: true
+      - if: steps.browsers.outcome != 'success'
+        run: npx playwright install --with-deps
+        timeout-minutes: 6
       - run: npm run e2e
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -116,7 +123,7 @@ jobs:
     name: Smoke tests on the published page
     needs: deploy
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -126,7 +133,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
+      # Tried once more when it stops, as in the job of the end-to-end tests.
+      - id: browsers
+        run: npx playwright install --with-deps chromium webkit
+        timeout-minutes: 4
+        continue-on-error: true
+      - if: steps.browsers.outcome != 'success'
+        run: npx playwright install --with-deps chromium webkit
+        timeout-minutes: 6
       - run: npm run smoke -- --project=chromium --project=iphone
         env:
           BASE_URL: ${{ needs.deploy.outputs.page_url }}
