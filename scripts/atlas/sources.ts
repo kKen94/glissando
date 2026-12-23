@@ -40,7 +40,9 @@ export const LB_GAP = 1100;
 const RECCO_GAP = 1000;
 const LRCLIB_GAP = 750;
 /** MusicBrainz asks for one request a second at most. */
-const MB_GAP = 1100;
+export const MB_GAP = 1100;
+/** A pause between a query of Wikidata and the next is polite. */
+export const WIKIDATA_GAP = 2000;
 /** How many of an artist's closest artists the cache keeps, before the merge keeps those in the atlas. */
 const SIMILAR_KEPT = 100;
 const ARTISTS_PER_CALL = 10;

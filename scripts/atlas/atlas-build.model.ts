@@ -55,8 +55,9 @@ export interface KnownArtist {
 }
 
 /**
- * An answer of Wikidata's query service: one row for each artist, with its MusicBrainz id and its sitelinks, or one
- * for each genre of an artist, with the genre's English name.
+ * An answer of Wikidata's query service: one row for each artist, with its MusicBrainz id and its sitelinks; or one
+ * for each genre of an artist, with the genre's English name; or one for each song of an artist, with its item, its
+ * titles in some languages, separated by tabs, its sitelinks and the year it first came out.
  */
 export interface WikidataAnswer {
   readonly results?: {
@@ -64,8 +65,45 @@ export interface WikidataAnswer {
       readonly mbid?: { readonly value?: string };
       readonly n?: { readonly value?: string };
       readonly label?: { readonly value?: string };
+      readonly song?: { readonly value?: string };
+      readonly titles?: { readonly value?: string };
+      readonly year?: { readonly value?: string };
     }[];
   };
+}
+
+/** A song of a famous artist that has an article on some Wikipedia. */
+export interface KnownSong {
+  /** Its item of Wikidata, such as Q187745. */
+  readonly id: string;
+  /** Its titles, one for each way some language writes it. */
+  readonly titles: readonly string[];
+  /** On how many Wikipedias it has an article. */
+  readonly articles: number;
+  /** The year it first came out; null when Wikidata does not say. */
+  readonly year: number | null;
+}
+
+/** What MusicBrainz knows of a song of an artist: its recording on the most releases, with the codes of them all. */
+export interface SongRecording {
+  readonly mbid: string;
+  readonly title: string;
+  /** The artists as MusicBrainz credits them, such as "Max Pezzali & Nek". */
+  readonly artist: string;
+  /** The MusicBrainz id of the first artist credited. */
+  readonly artistMbid: string;
+  readonly lengthMs: number | null;
+  /** On how many official releases the song is, in any of its plain recordings. */
+  readonly releases: number;
+  readonly isrcs: readonly string[];
+  /** The year of the first release of any of them; null when unknown. */
+  readonly year: number | null;
+}
+
+/** The recording of a known song, with the earlier of the years the two sources give. */
+export interface KnownRecording extends SongRecording {
+  /** The titles of the song. */
+  readonly titles: readonly string[];
 }
 
 /** A famous artist the atlas starts from, with the families and genres of its tags. */
@@ -75,12 +113,6 @@ export interface SeedArtist {
   readonly italian: boolean;
   readonly families: readonly FamilyId[];
   readonly styles: readonly string[];
-}
-
-/** A popularity window of a radio, as percentiles. */
-export interface PopularityWindow {
-  readonly from: number;
-  readonly to: number;
 }
 
 /** What LRCLIB had for a song: its words, saved in a file of the cache; no words; or nothing found. */
@@ -101,11 +133,26 @@ export interface Rating {
 /** One recording of a MusicBrainz search, with the date of its first release: YYYY, YYYY-MM or YYYY-MM-DD. */
 export interface MusicBrainzRecording {
   readonly id?: string;
+  readonly title?: string;
+  /** What tells it from the others with its title, such as "live, 1986-07-12: Wembley Stadium". */
+  readonly disambiguation?: string;
+  /** In milliseconds. */
+  readonly length?: number | null;
+  readonly 'artist-credit'?: readonly {
+    readonly name?: string;
+    /** What stands between this artist and the next, such as " & ". */
+    readonly joinphrase?: string;
+    readonly artist?: { readonly id?: string };
+  }[];
   readonly 'first-release-date'?: string;
+  readonly isrcs?: readonly string[];
+  readonly releases?: readonly unknown[];
 }
 
 /** A MusicBrainz search of recordings. */
 export interface MusicBrainzRecordingSearch {
+  /** How many recordings match, of which the answer holds the first. */
+  readonly count?: number;
   readonly recordings?: readonly MusicBrainzRecording[];
 }
 
@@ -115,7 +162,17 @@ export interface TopRecordingRow {
   readonly total_listen_count?: number;
 }
 
-/** Everything the merge reads from the cache. */
+/** The songs of the atlas the page uses now, by the id the script gives each: what its phases know of them. */
+export interface KeptSongs {
+  readonly candidates: readonly Candidate[];
+  readonly metadata: Readonly<Record<string, OpenRecording>>;
+  readonly sound: Readonly<Record<string, SoundFeatures>>;
+  readonly lyrics: Readonly<Record<string, LyricsState>>;
+  /** What a reader said of each; no levels for a song nobody read. */
+  readonly ratings: Readonly<Record<string, Rating>>;
+}
+
+/** Everything the merge reads from the cache and from the atlas the page uses now. */
 export interface MergeInput {
   readonly chosen: readonly Chosen[];
   readonly sound: Readonly<Record<string, SoundFeatures>>;

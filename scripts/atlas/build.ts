@@ -1,13 +1,13 @@
 /**
- * Builds the atlas the page downloads: songs chosen from the open radios of ListenBrainz, with their sound from
+ * Builds the atlas the page downloads: songs chosen from Wikidata and the open radios of ListenBrainz, with their sound from
  * ReccoBeats and what their words say, read from LRCLIB by readers who keep only the ten levels, never the words.
  *
  * Usage: `npm run atlas -- <phase>`, with ATLAS_CACHE naming a folder outside the repository for the answers.
  * - `artists`: the famous artists the atlas starts from, the most linked in Wikidata, Italian first, each with the
  *   genres of its tags on MusicBrainz. Without this phase the atlas comes from the radios of the genres alone.
- * - `fetch`: the candidates, from the radios of the genres and the hits of the famous artists, their details and the choice,
- *   then the sound, the words and the neighbours side by side.
- *   It can stop and start again: what it learned stays in the cache.
+ * - `fetch`: the songs of the atlas the page uses now, which a new build never loses, and the candidates, from the radios
+ *   of the genres and the best known songs of the famous artists; then the sound and the words of the new ones and the
+ *   neighbours, side by side. It can stop and start again: what it learned stays in the cache.
  * - `years`: for each chosen recording, the year of the first release MusicBrainz knows of it.
  * - `batches`: the chosen songs with a sound and words that no reader has rated yet, in groups of 50, for the readers
  *   of the words.
@@ -21,7 +21,8 @@ import type { SoundFeatures } from '@models';
 
 import { fetchArtistCandidates, fetchArtists } from './artists';
 import type { Candidate, Chosen, LyricsState, MergeInput, Rating, SeedArtist } from './atlas-build.model';
-import { CACHE, readCache, say, writeCache, writeText } from './net';
+import { keptSongs } from './kept';
+import { CACHE, readAtlas, readCache, say, writeCache, writeText } from './net';
 import { assemble, choose, toRead } from './pick';
 import { fetchCandidates, fetchLyrics, fetchMetadata, fetchNeighbours, fetchSound, fetchYears } from './sources';
 
@@ -55,32 +56,39 @@ export const findArtists = async (): Promise<void> => {
   say(`${artists.length} artists, ${artists.filter(artist => artist.italian).length} of them Italian`);
 };
 
-/** Phase `fetch`: the candidates, the choice, then the sound, the words and the neighbours of the chosen songs. */
-const fetchAll = async (): Promise<void> => {
+/**
+ * Phase `fetch`: the songs of the atlas the page uses now and the candidates, the choice, then the sound and the words
+ * of the new songs, and the neighbours of every artist.
+ */
+export const fetchAll = async (): Promise<void> => {
+  const kept = keptSongs(readAtlas());
   const fromGenres = await fetchCandidates();
   const fromArtists = await fetchArtistCandidates(readCache<SeedArtist[]>('artists.json', []));
-  const candidates: Candidate[] = [...fromGenres, ...fromArtists];
-  writeCache('candidates.json', candidates);
-  say(`${candidates.length} candidates, ${fromArtists.length} of them famous artists' songs`);
-  const metadata = await fetchMetadata(candidates.map(candidate => candidate.mbid));
-  const chosen = choose(candidates, metadata);
+  const found: Candidate[] = [...fromGenres, ...fromArtists];
+  writeCache('candidates.json', found);
+  say(`${found.length} candidates, ${fromArtists.length} of them famous artists' songs`);
+  const metadata = await fetchMetadata(found.map(candidate => candidate.mbid));
+  // The songs of the atlas come first: a candidate that is one of them adds only its genres and its codes.
+  const chosen = choose([...kept.candidates, ...found], { ...metadata, ...kept.metadata });
   writeCache('chosen.json', chosen);
-  say(`${chosen.length} chosen, ${chosen.filter(song => song.italian).length} Italian`);
+  const fresh = chosen.filter(song => !(song.mbid in kept.sound));
+  say(`${chosen.length} chosen, ${chosen.filter(song => song.italian).length} Italian, ${fresh.length} of them new`);
   const [sound, lyrics, near] = await Promise.all([
-    fetchSound(chosen),
-    fetchLyrics(chosen),
+    fetchSound(fresh),
+    fetchLyrics(fresh),
     fetchNeighbours([...new Set(chosen.map(song => song.artistMbid))]),
   ]);
   const states = Object.values(lyrics);
   say(
-    `sound ${Object.keys(sound).length}/${chosen.length}; words ${states.filter(state => state === 'text').length}, ` +
+    `sound ${Object.keys(sound).length}/${fresh.length}; words ${states.filter(state => state === 'text').length}, ` +
       `instrumental ${states.filter(state => state === 'instrumental').length}; neighbours ${Object.keys(near).length}`,
   );
 };
 
 /** Phase `years`: the year of the first release MusicBrainz knows of each chosen recording. */
 export const findYears = async (): Promise<void> => {
-  const chosen = required<Chosen[]>('chosen.json');
+  const kept = keptSongs(readAtlas());
+  const chosen = required<Chosen[]>('chosen.json').filter(song => !(song.mbid in kept.sound));
   const years = await fetchYears(chosen);
   const asked = chosen.filter(song => song.mbid in years).length;
   const dated = chosen.filter(song => typeof years[song.mbid] === 'number').length;
@@ -112,14 +120,15 @@ export const writeBatches = (): void => {
 
 /** Phase `merge`: the atlas and the constant that names it. */
 export const merge = (): void => {
-  const sound = required<Record<string, SoundFeatures | null>>('sound.json');
+  const kept = keptSongs(readAtlas());
+  const sound = { ...required<Record<string, SoundFeatures | null>>('sound.json'), ...kept.sound };
   const input: MergeInput = {
     chosen: required<Chosen[]>('chosen.json'),
     sound: Object.fromEntries(
       Object.entries(sound).filter((entry): entry is [string, SoundFeatures] => entry[1] !== null),
     ),
-    lyrics: required<Record<string, LyricsState>>('lyrics.json'),
-    ratings: required<Record<string, Rating>>('ratings.json'),
+    lyrics: { ...required<Record<string, LyricsState>>('lyrics.json'), ...kept.lyrics },
+    ratings: { ...kept.ratings, ...required<Record<string, Rating>>('ratings.json') },
     neighbours: required<Record<string, string[]>>('similar.json'),
     years: required<Record<string, number | null>>('years.json'),
   };

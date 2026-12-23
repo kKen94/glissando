@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AtlasFile, SoundFeatures } from '@models';
 
 import type { Chosen, Rating } from '../../../scripts/atlas/atlas-build.model';
-import { findArtists, findYears, merge, writeBatches } from '../../../scripts/atlas/build';
+import { fetchAll, findArtists, findYears, merge, writeBatches } from '../../../scripts/atlas/build';
 
 /** The network and the cache of the script, in memory: each test fills the cache, and reads what is written. */
 const net = vi.hoisted(() => {
@@ -13,6 +13,7 @@ const net = vi.hoisted(() => {
     files,
     CACHE: '/cache',
     getJson: vi.fn<(url: string, gapMs: number) => Promise<unknown>>(),
+    readAtlas: vi.fn<() => AtlasFile>(),
     readCache: <T>(name: string, fallback: T): T =>
       files.has(name) ? (structuredClone(files.get(name)) as T) : fallback,
     writeCache: (name: string, value: unknown): void => {
@@ -64,9 +65,31 @@ const fillCache = (): void => {
   net.files.set('years.json', { m1: 1974 });
 };
 
+/** The atlas the page uses now: these songs by 883, each with a sound and a reading. */
+const published = (titles: readonly string[] = []): AtlasFile => ({
+  version: 'v1',
+  built: '2026-12-15',
+  credits: '',
+  artists: [{ n: '883', id: 'a-883', near: [] }],
+  songs: titles.map(t => ({
+    t,
+    a: 0,
+    y: 1995,
+    l: 'it',
+    f: ['pop'],
+    s: [],
+    snd: [20, 30, 40, 50, 0, 5, 1],
+    m: '0040000000',
+    c: 2,
+    i: '',
+  })),
+});
+
 beforeEach(() => {
   net.files.clear();
   net.getJson.mockReset();
+  net.writeText.mockReset();
+  net.readAtlas.mockReset().mockReturnValue(published());
 });
 
 describe('Given the merge of the atlas', () => {
@@ -107,6 +130,71 @@ describe('Given the merge of the atlas', () => {
       ['Song m1', 1974, RATED.v],
       ['Song m2', 1986, ''],
     ]);
+  });
+});
+
+describe('Given an atlas the page already uses', () => {
+  const kept = 'kept:a-883:glianni';
+
+  it('Then a new build starts from its songs, and asks for the sound and the words of the others only', async () => {
+    expect.assertions(3);
+    net.readAtlas.mockReturnValue(published(['Gli anni']));
+    // One radio proposes the same song, by the same artist, and another song.
+    const details = (title: string): unknown => ({
+      artist: { name: '883', artists: [{ artist_mbid: 'a-883', name: '883', area: 'Italy' }] },
+      recording: { name: title, length: 240_000, isrcs: [`IT-${title}`] },
+    });
+    net.getJson.mockImplementation(url =>
+      Promise.resolve(
+        url.includes('/lb-radio/tags')
+          ? [{ recording_mbid: 'r1' }, { recording_mbid: 'r2' }]
+          : url.includes('/metadata/recording/')
+            ? { r1: details('Gli anni'), r2: details('Come mai') }
+            : null,
+      ),
+    );
+
+    await fetchAll();
+
+    expect((net.files.get('chosen.json') as Chosen[]).map(({ mbid, isrcs }) => [mbid, isrcs]).sort()).toEqual([
+      [kept, ['IT-Gli anni']],
+      ['r2', ['IT-Come mai']],
+    ]);
+    const asked = net.getJson.mock.calls.map(([url]) => decodeURIComponent(url));
+    expect(asked.filter(url => url.includes('reccobeats') && url.includes('Gli anni'))).toEqual([]);
+    expect(asked.filter(url => url.includes('lrclib') && !url.includes('Come mai'))).toEqual([]);
+  });
+
+  it('Then the merge keeps its songs with their sound and reading, unless a reader said something new', () => {
+    fillCache();
+    net.readAtlas.mockReturnValue(published(['Gli anni', 'Come mai']));
+    net.files.set('chosen.json', [
+      { ...chosen(kept, 'a-883'), year: 1995 },
+      { ...chosen('kept:a-883:comemai', 'a-883'), year: 1993 },
+      chosen('m1', 'a1'),
+    ]);
+    net.files.set('ratings.json', { [kept]: RATED });
+
+    merge();
+    const atlas = JSON.parse(net.writeText.mock.calls[0]?.[1] ?? '') as AtlasFile;
+
+    expect(atlas.songs.map(row => [row.t, row.m, row.y, row.snd[0]])).toEqual([
+      [`Song ${kept}`, RATED.v, 1995, 20],
+      ['Song kept:a-883:comemai', '0040000000', 1993, 20],
+      ['Song m1', '', 1974, 20],
+    ]);
+  });
+
+  it('Then the years are asked for the new songs only', async () => {
+    expect.assertions(1);
+    fillCache();
+    net.readAtlas.mockReturnValue(published(['Gli anni']));
+    net.files.set('chosen.json', [chosen(kept, 'a-883'), chosen('m9')]);
+    net.getJson.mockResolvedValue({ recordings: [] });
+
+    await findYears();
+
+    expect(net.getJson.mock.calls.map(([url]) => decodeURIComponent(url)).join()).not.toContain('kept');
   });
 });
 

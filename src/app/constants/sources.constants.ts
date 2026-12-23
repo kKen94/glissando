@@ -36,6 +36,18 @@ export const WIKIDATA_ARTISTS = {
   italy: ['Q38', 'Q172579'],
 } as const;
 
+/**
+ * How the best known songs of those artists are found: the items of Wikidata that are songs, singles, musical works or
+ * tracks with vocals and have an article on some Wikipedia; then their recordings, by title, on MusicBrainz.
+ */
+export const WIKIDATA_SONGS = {
+  kinds: ['Q7366', 'Q134556', 'Q2188189', 'Q105543609', 'Q55850593'],
+  /** How many artists one query names: the query goes in the address, which Wikidata keeps short. */
+  artistsPerQuery: 40,
+  /** How many songs one search of MusicBrainz names: it gives 100 recordings at most. */
+  songsPerSearch: 12,
+} as const;
+
 /** MusicBrainz's API, to find an artist's id from a typed name. */
 export const MUSICBRAINZ_API_URL = 'https://musicbrainz.org/ws/2';
 

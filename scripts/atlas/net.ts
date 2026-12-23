@@ -7,6 +7,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import { ATLAS_URL } from '@constants';
+import type { AtlasFile } from '@models';
+
 /** A generic client name: no project, no person. */
 const USER_AGENT = 'music-mood-atlas/1.0';
 const TIMEOUT_MS = 20_000;
@@ -87,6 +90,10 @@ export const listenBrainzToken = (): string | null => {
   const fromFile = existsSync(path) ? readFileSync(path, 'utf8').trim() : '';
   return fromFile === '' ? null : fromFile;
 };
+
+/** The atlas the page uses now, from the repository. */
+export const readAtlas = (): AtlasFile =>
+  JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'public', ATLAS_URL), 'utf8')) as AtlasFile;
 
 /** A file of the cache as JSON, or the fallback when it is not there yet. */
 export const readCache = <T>(name: string, fallback: T): T => {

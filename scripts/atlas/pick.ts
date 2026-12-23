@@ -13,7 +13,6 @@ import {
 } from '@constants';
 import { comparableTitle, isAlternate, isSongLength, isSpecialTitle, recordingOf } from '@helpers';
 import type {
-  ArtistRadioRow,
   AtlasFile,
   AtlasFileArtist,
   AtlasFileSong,
@@ -29,11 +28,16 @@ import type {
   Candidate,
   Chosen,
   KnownArtist,
+  KnownRecording,
+  KnownSong,
   LyricsState,
   MergeInput,
   MusicBrainzRecording,
   Rating,
   SeedArtist,
+  SongRecording,
+  TopRecordingRow,
+  WikidataAnswer,
 } from './atlas-build.model';
 
 const CREDITS =
@@ -176,12 +180,12 @@ export const seedArtists = (
 };
 
 /**
- * The recordings an artist's radios gave, each once, the most listened first.
+ * The recordings of an artist, each once, the most listened first.
  *
- * @param rows What the radios gave, in every popularity window.
+ * @param rows What ListenBrainz's popularity gave.
  * @returns The ids of the recordings.
  */
-export const mostListened = (rows: readonly ArtistRadioRow[]): string[] => {
+export const mostListened = (rows: readonly TopRecordingRow[]): string[] => {
   const listens = new Map<string, number>();
   for (const row of rows) {
     if (row.recording_mbid !== undefined) {
@@ -198,14 +202,16 @@ export const mostListened = (rows: readonly ArtistRadioRow[]): string[] => {
  * @param ranked The ids of the artist's recordings, the most listened first.
  * @param metadata The details of the recordings, by id.
  * @param count How many songs to keep.
+ * @param known The songs of the artist already kept, whose titles are not taken again.
  * @returns The ids of the songs kept.
  */
 export const hitsOf = (
   ranked: readonly string[],
   metadata: Readonly<Record<string, OpenRecording>>,
   count: number,
+  known: readonly KnownRecording[] = [],
 ): string[] => {
-  const titles = new Set<string>();
+  const titles = new Set(known.flatMap(song => song.titles.map(comparableTitle)));
   const hits: string[] = [];
   for (const mbid of ranked) {
     const recording = metadata[mbid];
@@ -221,7 +227,144 @@ export const hitsOf = (
       hits.push(mbid);
     }
   }
-  return hits.slice(0, count);
+  return hits.slice(0, Math.max(0, count));
+};
+
+/**
+ * The year of a date of MusicBrainz.
+ *
+ * @param date A date as YYYY, YYYY-MM or YYYY-MM-DD, such as '1974-10-11'.
+ * @returns The year, such as 1974; null for no date, or one written another way.
+ */
+export const yearOf = (date: string | undefined): number | null => {
+  const year = /^(\d{4})(?:-\d{2}){0,2}$/.exec(date ?? '')?.[1];
+  return year === undefined ? null : Number(year);
+};
+
+/**
+ * The earlier of two years of a song, either of which may be unknown. Each is the year of a release that holds the song,
+ * so the song is at least as old as the earlier: a remaster or a reissue only ever makes a year later.
+ *
+ * @param first A year, such as the first release MusicBrainz knows of the recording.
+ * @param second Another year, such as that of the release ListenBrainz names.
+ * @returns The earlier year, such as 1962 for 2020 and 1962; null when neither is known.
+ */
+const earlierYear = (first: number | null | undefined, second: number | null | undefined): number | null => {
+  const known = [first, second].filter((year): year is number => typeof year === 'number');
+  return known.length === 0 ? null : Math.min(...known);
+};
+
+/**
+ * The titles of a song, one for each way some language writes it. A single named by its two sides, such as
+ * "Albachiara/Fegato, fegato spappolato", also has the title of each.
+ */
+const titlesOf = (labels: readonly string[]): string[] => {
+  const titles = new Map<string, string>();
+  for (const label of labels) {
+    const sides = label.split('/').map(side => side.trim());
+    const twoSided = sides.length === 2 && sides.every(side => /\p{L}{2}/u.test(side));
+    for (const title of [label.trim(), ...(twoSided ? sides : [])]) {
+      if (title !== '' && !isAlternate(title) && !titles.has(comparableTitle(title))) {
+        titles.set(comparableTitle(title), title);
+      }
+    }
+  }
+  return [...titles.values()];
+};
+
+/**
+ * The songs of each artist asked, from an answer of Wikidata, those with the most articles first.
+ *
+ * @param mbids The MusicBrainz ids of the artists asked.
+ * @param answer The answer.
+ * @returns The songs of each artist; none for an artist with no song that has an article.
+ * @throws {Error} When the answer holds no list: an empty one would be kept as if the artists had no songs.
+ */
+export const songsOfAnswer = (mbids: readonly string[], answer: WikidataAnswer | null): Record<string, KnownSong[]> => {
+  const rows = answer?.results?.bindings;
+  if (!Array.isArray(rows)) {
+    throw new Error('the answer has no list of songs');
+  }
+  const songs: Record<string, KnownSong[]> = Object.fromEntries(mbids.map(mbid => [mbid, []]));
+  for (const row of (answer as WikidataAnswer).results?.bindings ?? []) {
+    const id = row.song?.value?.split('/').at(-1);
+    const titles = titlesOf((row.titles?.value ?? '').split('\t'));
+    if (id !== undefined && titles.length > 0) {
+      const year = row.year?.value === undefined ? null : Number(row.year.value);
+      songs[row.mbid?.value ?? '']?.push({ id, titles, articles: Number(row.n?.value ?? 0), year });
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(songs).map(([mbid, own]) => [mbid, own.sort((a, b) => b.articles - a.articles)]),
+  );
+};
+
+/**
+ * What MusicBrainz knows of each song asked: its plain recordings, without live and other versions or odd lengths.
+ *
+ * @param songs The songs asked, of one artist.
+ * @param recordings The recordings of the artist the search found.
+ * @returns For each song its recording on the most releases, or null when no recording has one of its titles.
+ */
+export const recordingsOfSongs = (
+  songs: readonly KnownSong[],
+  recordings: readonly MusicBrainzRecording[],
+): (SongRecording | null)[] => {
+  const plain = recordings.filter(
+    ({ title, disambiguation, length }) =>
+      !isAlternate(title ?? '') && !isAlternate(`(${disambiguation ?? ''})`) && isSongLength(length ?? null),
+  );
+  const releasesOf = (recording: MusicBrainzRecording): number => recording.releases?.length ?? 0;
+  return songs.map(song => {
+    const titles = new Set(song.titles.map(comparableTitle));
+    const own = plain
+      .filter(recording => titles.has(comparableTitle(recording.title ?? '')))
+      .sort((a, b) => releasesOf(b) - releasesOf(a));
+    const [best] = own;
+    const credits = best?.['artist-credit'] ?? [];
+    return best?.id === undefined
+      ? null
+      : {
+          mbid: best.id,
+          title: best.title ?? '',
+          artist: credits.map(({ name, joinphrase }) => `${name ?? ''}${joinphrase ?? ''}`).join(''),
+          artistMbid: credits[0]?.artist?.id ?? '',
+          lengthMs: best.length ?? null,
+          releases: own.reduce((sum, recording) => sum + releasesOf(recording), 0),
+          isrcs: [...new Set(own.flatMap(recording => recording.isrcs ?? []))],
+          year: own.map(recording => yearOf(recording['first-release-date'])).reduce(earlierYear, null),
+        };
+  });
+};
+
+/**
+ * The best known songs of an artist: those with the most articles on Wikipedia, then those on the most releases. A song
+ * MusicBrainz does not know is left out, and so is one with the recording of a song already taken.
+ *
+ * @param songs The artist's songs with an article.
+ * @param recordingOf What MusicBrainz knows of a song: null, or undefined when it was not asked.
+ * @param count How many songs to keep.
+ * @returns The songs kept, each with its recording and the earlier of the years the two sources give.
+ */
+export const bestKnown = (
+  songs: readonly KnownSong[],
+  recordingOf: (song: KnownSong) => SongRecording | null | undefined,
+  count: number,
+): KnownRecording[] => {
+  const taken = new Set<string>();
+  return songs
+    .flatMap(song => {
+      const recording = recordingOf(song);
+      return recording === null || recording === undefined ? [] : [{ song, recording }];
+    })
+    .sort((a, b) => b.song.articles - a.song.articles || b.recording.releases - a.recording.releases)
+    .filter(({ recording: { mbid } }) => !taken.has(mbid) && taken.add(mbid))
+    .slice(0, count)
+    .map(({ song, recording }) => ({
+      ...recording,
+      titles: song.titles,
+      year: earlierYear(song.year, recording.year),
+    }));
 };
 
 /**
@@ -236,17 +379,6 @@ export const hitsOf = (
 export const atlasRecordingOf = (mbid: string, metadata: RecordingMetadata): OpenRecording | null => {
   const recording = recordingOf(mbid, metadata);
   return recording === null ? null : { ...recording, year: metadata.release?.year ?? null };
-};
-
-/**
- * The year of a date of MusicBrainz.
- *
- * @param date A date as YYYY, YYYY-MM or YYYY-MM-DD, such as '1974-10-11'.
- * @returns The year, such as 1974; null for no date, or one written another way.
- */
-export const yearOf = (date: string | undefined): number | null => {
-  const year = /^(\d{4})(?:-\d{2}){0,2}$/.exec(date ?? '')?.[1];
-  return year === undefined ? null : Number(year);
 };
 
 /**
@@ -299,19 +431,6 @@ const soundRow = (sound: SoundFeatures): number[] => [
   ].map(value => Math.round(value * 100)),
   sound.mode,
 ];
-
-/**
- * The earlier of two years of a song, either of which may be unknown. Each is the year of a release that holds the song,
- * so the song is at least as old as the earlier: a remaster or a reissue only ever makes a year later.
- *
- * @param first A year, such as the first release MusicBrainz knows of the recording.
- * @param second Another year, such as that of the release ListenBrainz names.
- * @returns The earlier year, such as 1962 for 2020 and 1962; null when neither is known.
- */
-const earlierYear = (first: number | null | undefined, second: number | null | undefined): number | null => {
-  const known = [first, second].filter((year): year is number => typeof year === 'number');
-  return known.length === 0 ? null : Math.min(...known);
-};
 
 /**
  * The atlas: every chosen song that has a sound, with its artists and, for each artist, the artists of the atlas that
