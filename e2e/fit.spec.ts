@@ -6,16 +6,49 @@ import { CLIENT_ID } from './spotify';
 /** The narrowest phone the page is made for, a small Android phone. */
 const NARROW_PHONE = { width: 360, height: 740 };
 
+/** A computer's window, where two links fit on one row. */
+const COMPUTER = { width: 1280, height: 800 };
+
+/** The least space between two links on the same row, in pixels: with less, two links read as one. */
+const LINKS_GAP = 8;
+
 /** Where the page keeps the language picked, as the language service writes it. */
 const LANGUAGE_KEY = 'glissando.language';
+
+/** Opens the page in a language, as if the person had picked it on an earlier visit. */
+const pickLanguage = async (page: Page, language: string): Promise<void> => {
+  await page.addInitScript(({ key, code }) => localStorage.setItem(key, code), { key: LANGUAGE_KEY, code: language });
+};
 
 /** How many pixels wider than the screen the page is: above 0 it scrolls sideways. */
 const sidewaysOverflow = async (page: Page): Promise<number> =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-/** Measures each screen it is told about, and expects every one of them to fit. */
+/** The underlined links that touch the next one on the same row, each pair by its texts. */
+const touchingLinks = async (page: Page): Promise<string[]> =>
+  page.evaluate(gap => {
+    // A link in a text may go on to the next line: each of its lines is a box of its own.
+    const boxes = [...document.querySelectorAll<HTMLElement>('a, button')]
+      .filter(link => link.checkVisibility() && getComputedStyle(link).textDecorationLine === 'underline')
+      .flatMap(link => [...link.getClientRects()].map(box => ({ link, box })));
+    return boxes.flatMap(({ link, box }) =>
+      boxes
+        .filter(
+          next =>
+            next.link !== link &&
+            next.box.left >= box.left &&
+            next.box.left - box.right < gap &&
+            next.box.top < box.bottom &&
+            box.top < next.box.bottom,
+        )
+        .map(next => `${link.textContent.trim()} | ${next.link.textContent.trim()}`),
+    );
+  }, LINKS_GAP);
+
+/** Measures each screen it is told about, and expects every one of them to fit, with its links apart. */
 const fitMeter = (page: Page): { measure: (screen: string) => Promise<void>; expectAllFit: () => void } => {
   const overflow: Record<string, number> = {};
+  const touching: string[] = [];
   return {
     measure: async screen => {
       // The screen is drawn once its title is, and laid out by the next frame.
@@ -24,9 +57,11 @@ const fitMeter = (page: Page): { measure: (screen: string) => Promise<void>; exp
         async () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
       );
       overflow[screen] = await sidewaysOverflow(page);
+      touching.push(...(await touchingLinks(page)).map(links => `${screen}: ${links}`));
     },
     expectAllFit: () => {
       expect(overflow).toEqual(Object.fromEntries(Object.keys(overflow).map(screen => [screen, 0])));
+      expect(touching).toEqual([]);
     },
   };
 };
@@ -40,12 +75,7 @@ test.skip(
 
 for (const language of ['it', 'en', 'de', 'es', 'fr']) {
   test.describe(`Given the page in ${language} on a narrow phone`, () => {
-    test.beforeEach(async ({ page }) => {
-      await page.addInitScript(({ key, code }) => localStorage.setItem(key, code), {
-        key: LANGUAGE_KEY,
-        code: language,
-      });
-    });
+    test.beforeEach(async ({ page }) => pickLanguage(page, language));
 
     test('Then no screen of the way with Spotify is wider than the phone', async ({ page, spotify }) => {
       const { measure, expectAllFit } = fitMeter(page);
@@ -120,6 +150,23 @@ for (const language of ['it', 'en', 'de', 'es', 'fr']) {
       await page.getByTestId('copy-list').click();
       await expect(page.getByTestId('toast')).toBeVisible();
       await measure('playlist with a message');
+
+      expectAllFit();
+    });
+  });
+
+  test.describe(`Given the page in ${language} on a computer`, () => {
+    test.use({ viewport: COMPUTER, isMobile: false, hasTouch: false });
+
+    test('Then no link of the settings touches the next one', async ({ page }) => {
+      const { measure, expectAllFit } = fitMeter(page);
+
+      await pickLanguage(page, language);
+      await page.goto('./');
+      await page.getByTestId('start').click();
+      await page.getByTestId('settings').click();
+      await expect(page.getByTestId('report')).toBeVisible();
+      await measure('settings');
 
       expectAllFit();
     });

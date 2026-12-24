@@ -1153,6 +1153,13 @@ input[type='range'] {
   background: var(--card);
 }
 
+// One link under the other: side by side they would touch, as the template leaves no space between them.
+.link-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 // The message at the bottom.
 .toast {
   position: fixed;
