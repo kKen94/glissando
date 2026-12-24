@@ -14,7 +14,7 @@ import {
   transition,
   unaryOf,
 } from '@helpers';
-import type { AtlasSong, FamilyId, PathPreferences, PathRequest, PathTarget } from '@models';
+import type { AtlasSong, FamilyId, GenreChoice, PathPreferences, PathRequest, PathTarget } from '@models';
 
 import { levels, testAtlas, testSong } from '../_atlas';
 
@@ -202,20 +202,18 @@ describe('Given what the person prefers', () => {
     expect(few).toBeCloseTo(-many);
   });
 
-  it('Then a family picked whole is dearer for an artist who has it only by the way, or after two others', () => {
-    const cost = (families: readonly FamilyId[], styles: readonly string[]): number | undefined =>
-      tasteOf(testSong('Song', levels({ joy: 1 }), { families, styles }), { genres: { jazz: 'all' } });
+  it('Then a family picked whole is dearer for an artist whose main one is another, even with a genre of it', () => {
+    const cost = (genres: GenreChoice, families: readonly FamilyId[], styles: readonly string[]): number | undefined =>
+      tasteOf(testSong('Song', levels({ joy: 1 }), { families, styles }), { genres });
 
-    expect(cost(['jazz', 'pop'], [])).toBeCloseTo(0);
-    expect(cost(['hiphop', 'jazz'], ['rap'])).toBeCloseTo(TASTE.sideFamily);
-    expect(cost(['pop', 'jazz'], ['vocalJazz'])).toBeCloseTo(0);
-    expect(cost(['pop', 'rock', 'jazz'], ['vocalJazz'])).toBeCloseTo(TASTE.sideFamily / 3);
-    expect(cost(['pop', 'rock', 'soul', 'blues', 'latin', 'jazz'], ['vocalJazz'])).toBeCloseTo(TASTE.sideFamily);
-    expect(
-      tasteOf(testSong('Song', levels({ joy: 1 }), { families: ['hiphop', 'jazz'], styles: ['rap'] }), {
-        genres: { jazz: 'all', hiphop: 'all' },
-      }),
-    ).toBeCloseTo(0);
+    expect(cost({ classical: 'all' }, ['classical', 'pop'], [])).toBeCloseTo(0);
+    expect(cost({ classical: 'all' }, ['soundtracks', 'classical'], ['film'])).toBeCloseTo(TASTE.sideFamily);
+    // A composer of film scores known for contemporary music too, as Hans Zimmer is.
+    expect(cost({ classical: 'all' }, ['soundtracks', 'classical'], ['contemporary', 'film'])).toBeCloseTo(
+      TASTE.sideFamily,
+    );
+    expect(cost({ classical: 'all', soundtracks: 'all' }, ['soundtracks', 'classical'], ['film'])).toBeCloseTo(0);
+    expect(cost({ classical: ['genres.style.contemporary'] }, ['soundtracks', 'classical'], ['contemporary'])).toBe(0);
   });
 
   it('Then a song of no known family costs nothing for the genres, one of no known genre as much as another genre', () => {

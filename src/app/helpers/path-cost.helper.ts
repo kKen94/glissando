@@ -5,7 +5,6 @@ import {
   PATH,
   POOL_MIN,
   SAD_SONGS,
-  STYLE_FAMILIES,
   STYLE_KEY_PREFIX,
   TASTE,
 } from '@constants';
@@ -42,9 +41,8 @@ import { byTurns, cheapestOf, sharedFaces } from './path-faces.helper';
 
 /**
  * What a song costs for the genres picked: nothing in one of them, when none is picked, or when its genre is not known,
- * as for one found through a typed artist; {@link TASTE.sideFamily} in a family picked whole that its artist has only by
- * the way, neither as the main one nor with an exact genre of it, and a third of it for each family past the second one
- * when it has a genre; {@link TASTE.otherStyle} in the family of a genre picked, but in another genre of it or in none we
+ * as for one found through a typed artist; {@link TASTE.sideFamily} in a family picked whole that is not the main one
+ * of its artist; {@link TASTE.otherStyle} in the family of a genre picked, but in another genre of it or in none we
  * know; {@link TASTE.otherFamily} elsewhere.
  */
 const genreCost = (song: AtlasSong, genres: GenreChoice): number => {
@@ -57,8 +55,7 @@ const genreCost = (song: AtlasSong, genres: GenreChoice): number => {
       return TASTE.otherFamily;
     }
     if (choice === 'all') {
-      const plays = rank === 0 || song.styles.some(style => STYLE_FAMILIES.get(style) === family);
-      return plays ? TASTE.sideFamily * Math.min(1, Math.max(0, rank - 1) / 3) : TASTE.sideFamily;
+      return rank === 0 ? 0 : TASTE.sideFamily;
     }
     return choice.some(style => song.styles.includes(style.slice(STYLE_KEY_PREFIX.length))) ? 0 : TASTE.otherStyle;
   });

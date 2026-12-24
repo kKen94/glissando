@@ -144,8 +144,9 @@ export const MIN_ARTIST_TEXT = 3;
  *
  * A song of another decade, or of another genre of a family, has to be much nearer to its stop to be taken. With an era
  * picked, 99% of a list is of it, and with an exact genre 96%, on the 80 genres with enough songs. With a family picked
- * whole, an artist who has it only by the way, as Kendrick Lamar has jazz, is dearer by up to {@link TASTE.sideFamily}:
- * 99% of a list is by artists who have the family as their main one or with an exact genre of it, against 68% without.
+ * whole, an artist whose main one is another is dearer by {@link TASTE.sideFamily}, even with an exact genre of it:
+ * Hans Zimmer has contemporary music, and three songs in ten of a classical list were from films. Read without knowing
+ * how they were chosen, 92% of the songs are of the family, against 74% when an exact genre of it was enough.
  *
  * An artist typed takes about the two songs in twenty an artist may have. The closer an artist is to those a person plays
  * or typed, the cheaper, by {@link TASTE.close} at most: on 420 lists for people who play a lot, 48% of the songs were by

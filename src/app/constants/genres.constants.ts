@@ -1,4 +1,4 @@
-import type { FamilyId, GenreFamily, GenreStyle } from '@models';
+import type { GenreFamily, GenreStyle } from '@models';
 
 /**
  * The genres a person can pick, in families: a family first, then its exact genres, or all of them. Each genre is its
@@ -157,11 +157,6 @@ export const GENRE_FAMILIES = [
     styles: ['genres.style.film', 'genres.style.videoGames', 'genres.style.musicals', 'genres.style.tvSeries'],
   },
 ] as const satisfies readonly GenreFamily[];
-
-/** The family of each exact genre, by its own name: `grunge` is rock. */
-export const STYLE_FAMILIES: ReadonlyMap<string, FamilyId> = new Map(
-  GENRE_FAMILIES.flatMap(({ id, styles }) => styles.map(style => [style.slice(STYLE_KEY_PREFIX.length), id] as const)),
-);
 
 /**
  * The MusicBrainz tags of each genre, as ListenBrainz's radio by genre knows them: the page asks the radio for songs

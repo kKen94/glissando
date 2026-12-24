@@ -140,10 +140,15 @@ Option 3.
   more too (`PATH.misses`), so where a genre has nothing for a stop, as bachata has nothing tense, a near song of its
   family comes instead of a far one of the genre. With a decade picked, 99% of a list is of it, against 22% when it only
   lowered the cost a little; with an exact genre, 96% on average, against 62% with the first 3,500 songs, and less with
-  one of few songs. With a family picked whole, an artist who has it only by the way is dearer (`TASTE.sideFamily`): 99%
-  of a list is by artists who have the family as their main one or with an exact genre of it, against 68% without. A
-  song found live is less sure, and is cheaper because it is new: with an exact genre about one song in twenty is found
-  live; never more than a fifth, as its face comes from the sound alone.
+  one of few songs. A song found live is less sure, and is cheaper because it is new: with an exact genre about one song
+  in twenty is found live; never more than a fifth, as its face comes from the sound alone.
+- **A family picked whole is of the artists it is the main one of:** any other is dearer (`TASTE.sideFamily`), even with
+  an exact genre of the family. Until 24 December 2026 an exact genre was enough: as Hans Zimmer has contemporary music
+  too, 57% of a classical list was by artists of other families, and more than half of those by composers of films. Now
+  99% of a list is by artists the family is the main one of, against 67%. Read without knowing how each was chosen, 92%
+  of the songs are of the family, against 74%, a gain of 8 to 30 points; the faces are as right, and the songs almost as
+  close to their stops. The price is in the small families: in ten lists of the same trip, 5% of the songs were in one
+  before, against 3%, and in soul 11%, against 4%.
 - **The same choices give other songs** each time: the browser keeps the titles of the last ten playlists, whose songs
   cost more, the recent ones most, and each playlist gives every song its own luck (`PATH.recent`, `PATH.luck`). Five
   times the same trip give at least 99 different songs of 100; in a browser that keeps nothing, about one song in five
