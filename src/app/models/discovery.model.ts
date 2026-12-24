@@ -8,13 +8,13 @@ export type OpenSource = 'ListenBrainz' | 'MusicBrainz' | 'ReccoBeats';
 export interface GenreRadio {
   readonly tags: readonly string[];
   readonly family: FamilyId;
-  /** The genre, as the last part of its key; null for a family picked whole. */
-  readonly style: string | null;
+  /** The genre, as the last part of its key. */
+  readonly style: string;
 }
 
 /**
- * Where to look for new songs: what the person typed and picked, never anything read from Spotify. The genres are left
- * out when the person's listening picked them.
+ * Where to look for new songs: the artists the person typed and the exact genres they picked, never anything read from
+ * Spotify.
  */
 export interface DiscoverySeeds {
   readonly artists: readonly string[];

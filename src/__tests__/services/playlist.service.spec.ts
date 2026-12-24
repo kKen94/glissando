@@ -848,7 +848,7 @@ describe('Given the playlist being made', () => {
       ]);
     });
 
-    it('Then it asks the open services for the typed artists and the genres picked by hand', async () => {
+    it('Then it asks the open services for the typed artists and the exact genres picked by hand', async () => {
       expect.assertions(2);
 
       const { discovery } = fakeSpotify();
@@ -868,18 +868,19 @@ describe('Given the playlist being made', () => {
       expect(discovery.discover).toHaveBeenLastCalledWith({ artists: ['Lucio Dalla'], radios: [] });
     });
 
-    it('Then the families the listening picked start no radio, also once a family was added by hand', async () => {
+    it('Then a family picked whole starts no radio, whether the listening picked it or the person did', async () => {
       expect.assertions(1);
 
       const { discovery } = fakeSpotify();
       const journey = TestBed.inject(JourneyService);
       journey.useFamilies(['pop', 'rock']);
-      journey.toggleFamily('jazz');
+      journey.toggleFamily('metal');
+      journey.toggleStyle('jazz', 'genres.style.bebop');
       await TestBed.inject(PlaylistService).build();
 
       expect(discovery.discover).toHaveBeenLastCalledWith({
         artists: [],
-        radios: [{ tags: ['jazz'], family: 'jazz', style: null }],
+        radios: [{ tags: ['bebop'], family: 'jazz', style: 'bebop' }],
       });
     });
 

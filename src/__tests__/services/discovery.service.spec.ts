@@ -23,7 +23,7 @@ const SEARCH = `${MUSICBRAINZ_API_URL}/artist?`;
 const SOUND = `${RECCOBEATS_API_URL}/audio-features?`;
 
 const SONGWRITERS: GenreRadio = { tags: ["canzone d'autore"], family: 'songwriters', style: 'italianSongwriters' };
-const ROCK: GenreRadio = { tags: ['rock'], family: 'rock', style: null };
+const GRUNGE: GenreRadio = { tags: ['grunge'], family: 'rock', style: 'grunge' };
 
 const details = (title: string, isrcs: string[], change: Partial<RecordingMetadata> = {}): RecordingMetadata => ({
   artist: { name: 'Lucio Dalla', artists: [{ artist_mbid: 'a-dalla', name: 'Lucio Dalla', area: 'Italy' }] },
@@ -297,15 +297,10 @@ describe('Given the search for new songs in the open services', () => {
       expect(song?.styles).toEqual(['italianSongwriters']);
     });
 
-    it('Then a whole family takes no genre, and an answer that is not a list brings nothing', async () => {
-      expect.assertions(2);
+    it('Then an answer that is not a list brings nothing', async () => {
+      expect.assertions(1);
 
-      const family = run({ radios: [ROCK] });
-      (await next(TAG_RADIO)).flush([{ recording_mbid: 'r1' }]);
-      await answerSongs({ r1: details('Albachiara', ['ITB007900003']) }, [sound('ITB007900003')]);
-      expect((await family).songs.map(song => [song.families, song.styles])).toEqual([[['rock'], []]]);
-
-      const odd = run({ radios: [{ tags: ['jazz'], family: 'jazz', style: null }] });
+      const odd = run({ radios: [GRUNGE] });
       (await next(TAG_RADIO)).flush({ message: 'odd' });
       expect((await odd).songs).toEqual([]);
     });
@@ -313,8 +308,8 @@ describe('Given the search for new songs in the open services', () => {
     it('Then six radios at most are asked, and two genres with the same tags share one radio', async () => {
       expect.assertions(1);
 
-      const radios = Array.from({ length: 8 }, (_, index) => ({ ...ROCK, tags: [`tag ${index}`] }));
-      const found = run({ radios: [ROCK, { ...ROCK, family: 'pop' }, ...radios] });
+      const radios = Array.from({ length: 8 }, (_, index) => ({ ...GRUNGE, tags: [`tag ${index}`] }));
+      const found = run({ radios: [GRUNGE, { ...GRUNGE, family: 'pop' }, ...radios] });
       const answered: string[] = [];
       // Two at a time: three rounds answer the six radios, and a fourth finds none left.
       for (let round = 0; round < 4; round += 1) {
@@ -326,7 +321,7 @@ describe('Given the search for new songs in the open services', () => {
       }
       await found;
 
-      expect([answered.length, answered.filter(url => url.includes('tag=rock&')).length]).toEqual([
+      expect([answered.length, answered.filter(url => url.includes('tag=grunge&')).length]).toEqual([
         DISCOVERY.radios,
         1,
       ]);
@@ -337,16 +332,16 @@ describe('Given the search for new songs in the open services', () => {
     it('Then what it brought is kept, and a failure is asked again', async () => {
       expect.assertions(3);
 
-      const first = run({ radios: [ROCK] });
+      const first = run({ radios: [GRUNGE] });
       (await next(TAG_RADIO)).flush('', { status: 500, statusText: 'Server Error' });
       expect((await first).failed).toEqual(['ListenBrainz']);
 
-      const second = run({ radios: [ROCK] });
+      const second = run({ radios: [GRUNGE] });
       (await next(TAG_RADIO)).flush([{ recording_mbid: 'r1' }]);
       await answerSongs({ r1: details('Albachiara', ['ITB007900003']) }, [sound('ITB007900003')]);
       expect((await second).songs).toHaveLength(1);
 
-      const third = await run({ radios: [ROCK] });
+      const third = await run({ radios: [GRUNGE] });
       expect(third.songs).toHaveLength(1);
     });
   });
@@ -355,7 +350,7 @@ describe('Given the search for new songs in the open services', () => {
     it('Then a refusal stops the page asking that service, and anything that needs it, and the playlist names it', async () => {
       expect.assertions(3);
 
-      const first = run({ radios: [ROCK] });
+      const first = run({ radios: [GRUNGE] });
       (await next(TAG_RADIO)).flush([{ recording_mbid: 'r1' }]);
       (await next(METADATA)).flush({ r1: details('Albachiara', ['ITB007900003']) });
       (await next(SOUND)).flush('', { status: 403, statusText: 'Forbidden' });
@@ -385,7 +380,7 @@ describe('Given the search for new songs in the open services', () => {
     it('Then an answer that makes no sense fails as ListenBrainz', async () => {
       expect.assertions(1);
 
-      const found = run({ radios: [ROCK] });
+      const found = run({ radios: [GRUNGE] });
       (await next(TAG_RADIO)).flush([{ recording_mbid: 'r1' }]);
       (await next(METADATA)).flush({ r1: null });
 
@@ -395,7 +390,7 @@ describe('Given the search for new songs in the open services', () => {
     it('Then a request past its own time fails as its service', async () => {
       expect.assertions(1);
 
-      const found = run({ radios: [ROCK] });
+      const found = run({ radios: [GRUNGE] });
       await next(TAG_RADIO);
       await vi.advanceTimersByTimeAsync(OPEN_TIMEOUT_MS.ListenBrainz);
 
@@ -418,7 +413,7 @@ describe('Given the search for new songs in the open services', () => {
       second[0]?.flush({});
       await artists;
 
-      const radios = run({ radios: [ROCK, SONGWRITERS, { ...ROCK, tags: ['metal'] }] });
+      const radios = run({ radios: [GRUNGE, SONGWRITERS, { ...GRUNGE, tags: ['doom metal'] }] });
       await settle();
       const [one, two, ...others] = take(TAG_RADIO);
       expect([one !== undefined, two !== undefined, others.length]).toEqual([true, true, 0]);

@@ -241,14 +241,7 @@ export class DiscoveryService {
       const sound = soundOf(rows.filter(row => recording.isrcs.includes(row.isrc ?? '')));
       return sound === null
         ? []
-        : [
-            liveSong(
-              recording,
-              sound,
-              radio === null ? [] : [radio.family],
-              radio === null || radio.style === null ? [] : [radio.style],
-            ),
-          ];
+        : [liveSong(recording, sound, radio === null ? [] : [radio.family], radio === null ? [] : [radio.style])];
     });
   }
 

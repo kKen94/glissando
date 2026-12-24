@@ -92,11 +92,17 @@ Option 3.
   atlas keeps these eleven digits. The first 3,500 songs were read with their words, which are worth four points on the
   songs of the study below, at five to nine times the price. Until 23 December 2026 the readers rated what the words say
   instead, and a song about a killer that makes people dance came out dark.
-- **Live,** at each playlist: ListenBrainz radios for the artists the person types and the genres they pick, MusicBrainz
-  to find a typed artist, ReccoBeats for the sound of the songs found. Each service has its time limit; a late or failed
-  service means fewer new songs, and the page says which one.
+- **Live,** at each playlist: ListenBrainz radios for the artists the person types and the exact genres they pick,
+  MusicBrainz to find a typed artist, ReccoBeats for the sound of the songs found. Each service has its time limit; a
+  late or failed service means fewer new songs, and the page says which one.
+- **A family picked whole starts no radio:** its songs come from the atlas alone, which has 3,800 to 54,000 of each. On
+  24 December 2026 the real songs of the 13 radios were put next to the atlas in 260 lists. Less than one song in twenty
+  came from them, too few to change how right a list is, and they were no better: read without knowing where each came
+  from, 86% of theirs were of the family and 82% of the atlas's, the same within an error of 10 points; and the sound
+  alone, which is all a live song has, gave a right face as often as the atlas. But the radios of pop, rock, jazz and
+  electronic took 8 to 20 seconds, when the page waits for 6, and each told ListenBrainz what the person picked.
 - **What goes to the open services** is only what the person types and picks, and the codes found on those services.
-  Nothing read from Spotify (names, IDs, ISRCs) goes there, and the genres the listening suggests start no radio.
+  Nothing read from Spotify (names, IDs, ISRCs) goes there, and the families the listening suggests start no radio.
 - **The mood of a song** of the atlas is four fifths what listeners feel and one fifth what its sound says; a song found
   live has the sound alone. The digits go on a scale that is a quarter of the way to each face's own (`FELT_LEVELS`), as
   a song gives joy more easily than wonder; the numbers of the sound (`SOUND_LEVELS`) were learned from the digits of
@@ -136,8 +142,8 @@ Option 3.
   lowered the cost a little; with an exact genre, 96% on average, against 62% with the first 3,500 songs, and less with
   one of few songs. With a family picked whole, an artist who has it only by the way is dearer (`TASTE.sideFamily`): 99%
   of a list is by artists who have the family as their main one or with an exact genre of it, against 68% without. A
-  song found live is less sure, and is cheaper because it is new, so two or three songs in twenty are new; never more
-  than a fifth, as its face comes from the sound alone.
+  song found live is less sure, and is cheaper because it is new: with an exact genre about one song in twenty is found
+  live; never more than a fifth, as its face comes from the sound alone.
 - **The same choices give other songs** each time: the browser keeps the titles of the last ten playlists, whose songs
   cost more, the recent ones most, and each playlist gives every song its own luck (`PATH.recent`, `PATH.luck`). Five
   times the same trip give at least 99 different songs of 100; in a browser that keeps nothing, about one song in five

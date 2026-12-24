@@ -22,11 +22,17 @@ const watchProblems = (page: Page): string[] => {
   return problems;
 };
 
-/** From the genres to the playlist: rock, the artist typed if any and no other detail, from sad to calm. */
-const pickTastesAndMoods = async (page: Page, artist?: string): Promise<void> => {
+/**
+ * From the genres to the playlist: a genre of rock, or all of rock, the artist typed if any and no other detail, from
+ * sad to calm.
+ */
+const pickTastesAndMoods = async (
+  page: Page,
+  { style = 'genres.style.grunge', artist }: { style?: string; artist?: string } = {},
+): Promise<void> => {
   await expect(page).toHaveURL(/\/genres$/);
   await page.getByTestId('family-rock').click();
-  await page.getByTestId('style-all').click();
+  await page.getByTestId(`style-${style}`).click();
   await pickMoods(page, artist);
 };
 
@@ -66,7 +72,7 @@ test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => 
 
     const tracks = page.locator('.track');
     await expect(tracks).toHaveCount(20);
-    // The genres picked by hand start the radios of the open services, and the songs found get their sound.
+    // An exact genre picked by hand starts its radio on the open services, and the songs found get their sound.
     expect(openData.hits.radios).toBeGreaterThan(0);
     expect(openData.hits.sound).toBeGreaterThan(0);
     await expect(page.getByTestId('late-sources')).toHaveCount(0);
@@ -126,6 +132,19 @@ test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => 
     await expect(page.locator('.track b').filter({ hasText: LIVE_TITLES }).first()).toBeVisible();
   });
 
+  test('Then a family picked whole takes its songs from the atlas alone, and asks no open service', async ({
+    page,
+    openData,
+  }) => {
+    await page.goto('./');
+    await page.getByTestId('start').click();
+    await page.getByTestId('mode-atlas').click();
+    await pickTastesAndMoods(page, { style: 'all' });
+
+    await expect(page.locator('.track')).toHaveCount(20);
+    expect(openData.hits).toEqual({ radios: 0, artists: 0, metadata: 0, sound: 0 });
+  });
+
   test('Then a typed artist is searched, and a song its radio found reaches the playlist', async ({
     page,
     openData,
@@ -135,7 +154,7 @@ test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => 
     await page.goto('./');
     await page.getByTestId('start').click();
     await page.getByTestId('mode-atlas').click();
-    await pickTastesAndMoods(page, 'The Made-Up Quartet');
+    await pickTastesAndMoods(page, { artist: 'The Made-Up Quartet' });
 
     const tracks = page.locator('.track');
     await expect(tracks).toHaveCount(20);

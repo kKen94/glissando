@@ -52,14 +52,15 @@ describe('Given the families of genres', () => {
 });
 
 describe('Given the genres picked by hand', () => {
-  it('Then a family taken whole asks for its own tag, and each genre for the tags that name it', () => {
+  it('Then each genre asks for the tags that name it, and a family taken whole asks for nothing', () => {
     expect(
       radiosOf({
         songwriters: ['genres.style.italianSongwriters'],
-        rock: 'all',
+        jazz: 'all',
+        rock: ['genres.style.grunge'],
       }),
     ).toEqual([
-      { tags: ['rock'], family: 'rock', style: null },
+      { tags: ['grunge'], family: 'rock', style: 'grunge' },
       { tags: ["canzone d'autore"], family: 'songwriters', style: 'italianSongwriters' },
     ]);
   });

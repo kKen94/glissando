@@ -162,7 +162,7 @@ export const DISCOVERY = {
   minScore: 95,
 } as const;
 
-/** The MusicBrainz tag of each family, for the radio of a family picked whole. */
+/** The MusicBrainz tag of each family, by which the script of the atlas tells the families of an artist. */
 export const FAMILY_TAGS: Readonly<Record<FamilyId, string>> = {
   pop: 'pop',
   rock: 'rock',

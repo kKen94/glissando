@@ -65,7 +65,7 @@ Glissando has no server, no cookies and no analytics. Your choices and the songs
 your browser. What it reads from Spotify stays in the browser's memory while the page is open, and goes nowhere else.
 The page downloads only the parts of its list of songs that suit you: GitHub, which hosts it, sees which parts, never
 what you listen to. To find new songs, the page asks open music services (ListenBrainz, MusicBrainz and ReccoBeats) with
-only the artists you type, the genres you pick and the codes of the songs found there.
+only the artists you type, the exact genres you pick and the codes of the songs found there.
 
 ## What it does not do well yet
 

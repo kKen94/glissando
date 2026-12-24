@@ -1,4 +1,4 @@
-import { FAMILY_TAGS, GENRE_FAMILIES, STYLE_KEY_PREFIX, STYLE_TAGS } from '@constants';
+import { GENRE_FAMILIES, STYLE_KEY_PREFIX, STYLE_TAGS } from '@constants';
 import type { FamilyChoice, FamilyId, GenreChoice, GenreRadio, GenreStyle } from '@models';
 
 import { isRecord, stringsOf } from './storage.helper';
@@ -94,8 +94,8 @@ export const genresOf = (value: unknown): GenreChoice => {
 };
 
 /**
- * The radios of the genres a person picked: a family picked whole has the radio of the family, a genre the radio of
- * its tags.
+ * The radios of the genres a person picked, each with the tags that name it. A family picked whole has none: the atlas
+ * has thousands of songs of each, as right as those of a radio that wide, which often answers too late.
  *
  * @param genres The genres picked.
  * @returns The radios, in the order of the families.
@@ -103,11 +103,8 @@ export const genresOf = (value: unknown): GenreChoice => {
 export const radiosOf = (genres: GenreChoice): GenreRadio[] =>
   GENRE_FAMILIES.flatMap((family): GenreRadio[] => {
     const choice = genres[family.id];
-    if (choice === undefined) {
+    if (choice === undefined || choice === 'all') {
       return [];
-    }
-    if (choice === 'all') {
-      return [{ tags: [FAMILY_TAGS[family.id]], family: family.id, style: null }];
     }
     // A genre no tag names, such as one a newer page dropped, has no radio.
     return choice.flatMap(style => {

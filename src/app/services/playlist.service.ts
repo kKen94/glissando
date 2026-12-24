@@ -432,8 +432,8 @@ export class PlaylistService {
   }
 
   /**
-   * Where to look for new songs: the typed artists, and the genres the person picked by hand. Never anything read from
-   * Spotify: the families its listening picked stay with the atlas, also next to genres picked by hand.
+   * Where to look for new songs: the typed artists, and the exact genres picked by hand. Never anything read from
+   * Spotify: the families its listening picked stay with the atlas, as any family picked whole.
    */
   private seeds(): DiscoverySeeds {
     return { artists: this.journey.artists(), radios: radiosOf(this.journey.handPickedGenres()) };
