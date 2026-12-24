@@ -183,14 +183,21 @@ export const poolOf = (songs: readonly AtlasSong[], preferences: PathPreferences
 const isSadFree = (levels: MoodLevels): boolean =>
   valenceOf(levels) > 0 && SAD_SONGS.faces.every(face => (levels[face] as number) < SAD_SONGS.stopSadness);
 
-/** The stops of a request, with their energy from the songs of the pool. */
-export const targetsOf = (request: PathRequest, pool: readonly PoolSong[]): PathTarget[] => {
+/**
+ * The stops of a request, with their energy from the songs of the pool.
+ *
+ * @param request The request.
+ * @param pool The pool.
+ * @param kept The stops the list goes to, in order, when it skips some: the change at each is from the one before it.
+ * @returns Every stop of the request.
+ */
+export const targetsOf = (request: PathRequest, pool: readonly PoolSong[], kept?: readonly number[]): PathTarget[] => {
   const fit = energyFit(pool.map(entry => [arousalOf(entry.song.moods), entry.song.energy] as const));
   const energy = (levels: readonly number[]): number =>
     Math.min(1, Math.max(0, fit.base + fit.slope * arousalOf(levels)));
   const stops = pathStops(request.feel, request.goal, request.size);
   return stops.map((levels, index) => {
-    const before = stops[index - 1];
+    const before = stops[kept === undefined ? index - 1 : (kept.filter(stop => stop < index).at(-1) ?? -1)];
     return {
       levels,
       energy: energy(levels),

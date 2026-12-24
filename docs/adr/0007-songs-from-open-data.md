@@ -149,6 +149,12 @@ Option 3.
   of the songs are of the family, against 74%, a gain of 8 to 30 points; the faces are as right, and the songs almost as
   close to their stops. The price is in the small families: in ten lists of the same trip, 5% of the songs were in one
   before, against 3%, and in soul 11%, against 4%.
+- **With few songs that suit, the playlist is shorter than asked:** better than filling it with songs of another mood,
+  or with more than two in twenty by an artist. The songs there are go along the whole way, so the list still comes to
+  the mood wanted, and a stop left empty takes any song that suits it, however many nearer ones cannot come. Of 2,256
+  lists of twenty songs (every genre or none, each language or instrumental, four trips), 34 are short, as with blues in
+  Italian. Until 24 December 2026 they were 72, and most of those ended before the way did: now these 72 have 16.7 songs
+  on average, against 14.2, and 92% come to the last stop, against 22%.
 - **The same choices give other songs** each time: the browser keeps the titles of the last ten playlists, whose songs
   cost more, the recent ones most, and each playlist gives every song its own luck (`PATH.recent`, `PATH.luck`). Five
   times the same trip give at least 99 different songs of 100; in a browser that keeps nothing, about one song in five

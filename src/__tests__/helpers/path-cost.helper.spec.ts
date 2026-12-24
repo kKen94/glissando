@@ -247,6 +247,16 @@ describe('Given the stops of a playlist', () => {
     expect(targets[3]?.step?.mood).toBeGreaterThan(0);
   });
 
+  it('Then for a list that skips some stops, the change is from the stop before it goes to', () => {
+    const [every, some] = [targetsOf(request(), pool), targetsOf(request(), pool, [0, 4, 7])];
+    const change = (from: number, to: number): number => (every[to]?.energy ?? 0) - (every[from]?.energy ?? 0);
+
+    expect(some[0]?.step).toBeUndefined();
+    expect(some[4]?.step?.energy).toBeCloseTo(change(0, 4), 10);
+    expect(some[7]?.step?.energy).toBeCloseTo(change(4, 7), 10);
+    expect(some[4]?.step?.mood).toBeGreaterThan(every[4]?.step?.mood ?? 0);
+  });
+
   it('Then a song costs its distance from the stop, and more when its mood is unsure', () => {
     const [target] = targetsOf(request(), pool);
     // A lot of sadness looks for 2.3.

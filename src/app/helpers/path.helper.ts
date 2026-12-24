@@ -1,5 +1,14 @@
 import { PATH } from '@constants';
-import type { AtlasSong, BeamState, PathRequest, PathStop, PathTarget, PoolSong, StopCandidate } from '@models';
+import type {
+  AtlasSong,
+  BeamState,
+  PathRequest,
+  PathStop,
+  PathTarget,
+  PoolSong,
+  StopCandidate,
+  StopPick,
+} from '@models';
 
 import { shownFace } from './moods.helper';
 import { fitsAt, identitiesOf, poolOf, stopCandidates, targetsOf, transition, unaryOf } from './path-cost.helper';
@@ -76,7 +85,7 @@ const repair = (
   state: BeamState,
   candidates: readonly (readonly StopCandidate[])[],
   targets: readonly PathTarget[],
-): { picks: number[]; approximate: boolean[] } => {
+): StopPick[] => {
   const picks = [...state.picks];
   const approximate = [...state.approximate];
   const faces = [...state.faces];
@@ -111,15 +120,130 @@ const repair = (
       break;
     }
   }
-  return { picks, approximate };
+  return picks.map((index, place) => ({
+    index,
+    approximate: approximate[place] as boolean,
+    face: faces[place] as number,
+    stop: state.stops[place] as number,
+  }));
+};
+
+/**
+ * The cheapest of some songs for one place of a list, among those that fit it, counting the moves from the song before
+ * and to the song after.
+ */
+const cheapestAt = (
+  request: PathRequest,
+  pool: readonly PoolSong[],
+  list: readonly StopPick[],
+  place: number,
+  options: readonly StopCandidate[],
+): StopCandidate | undefined => {
+  const picks = list.map(({ index }) => index);
+  const stops = list.map(({ stop }) => stop);
+  const faces = list.map(({ face }) => face);
+  const targets = targetsOf(request, pool, stops);
+  let best: StopCandidate | undefined;
+  let bestCost = Number.POSITIVE_INFINITY;
+  for (const option of options) {
+    if (fitsAt(pool, picks, place, option.index, request.size)) {
+      const cost =
+        localCost(pool, picks, stops, targets, place, pool[option.index] as PoolSong, option.cost) +
+        crowding(request, { stops, faces }, stops[place] as number, option.face, place);
+      if (cost < bestCost) {
+        best = option;
+        bestCost = cost;
+      }
+    }
+  }
+  return best;
+};
+
+/**
+ * The stops a list of so many songs goes to: all of them when there is a song for each; else as many as the songs, at
+ * even distances from the first to the last, or the last alone.
+ */
+const stopsFor = (songs: number, size: number): number[] =>
+  Array.from({ length: songs }, (_, turn) => (songs === 1 ? size - 1 : Math.round((turn * (size - 1)) / (songs - 1))));
+
+/**
+ * Plans a list of so many songs at most, one for each of the stops they go to: see {@link stopsFor}. At each stop, the
+ * songs near its mood; when those are all taken, the nearest ones left, however far, if the list goes to every stop. A
+ * stop none of them can take is left out.
+ */
+const planOver = (
+  request: PathRequest,
+  pool: readonly PoolSong[],
+  near: readonly (readonly StopCandidate[])[],
+  songs: number,
+): StopPick[] => {
+  const kept = stopsFor(songs, request.size);
+  const targets = targetsOf(request, pool, kept);
+  const candidates = [...near];
+  let beam: BeamState[] = [{ picks: [], stops: [], approximate: [], faces: [], cost: 0 }];
+  kept.forEach(stop => {
+    const target = targets[stop] as PathTarget;
+    const take = (options: readonly StopCandidate[], capped = false): BeamState[] => {
+      candidates[stop] = options;
+      return expand(request, pool, beam, options, stop, target, capped);
+    };
+    // Every list of the beam took as many songs, so each still has the nearest PATH.candidates songs it did not take.
+    const taken = (beam[0] as BeamState).picks.length;
+    const tries = [
+      () => take(near[stop] as readonly StopCandidate[], true),
+      () => take(near[stop] as readonly StopCandidate[]),
+      () =>
+        songs < request.size
+          ? []
+          : take(stopCandidates(request, pool, target, stop, unaryOf(request), PATH.candidates + taken, true, taken)),
+    ];
+    for (const attempt of tries) {
+      const next = attempt();
+      if (next.length > 0) {
+        beam = next;
+        return;
+      }
+    }
+  });
+  return repair(request, pool, beam[0] as BeamState, candidates, targets);
+};
+
+/**
+ * Fills the stops a list skips, the farthest from its songs first, each with the cheapest song that suits it and can
+ * still come. The songs near a stop can be all by artists the list has already, or by those the person plays past their
+ * share, with many others a little farther.
+ */
+const fill = (
+  request: PathRequest,
+  pool: readonly PoolSong[],
+  targets: readonly PathTarget[],
+  list: readonly StopPick[],
+): readonly StopPick[] => {
+  const away = (stop: number): number => Math.min(...list.map(other => Math.abs(other.stop - stop)));
+  const skipped = [...targets.keys()].filter(stop => away(stop) > 0).sort((a, b) => away(b) - away(a));
+  for (const stop of skipped) {
+    const opened = [...list, { index: -1, approximate: false, face: -1, stop }].sort((a, b) => a.stop - b.stop);
+    const place = opened.findIndex(other => other.stop === stop);
+    const target = targets[stop] as PathTarget;
+    // As if every song that leads with a face picked for an end were taken: any song that fits the end will do.
+    const options = stopCandidates(request, pool, target, stop, unaryOf(request), pool.length, true, pool.length);
+    const suited = options.filter(option => !option.approximate);
+    const best = cheapestAt(request, pool, opened, place, suited);
+    if (best !== undefined) {
+      const filled = opened.map(other => (other.stop === stop ? { ...best, stop } : other));
+      return fill(request, pool, targets, filled);
+    }
+  }
+  return list;
 };
 
 /**
  * Plans a playlist: at each stop, the songs near its mood; a beam search keeps the cheapest lists, where a list costs
  * its songs' distance from their stops, a little less for the person's taste, and the jumps of energy and mood between
- * songs; then a repair swaps a song when a cheaper one fits. A stop whose near songs are all taken gets the nearest song
- * left, while as many songs are left as stops; a stop no song can fill, or one left empty so that the few songs left go
- * to the stops they are near, is left out. A song with little of the faces of its stop is marked as approximate.
+ * songs; then a repair swaps a song when a cheaper one fits. A song with little of the faces of its stop is marked as
+ * approximate. When the songs end before the way does, they go along the whole of it, on fewer stops, so that the list
+ * comes to the mood wanted. A stop still empty takes any song that suits it: a playlist is shorter than asked only when
+ * none is left, as when the others are all by artists it has already.
  *
  * @param request The moods, the size, the preferences and the seed.
  * @param songs The songs of the atlas and those found for this playlist.
@@ -132,38 +256,17 @@ export const planPath = (request: PathRequest, songs: readonly AtlasSong[]): Pat
   }
   const targets = targetsOf(request, pool);
   const unary = unaryOf(request);
-  const candidates = targets.map((target, stop) => stopCandidates(request, pool, target, stop, unary, PATH.candidates));
-  let beam: BeamState[] = [{ picks: [], stops: [], approximate: [], faces: [], cost: 0 }];
-  targets.forEach((target, stop) => {
-    const tries = [
-      () => expand(request, pool, beam, candidates[stop] as StopCandidate[], stop, target, true),
-      () => expand(request, pool, beam, candidates[stop] as StopCandidate[], stop, target, false),
-      () => {
-        // The songs near this stop are all taken: the nearest songs left, however far, while as many songs are left
-        // as stops; else the stop is left out, so the few songs left go to the stops after it that they are near.
-        // Every list of the beam took as many songs, so each still has the nearest PATH.candidates songs it did not take.
-        const taken = (beam[0] as BeamState).picks.length;
-        if (pool.length - taken < request.size - stop) {
-          return [];
-        }
-        candidates[stop] = stopCandidates(request, pool, target, stop, unary, PATH.candidates + taken, true, taken);
-        return expand(request, pool, beam, candidates[stop], stop, target, false);
-      },
-    ];
-    for (const attempt of tries) {
-      const next = attempt();
-      if (next.length > 0) {
-        beam = next;
-        return;
-      }
-    }
-  });
-  const best = beam[0] as BeamState;
-  const { picks, approximate } = repair(request, pool, best, candidates, targets);
-  return picks.map((index, place) => ({
+  const near = targets.map((target, stop) => stopCandidates(request, pool, target, stop, unary, PATH.candidates));
+  let list = planOver(request, pool, near, request.size);
+  // The last stops all have the mood wanted: a list has arrived at the first of them. Each turn has fewer songs than the
+  // one before, or comes to the very last stop.
+  while (list.length > 0 && (list.at(-1) as StopPick).stop < request.size - PATH.endStay) {
+    list = planOver(request, pool, near, list.length);
+  }
+  return fill(request, pool, targets, list).map(({ index, approximate, stop }) => ({
     song: (pool[index] as PoolSong).song,
-    approximate: approximate[place] === true,
-    stop: best.stops[place] as number,
+    approximate,
+    stop,
   }));
 };
 
@@ -194,41 +297,24 @@ export const replacementFor = (
     return undefined;
   }
   const taken = new Set(list.flatMap(planned => identitiesOf(planned.song)));
-  const picks = list.map(planned => {
+  const picked = list.map((planned, at): StopPick => {
     const own = identitiesOf(planned.song);
-    return pool.findIndex(entry => entry.identities.some(name => own.includes(name)));
+    const its = stops[at] as number;
+    return {
+      index: pool.findIndex(entry => entry.identities.some(name => own.includes(name))),
+      approximate: planned.approximate,
+      face: shownFace(planned.song.moods, (targets[its] as PathTarget).levels),
+      stop: its,
+    };
   });
-  const faces = list.map((planned, index) =>
-    shownFace(planned.song.moods, (targets[stops[index] as number] as PathTarget).levels),
-  );
   const unary = unaryOf(request);
   for (const every of [false, true]) {
-    let best: PathStop | undefined;
-    let bestCost = Number.POSITIVE_INFINITY;
-    for (const option of stopCandidates(
-      request,
-      pool,
-      target,
-      stop,
-      unary,
-      pool.length,
-      every,
-      every ? list.length : 0,
-    )) {
-      const entry = pool[option.index] as PoolSong;
-      if (!entry.identities.some(name => taken.has(name)) && fitsAt(pool, picks, place, option.index, request.size)) {
-        const changed = picks.map((pick, other) => (other === place ? option.index : pick));
-        const cost =
-          localCost(pool, changed, stops, targets, place, entry, option.cost) +
-          crowding(request, { stops, faces }, stop, option.face, place);
-        if (cost < bestCost) {
-          best = { song: entry.song, approximate: option.approximate, stop };
-          bestCost = cost;
-        }
-      }
-    }
+    const left = stopCandidates(request, pool, target, stop, unary, pool.length, every, every ? list.length : 0).filter(
+      ({ index }) => !(pool[index] as PoolSong).identities.some(name => taken.has(name)),
+    );
+    const best = cheapestAt(request, pool, picked, place, left);
     if (best !== undefined) {
-      return best;
+      return { song: (pool[best.index] as PoolSong).song, approximate: best.approximate, stop };
     }
   }
   return undefined;

@@ -61,6 +61,11 @@ export interface StopCandidate {
   readonly face: number;
 }
 
+/** A song of a list, while it is planned: its place in the pool, or -1 for one not there, and what it is at its stop. */
+export interface StopPick extends Omit<StopCandidate, 'cost'> {
+  readonly stop: number;
+}
+
 /** The songs of a list so far, as far as the faces of its ends go: the stop of each, and the face it shows there. */
 export interface ShownFaces {
   readonly stops: readonly number[];

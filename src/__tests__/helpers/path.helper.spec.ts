@@ -161,7 +161,46 @@ describe('Given a request for a playlist', () => {
     expect(replacementFor(calm, [...peace, ...joy], stops, 0)).toMatchObject({ approximate: true, stop: 0 });
   });
 
-  it('Then with fewer songs left than stops, such a stop stays empty, and the songs left go to the stops they are near', () => {
+  it('Then no stop stays empty while a song that suits it can take it, however many nearer ones cannot', () => {
+    // An artist has one song of eight: past the first, none of these seventy may come, and they are the nearest ones.
+    const same = Array.from({ length: PATH.candidates + 10 }, (_, variant) =>
+      testSong(`Same ${variant}`, levels({ peace: 2 }), { artist: 'Same' }),
+    );
+    const others = (moods: readonly number[]): AtlasSong[] =>
+      Array.from({ length: 7 }, (_, variant) => testSong(`Other ${variant}`, moods));
+    const calm = request({ feel: levels({ peace: 3 }), goal: levels({ peace: 3 }), size: 8 });
+
+    // The second ones suit peace and lead with tenderness: they come where no song that leads with peace can.
+    for (const moods of [levels({ peace: 3 }), levels({ tenderness: 3, peace: 2.2 })]) {
+      const list = planPath(calm, [...same, ...others(moods)]);
+
+      expect(list.map(stop => stop.stop)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+      expect(list.filter(stop => stop.song.artist === 'Same')).toHaveLength(1);
+      expect(list.some(stop => stop.approximate)).toBe(false);
+    }
+    // A song with nothing of the stop does not take it: the list is shorter, and its one song is at the arrival.
+    const none = planPath(calm, [...same, ...others(levels({ joy: 3 }))]);
+    expect(none.map(stop => [stop.song.artist, stop.stop])).toEqual([['Same', 7]]);
+  });
+
+  it('Then the few songs that can still come go where the way is emptiest', () => {
+    const same = Array.from({ length: PATH.candidates + 10 }, (_, variant) =>
+      testSong(`Same ${variant}`, levels({ peace: 2 }), { artist: 'Same' }),
+    );
+    const others = [0, 1].map(variant => testSong(`Other ${variant}`, levels({ peace: 3 })));
+    const calm = request({ feel: levels({ peace: 3 }), goal: levels({ peace: 3 }), size: 8 });
+
+    // One song of the artist at the arrival; then the farthest stop from it, and the middle of the way.
+    expect(planPath(calm, [...same, ...others]).map(stop => [stop.stop, stop.song.title.replace(/ \d+$/, '')])).toEqual(
+      [
+        [0, 'Other'],
+        [3, 'Other'],
+        [7, 'Same'],
+      ],
+    );
+  });
+
+  it('Then with fewer songs than stops, the songs go along the whole way, from the start to the arrival', () => {
     const peace = [0, 1, 2].map(variant => testSong(`Peace ${variant}`, levels({ peace: 3 })));
     const joy = [0, 1].map(variant => testSong(`Joy ${variant}`, levels({ joy: 3 })));
     const stops = planPath(request({ feel: levels({ peace: 3 }), goal: levels({ joy: 3 }), size: 8 }), [
@@ -169,14 +208,65 @@ describe('Given a request for a playlist', () => {
       ...joy,
     ]);
 
-    // The fourth stop has only the three songs of peace near it: the songs of joy wait for the stops of joy.
-    expect(stops.map(stop => [stop.stop, stop.approximate])).toEqual([
-      [0, false],
-      [1, false],
-      [2, false],
-      [4, false],
-      [5, false],
+    expect(stops.map(stop => [stop.stop, stop.song.title.replace(/ \d$/, ''), stop.approximate])).toEqual([
+      [0, 'Peace', false],
+      [2, 'Peace', false],
+      [4, 'Peace', false],
+      [5, 'Joy', false],
+      [7, 'Joy', false],
     ]);
+  });
+
+  it('Then a list with fewer songs than stops leaves out those that suit none of them', () => {
+    const peace = [0, 1, 2].map(variant => testSong(`Peace ${variant}`, levels({ peace: 3 })));
+    const joy = [0, 1, 2].map(variant => testSong(`Joy ${variant}`, levels({ joy: 3 })));
+    const calm = request({ feel: levels({ peace: 3 }), goal: levels({ peace: 3 }), size: 8 });
+
+    expect(planPath(calm, [...peace, ...joy]).map(stop => [stop.stop, stop.song.title.replace(/ \d$/, '')])).toEqual([
+      [0, 'Peace'],
+      [4, 'Peace'],
+      [7, 'Peace'],
+    ]);
+  });
+
+  it('Then a list that comes to the first of the last stops has arrived, and skips none before it', () => {
+    const peace = Array.from({ length: 7 }, (_, variant) => testSong(`Peace ${variant}`, levels({ peace: 3 })));
+    const calm = request({ feel: levels({ peace: 3 }), goal: levels({ peace: 3 }), size: 8 });
+
+    expect(planPath(calm, peace).map(stop => stop.stop)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+
+  it('Then from a stop to a far one the energy may change as much as the way does between them', () => {
+    const sad = testSong('Sad', levels({ sadness: 3 }), { energy: 0.3 });
+    // One song of this artist may come: a loud one, as joy is here, or the quiet one, as the song before it.
+    const joy = [0.8, 0.8, 0.8, 0.3].map(energy =>
+      testSong(energy === 0.3 ? 'Quiet' : `Loud ${energy}`, levels({ joy: 3 }), { artist: 'Same', energy }),
+    );
+    const way = request({ goal: levels({ joy: 3 }), size: 8 });
+    const list = planPath(way, [sad, ...joy]);
+
+    expect(list.map(stop => [stop.stop, stop.song.title])).toEqual([
+      [0, 'Sad'],
+      [7, 'Loud 0.8'],
+    ]);
+    // Changed, the song at the arrival gives way to one as loud.
+    const loud = [0, 1, 2].map(variant => testSong(`Loud too ${variant}`, levels({ joy: 3 }), { energy: 0.8 }));
+    const quiet = testSong('Quiet too', levels({ joy: 3 }), { energy: 0.3 });
+    expect(replacementFor(way, [sad, ...joy, ...loud, quiet], list, 1)?.song.title).toMatch(/^Loud too/);
+  });
+
+  it('Then a list no song can end goes as far as it can, with every song that suits the way', () => {
+    // Songs listeners feel as sad: the joyful stops take none of them.
+    const sad = Array.from({ length: 8 }, (_, variant) =>
+      testSong(`Sad ${variant}`, levels({ sadness: 2, joy: 1 }), { sad: true }),
+    );
+    const stops = planPath(request({ feel: levels({ sadness: 3 }), goal: levels({ joy: 3 }), size: 8 }), sad);
+    const sadFree = targetsOf(request({ goal: levels({ joy: 3 }), size: 8 }), poolOf(sad, prefs())).findIndex(
+      target => target.sadFree,
+    );
+
+    expect(sadFree).toBeGreaterThan(1);
+    expect(stops.map(stop => stop.stop)).toEqual(Array.from({ length: sadFree }, (_, stop) => stop));
   });
 
   it('Then songs far apart in energy still make a list, when no gentler step is left', () => {
