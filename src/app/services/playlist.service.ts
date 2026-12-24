@@ -74,6 +74,7 @@ export class PlaylistService {
   private readonly state = signal<PlaylistStatus>('idle');
   private readonly late = signal<readonly OpenSource[]>([]);
   private readonly atlasMissing = signal(false);
+  private readonly short = signal(false);
   /** The moods the playlist was made for: moods picked later change neither its songs nor its name. */
   private readonly moods = signal<Readonly<Record<MoodStep, MoodLevels>>>({ feel: NO_MOODS, goal: NO_MOODS });
   private readonly madeWithListening = signal(false);
@@ -107,6 +108,12 @@ export class PlaylistService {
 
   /** Whether the songs were planned without the atlas, or without a part of it, which did not download. */
   readonly withoutAtlas = this.atlasMissing.asReadonly();
+
+  /**
+   * Whether the playlist has fewer songs than asked though the whole atlas came: the other songs do not suit its stops,
+   * or would be too many by one artist, or too many the person plays.
+   */
+  readonly shorter = computed(() => this.state() === 'ready' && this.short());
 
   /** The mood the playlist starts from. */
   readonly feel = computed(() => this.moods().feel);
@@ -428,6 +435,7 @@ export class PlaylistService {
   private plan(): void {
     this.list.set(planPath(this.request(), this.felt()));
     this.atlasMissing.set(this.atlasIn !== 'all');
+    this.short.set(this.atlasIn === 'all' && this.list().length < this.size());
     this.takeBack = undefined;
   }
 
@@ -503,6 +511,7 @@ export class PlaylistService {
       saved: this.savedPlaylist(),
       listening,
       withoutAtlas: this.atlasMissing(),
+      shorter: this.short(),
       failed: this.late(),
     });
   }
@@ -523,6 +532,7 @@ export class PlaylistService {
     );
     this.madeWithListening.set(value['listening'] === true);
     this.atlasMissing.set(value['withoutAtlas'] === true);
+    this.short.set(value['shorter'] === true);
     this.late.set(storedSources(failed));
     this.size.set(typeof size === 'number' ? clampSize(size) : PLAYLIST_SIZE.standard);
     this.typedName.set(typeof name === 'string' ? name : undefined);

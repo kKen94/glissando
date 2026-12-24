@@ -124,6 +124,28 @@ describe('Given the screen of the playlist', () => {
     expect(screen.page.querySelectorAll('.track')).toHaveLength(6);
   });
 
+  it('Then with few songs that suit, a line under the slider says why it is shorter, and goes with a size they fill', async () => {
+    expect.assertions(4);
+
+    // Three songs by each of eight artists: a playlist of twenty takes two of each at most.
+    const atlas = new FakeAtlas();
+    atlas.songs.set(
+      Array.from({ length: 24 }, (_, at) =>
+        testSong(`Song ${at}`, levels(at % 2 === 0 ? { sadness: 3 } : { peace: 3 }), { artist: `Artist ${at % 8}` }),
+      ),
+    );
+    const screen = await playlistScreen(undefined, false, undefined, atlas);
+    // The region stays, so a screen reader says the line as it comes.
+    const region = screen.page.querySelector('.side [role="status"]');
+
+    expect(textOf(screen.page, 'shorter')).toBe(textIn('en', 'playlist.shorter'));
+    expect(region?.contains(byAutomation(screen.page, 'shorter'))).toBe(true);
+    slideTo(screen, 6);
+    await letGo(screen);
+    expect(hasAutomation(screen.page, 'shorter')).toBe(false);
+    expect(screen.page.querySelector('.side [role="status"]')).toBe(region);
+  });
+
   describe('When the slider is dragged', () => {
     it('Then the count follows it at once, and the list is planned once, when the slider rests', async () => {
       expect.assertions(5);

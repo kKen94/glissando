@@ -223,6 +223,7 @@
   "playlist.noMoreSongs": "There are no other songs for this stop.",
   "playlist.gathering": "Finding the songs for your path…",
   "playlist.noSongs": "I couldn't download the songs. Check your connection and try again.",
+  "playlist.shorter": "Shorter than you asked: better a few songs that fit than many at random or always by the same artists. Add a genre or a language and I'll find more.",
   "playlist.withoutAtlas": "I couldn't download all the songs, so this playlist was made from fewer of them. Check your connection and try again.",
   "playlist.late": "No answer in time from {{sources}}: fewer new songs this time.",
   "playlist.soundOnly": "Mood from the sound alone",

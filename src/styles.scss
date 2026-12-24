@@ -971,10 +971,17 @@ input[type='range'] {
   animation: glide 1.6s linear infinite;
 }
 
-.late {
+// The small print: a line about the list, and what the sign-in asks for.
+.late,
+.consent {
   margin: 12px 0 0;
   color: var(--mute);
   font-size: 14px;
+}
+
+// Under the slider, which has room of its own below its line.
+.side .late {
+  margin: 0;
 }
 
 .hint {
@@ -1014,9 +1021,7 @@ input[type='range'] {
 }
 
 .consent {
-  margin: 18px 0 0;
-  color: var(--mute);
-  font-size: 14px;
+  margin-top: 18px;
 }
 
 // In a note whose button signs in to Spotify, the consent line takes the whole width under the text and the button.

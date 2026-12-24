@@ -39,6 +39,11 @@
         (input)="pickSize($event)"
         (change)="resize()"
       />
+      <div role="status">
+        @if (playlist.shorter()) {
+          <p class="late" data-automation="shorter">{{ 'playlist.shorter' | translate }}</p>
+        }
+      </div>
 
       @if (media.wide()) {
         <ng-container [ngTemplateOutlet]="hint" />

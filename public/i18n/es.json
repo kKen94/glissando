@@ -223,6 +223,7 @@
   "playlist.noMoreSongs": "No hay más canciones para esta etapa.",
   "playlist.gathering": "Busco las canciones para tu camino…",
   "playlist.noSongs": "No pude descargar las canciones. Revisa tu conexión y vuelve a intentarlo.",
+  "playlist.shorter": "Más corta de lo que pediste: mejor pocas canciones bien elegidas que muchas al azar o siempre de los mismos artistas. Añade un género o un idioma y encontraré más.",
   "playlist.withoutAtlas": "No pude descargar todas las canciones: esta playlist se hizo con menos. Revisa tu conexión y vuelve a intentarlo.",
   "playlist.late": "Sin respuesta a tiempo de {{sources}}: esta vez hay menos canciones nuevas.",
   "playlist.soundOnly": "Ánimo sacado solo del sonido",

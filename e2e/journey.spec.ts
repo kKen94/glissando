@@ -163,6 +163,39 @@ test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => 
     await expect(tracks.locator('b').filter({ hasText: LIVE_TITLES }).first()).toBeVisible();
   });
 
+  test('Then with few songs that suit it is shorter than asked and says why, until a size they can fill', async ({
+    page,
+  }) => {
+    // Eight artists with a song each for the start, the middle and the end: a playlist of twenty takes two of each.
+    const artists = Array.from({ length: 8 }, (_, place) => `Quiet Band ${place + 1}`);
+    await fakeAtlas(page, {
+      loud: 0,
+      added: artists.map(artist => ({
+        artist,
+        titles: ['Leaving', 'Going', 'Arriving'].map(part => `${part} with ${artist}`),
+      })),
+    });
+
+    await page.goto('./');
+    await page.getByTestId('start').click();
+    await page.getByTestId('mode-atlas').click();
+    await pickTastesAndMoods(page, { style: 'all' });
+
+    const tracks = page.locator('.track');
+    const notice = page.getByTestId('shorter');
+    await expect(notice).toHaveText(en['playlist.shorter'] ?? '');
+    const songs = await tracks.count();
+    expect(songs).toBeGreaterThan(6);
+    expect(songs).toBeLessThanOrEqual(16);
+
+    await page.reload();
+    await expect(notice).toBeVisible();
+    await expect(tracks).toHaveCount(songs);
+    await page.getByTestId('playlist-size').fill('6');
+    await expect(tracks).toHaveCount(6);
+    await expect(notice).toHaveCount(0);
+  });
+
   test('Then a later visit starts from the moods', async ({ page }) => {
     await page.goto('./');
     await page.getByTestId('start').click();
@@ -184,7 +217,7 @@ test.describe('Given a playlist saved in Spotify', () => {
   }) => {
     const problems = watchProblems(page);
     // Songs by an artist the person plays: the playlist takes one of them.
-    await fakeAtlas(page, { artist: 'Radiohead', titles: ['Creep', 'Karma Police', 'No Surprises'] });
+    await fakeAtlas(page, { added: [{ artist: 'Radiohead', titles: ['Creep', 'Karma Police', 'No Surprises'] }] });
 
     await page.goto('./');
     await page.getByTestId('start').click();

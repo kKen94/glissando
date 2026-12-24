@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MISSING_SWAPS, MOODS, STORAGE_KEYS } from '@constants';
 import { comparableName, songKey, strongestFaces, trackPair } from '@helpers';
-import { type ListeningTaste, SpotifyError, type SpotifyTrack } from '@models';
+import { type AtlasLoaded, type AtlasSong, type ListeningTaste, SpotifyError, type SpotifyTrack } from '@models';
 import {
   FeedbackService,
   JourneyService,
@@ -199,6 +199,56 @@ describe('Given the playlist being made', () => {
     expect(playlist.songs()).toHaveLength(50);
     await playlist.resize(12.4);
     expect(playlist.size()).toBe(12);
+  });
+
+  describe('When few songs suit the way', () => {
+    /** Three songs by each of eight artists, for the start and the end: a playlist of twenty takes two of each at most. */
+    const fewSongs = (): AtlasSong[] =>
+      Array.from({ length: 24 }, (_, at) =>
+        testSong(`Song ${at}`, levels(at % 2 === 0 ? { sadness: 3 } : { peace: 3 }), { artist: `Artist ${at % 8}` }),
+      );
+    const fewIn = (came: AtlasLoaded['came']): FakeAtlas => {
+      const atlas = new FakeAtlas();
+      atlas.load.mockResolvedValue({ songs: fewSongs(), came, close: new Map() });
+      return atlas;
+    };
+
+    it('Then it says it is shorter than asked, also after the page opens again, until a size they can fill', async () => {
+      expect.assertions(3);
+
+      fakeSpotify(true, fewIn('all'));
+      const playlist = await sadToCalm();
+      expect([playlist.songs().length < 20, playlist.shorter()]).toEqual([true, true]);
+
+      TestBed.resetTestingModule();
+      fakeSpotify(true, fewIn('all'));
+      const again = TestBed.inject(PlaylistService);
+      expect(again.shorter()).toBe(true);
+      await again.resize(6);
+      expect([again.songs().length, again.shorter()]).toEqual([6, false]);
+    });
+
+    it('Then it says so only once they are all in, not while they are gathered again', async () => {
+      expect.assertions(2);
+
+      fakeSpotify(true, fewIn('all'));
+      const playlist = await sadToCalm();
+      const building = playlist.build();
+
+      expect(playlist.shorter()).toBe(false);
+      await building;
+      expect(playlist.shorter()).toBe(true);
+    });
+
+    it('Then without a part of the atlas it says that instead: the songs may be there', async () => {
+      expect.assertions(2);
+
+      fakeSpotify(true, fewIn('some'));
+      const playlist = await sadToCalm();
+
+      expect(playlist.songs().length).toBeLessThan(20);
+      expect([playlist.withoutAtlas(), playlist.shorter()]).toEqual([true, false]);
+    });
   });
 
   describe('When the person gives a 👍 or a 👎', () => {

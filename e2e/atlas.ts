@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { MAP_LETTERS, SOUND_LETTERS } from '@constants';
 import type { AtlasIndexFile, AtlasMapFile, AtlasPieceFile } from '@models';
 
-import type { AddedSongs } from './models/added-songs.model';
+import type { FakeAtlasOptions } from './models/fake-atlas-options.model';
 import { RECORDINGS } from './open-data';
 
 /** The sound of a song as a piece of the atlas keeps it: see `AtlasFileSongs`. */
@@ -12,30 +12,37 @@ const lettersOf = (sound: Omit<(typeof RECORDINGS)[number]['sound'], 'mode'>, mo
     .map(share => SOUND_LETTERS.charAt(Math.round(share * (SOUND_LETTERS.length - 1))))
     .join('') + String(mode);
 
-/** The artists of the invented atlas, with three songs each: no title twice, as a playlist takes each title once. */
+/** The artists of loud songs, with three songs each: no title twice, as a playlist takes each title once. */
 const BANDS = Array.from({ length: 60 }, (_, place) => `Invented Band ${place + 1}`);
 const LOUD = lettersOf({ valence: 0.95, energy: 0.95, danceability: 0.9, acousticness: 0 }, 1);
 
 /**
  * Stands in for the atlas of the page: invented rock songs, all of them loud and happy, so along a way from sad to calm
- * any song that suits comes before them; and songs by one artist if asked, with the sound of the invented recordings of
- * the open services. Nobody read any, so each is known by its sound alone, as a song found live. What these tests check
- * does not depend on the songs the real atlas holds, or on luck.
+ * any song that suits comes before them; and songs by other artists if asked, with the sound of the invented recordings
+ * of the open services. Nobody read any, so each is known by its sound alone, as a song found live. What these tests
+ * check does not depend on the songs the real atlas holds, or on luck.
  *
  * @param page The page.
- * @param added The songs to add: up to one for each invented sound, the start, the middle and the end of the way.
+ * @param options How many artists of loud songs, and the songs to add: up to one by each artist for each invented sound,
+ *   the start, the middle and the end of the way.
  */
-export const fakeAtlas = async (page: Page, added?: AddedSongs): Promise<void> => {
+export const fakeAtlas = async (
+  page: Page,
+  { loud = BANDS.length, added = [] }: FakeAtlasOptions = {},
+): Promise<void> => {
+  const bands = BANDS.slice(0, loud);
   const songs = [
-    ...BANDS.flatMap((_, artist) =>
+    ...bands.flatMap((_, artist) =>
       [1, 2, 3].map(turn => ({ title: `Loud Song ${3 * artist + turn}`, artist, letters: LOUD })),
     ),
-    ...(added?.titles ?? []).map((title, index) => {
-      const { sound } = RECORDINGS[index % RECORDINGS.length] as (typeof RECORDINGS)[number];
-      return { title, artist: BANDS.length, letters: lettersOf(sound, sound.mode) };
-    }),
+    ...added.flatMap(({ titles }, place) =>
+      titles.map((title, index) => {
+        const { sound } = RECORDINGS[index % RECORDINGS.length] as (typeof RECORDINGS)[number];
+        return { title, artist: bands.length + place, letters: lettersOf(sound, sound.mode) };
+      }),
+    ),
   ];
-  const artists = [...BANDS, ...(added === undefined ? [] : [added.artist])];
+  const artists = [...bands, ...added.map(({ artist }) => artist)];
   const index: AtlasIndexFile = {
     version: 'e2e',
     built: '2026-12-23',
@@ -63,9 +70,9 @@ export const fakeAtlas = async (page: Page, added?: AddedSongs): Promise<void> =
       i: songs.map(() => ''),
     },
   };
-  // Every invented artist at one point of the map, and the added one across from them.
+  // The artists of loud songs at one point of the map, and those added across from them.
   const [first, last] = [MAP_LETTERS.charAt(0), MAP_LETTERS.charAt(MAP_LETTERS.length - 1)];
-  const map: AtlasMapFile = { d: 1, v: artists.map((_, place) => (place < BANDS.length ? first : last)).join('') };
+  const map: AtlasMapFile = { d: 1, v: artists.map((_, place) => (place < bands.length ? first : last)).join('') };
   const files: Readonly<Record<string, unknown>> = { 'index.json': index, 'map.json': map, '0.json': piece };
   await page.route(
     url => /\/atlas\/[0-9a-f]+\/\w+\.json$/.test(url.pathname),

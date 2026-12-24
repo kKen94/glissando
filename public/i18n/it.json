@@ -223,6 +223,7 @@
   "playlist.noMoreSongs": "Non ci sono altri brani per questa tappa.",
   "playlist.gathering": "Cerco le canzoni per il tuo percorso…",
   "playlist.noSongs": "Non sono riuscito a scaricare le canzoni. Controlla la connessione e riprova.",
+  "playlist.shorter": "Più corta di quanto hai chiesto: meglio pochi brani giusti che tanti a caso o sempre degli stessi artisti. Aggiungi un genere o una lingua e ne trovo altri.",
   "playlist.withoutAtlas": "Non sono riuscito a scaricare tutte le canzoni: questa playlist è fatta con meno brani. Controlla la connessione e riprova.",
   "playlist.late": "Senza risposta in tempo da {{sources}}: questa volta ci sono meno canzoni nuove.",
   "playlist.soundOnly": "Umore dal solo suono",
