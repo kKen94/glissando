@@ -4,6 +4,6 @@
  */
 export default {
   '*': ['prettier --check --ignore-unknown', 'secretlint --maskSecrets'],
-  '*.{js,json,mjs,ts,mts,html}': 'eslint --max-warnings 0 --no-warn-ignored',
+  '*.{js,mjs,ts,mts,html}': 'eslint --max-warnings 0 --no-warn-ignored',
   '*.scss': 'stylelint --max-warnings 0',
 };

@@ -35,7 +35,7 @@ describe('Given the translation files', () => {
     it(`Then ${language} has its keys in alphabetical order`, () => {
       const keys = Object.keys(keysOf(language)).map(key => key.toLowerCase());
 
-      expect(keys, 'Run npm run lint:fix').toEqual([...keys].sort());
+      expect(keys, 'Run npm run format').toEqual([...keys].sort());
     });
 
     it(`Then ${language} has exactly the keys of ${DEFAULT_LANGUAGE}, each with a text`, () => {

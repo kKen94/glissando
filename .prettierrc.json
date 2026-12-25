@@ -19,6 +19,14 @@
       "options": {
         "parser": "angular"
       }
+    },
+    {
+      "files": "public/i18n/*.json",
+      "options": {
+        "plugins": ["prettier-plugin-sort-json"],
+        "jsonRecursiveSort": true,
+        "jsonSortOrder": "{\"/.*/\":\"caseInsensitiveLexical\"}"
+      }
     }
   ]
 }
