@@ -19,7 +19,7 @@ npm run verify      # every check the CI runs, in the same order
 | Command                  | What it does                                                                             |
 | ------------------------ | ---------------------------------------------------------------------------------------- |
 | `npm run typecheck`      | TypeScript on the app (without Node's types) and on every other file                     |
-| `npm run lint`           | ESLint (with angular-eslint and rxjs-x) and Stylelint                                    |
+| `npm run lint`           | ESLint (angular-eslint, rxjs-x) and Stylelint; `npm run lint:fix` corrects, then formats |
 | `npm run format:check`   | Prettier; `npm run format` rewrites the files                                            |
 | `npm run secrets`        | secretlint: no keys or tokens in the files                                               |
 | `npm run check:circular` | madge: no circular imports                                                               |
@@ -42,8 +42,8 @@ The first `npm run e2e` on a machine needs the browsers: `npx playwright install
   the architecture specs in `src/__tests__/architecture` check it, with the file names, the declarations and the
   translation keys.
 - **Five languages:** `public/i18n/{it,en,de,es,fr}.json`, flat keys such as `welcome.text`. Every file has the same
-  keys; a new text goes into all five in the same change. The page starts in the language picked before, else the
-  browser's, else English.
+  keys, in alphabetical order (`npm run lint:fix` puts a new one in its place); a new text goes into all five in the
+  same change. The page starts in the language picked before, else the browser's, else English.
 - **Tests:** unit and architecture tests in `src/__tests__` (Vitest, mirroring `src/app`); end-to-end tests in `e2e`
   (Playwright), which import `test` from `e2e/fixtures.ts`: a request for another site that no fake answers fails the
   test, so no test reaches the internet. Elements are found by their `data-automation` attribute.
