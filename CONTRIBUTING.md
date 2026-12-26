@@ -61,8 +61,8 @@ The first `npm run e2e` on a machine needs the browsers: `npx playwright install
 ## Commits
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), such as
-`feat(welcome): Add the language picker`. The hooks check the staged files and the message before each commit; the CI
-runs `npm run verify` and the end-to-end tests on every push and pull request.
+`feat(welcome): Add the language picker`. Before each commit the hooks format the staged files with Prettier, then check
+them and the message; the CI runs `npm run verify` and the end-to-end tests on every push and pull request.
 
 ## Deploy and rollback
 
