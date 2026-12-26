@@ -1,7 +1,8 @@
 /**
  * Serves the production build the way GitHub Pages serves this repository's site, for the end-to-end tests: the files
- * of `dist/glissando/browser` under `/glissando/`, `/glissando` redirected to `/glissando/`, the site's `404.html` with
- * status 404 for any other address under `/glissando/`, and a plain 404 outside it.
+ * of `dist/glissando/browser` under `/glissando/`, a page with or without its `.html`, `/glissando` redirected to
+ * `/glissando/`, the site's `404.html` with status 404 for any other address under `/glissando/`, and a plain 404
+ * outside it.
  *
  * Usage: `node scripts/serve-dist.ts [port]`, after `npm run build`.
  */
@@ -17,6 +18,7 @@ const TYPES: Readonly<Record<string, string>> = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.ico': 'image/x-icon',
+  '.jpg': 'image/jpeg',
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
@@ -56,13 +58,13 @@ createServer((request, response) => {
   }
   fileFor(pathname)
     .then(async file => {
-      const notFound = file === undefined ? await fileFor(`${BASE}404.html`) : undefined;
-      const served = file ?? notFound;
+      const page = file ?? (await fileFor(`${pathname}.html`));
+      const served = page ?? (await fileFor(`${BASE}404.html`));
       if (!served) {
         end(response, 404);
         return;
       }
-      response.writeHead(file ? 200 : 404, { 'content-type': TYPES[extname(served)] ?? 'application/octet-stream' });
+      response.writeHead(page ? 200 : 404, { 'content-type': TYPES[extname(served)] ?? 'application/octet-stream' });
       createReadStream(served).pipe(response);
     })
     .catch(() => end(response, 400));

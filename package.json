@@ -14,8 +14,9 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build && node scripts/add-404.ts",
+    "build": "ng build && node --import ./scripts/atlas/register.ts scripts/add-pages.ts",
     "atlas": "node --import ./scripts/atlas/register.ts scripts/atlas/build.ts",
+    "pictures": "node scripts/pictures.ts",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.json",
     "lint": "eslint . --max-warnings 0 && stylelint \"src/**/*.scss\" --max-warnings 0",
     "lint:fix": "eslint . --fix --max-warnings 0 && stylelint \"src/**/*.scss\" --fix --max-warnings 0 && npm run format",

@@ -96,12 +96,10 @@ test.describe('Given a playlist made without Spotify', { tag: '@smoke' }, () => 
     await page.getByTestId('copy-list').click();
     await expect(page.getByTestId('toast')).not.toBeEmpty();
 
-    expect(problems).toEqual([]);
-    // GitHub Pages answers an address with no file of its own with the site's 404.html, which is the page itself:
-    // the status says 404 and the browser logs it, but the playlist comes back.
     const reloaded = await page.reload();
-    expect(reloaded?.status()).toBe(404);
+    expect(reloaded?.status()).toBe(200);
     await expect(tracks).toHaveCount(20);
+    expect(problems).toEqual([]);
   });
 
   test('Then a service that does not answer is named, and the playlist is made all the same', async ({
@@ -297,9 +295,9 @@ test.describe('Given a playlist saved in Spotify', () => {
       }
     }, CLIENT_ID);
 
-    await page.goto('./genres');
-    // Opened at its own address, the screen comes from 404.html, which the browser logs: the problems count from here.
     const problems = watchProblems(page);
+
+    await page.goto('./genres');
     await expect(page.getByTestId('listening-permission')).toContainText(en['listening.permission'] ?? '');
     expect(spotify.hits.topArtists).toBe(0);
     await page.getByTestId('listening-allow').click();

@@ -1,5 +1,5 @@
 /**
- * Lets Node run the atlas scripts with the app's own code: it resolves the path aliases of tsconfig.json, such as
+ * Lets Node run a script with the app's own code: it resolves the path aliases of tsconfig.json, such as
  * `@constants`, and the imports written without an extension, such as `./moods.constants`, to the TypeScript files.
  * Node strips the types itself.
  *
