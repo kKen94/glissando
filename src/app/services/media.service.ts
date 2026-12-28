@@ -14,6 +14,9 @@ export class MediaService {
   /** Whether the main pointer is a mouse or a trackpad, rather than a finger. */
   readonly finePointer = this.watch('(pointer: fine)');
 
+  /** Whether the page has a window of its own, as an installed app does. */
+  readonly standalone = this.watch('(display-mode: standalone)');
+
   private watch(query: string): Signal<boolean> {
     const view = this.document.defaultView;
     const list = typeof view?.matchMedia === 'function' ? view.matchMedia(query) : undefined;

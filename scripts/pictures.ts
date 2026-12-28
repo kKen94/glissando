@@ -1,7 +1,7 @@
 /**
- * Takes the two pictures that other apps show with a link to the page: `public/preview.jpg`, the drawing of
- * `docs/images/preview.svg`, and `public/icon.png`, the page's icon for who reads no SVG. The faces are the emoji of the
- * computer it runs on.
+ * Takes the pictures that phones and other apps show for the page: `public/preview.jpg`, the drawing of
+ * `docs/images/preview.svg`, shown with a link to it; and, from `public/favicon.svg`, `public/icon.png`, the icon for who
+ * reads no SVG, and the two larger ones of the installed app. The faces are the emoji of the computer it runs on.
  *
  * Usage: `npm run pictures`, with Chrome installed, after a change to one of the two drawings.
  */
@@ -29,7 +29,12 @@ try {
 
   const icon = await readFile(join(ROOT, 'public/favicon.svg'), 'utf8');
   // Full to the edges: who shows it rounds the corners its own way, and a phone would paint clear ones black.
-  await take(icon.replace(/ rx="\d+"/, ''), { width: 192, height: 192 }, { path: join(ROOT, 'public/icon.png') });
+  const square = icon.replace(/ rx="\d+"/, '');
+  await take(square, { width: 192, height: 192 }, { path: join(ROOT, 'public/icon.png') });
+  await take(square, { width: 512, height: 512 }, { path: join(ROOT, 'public/icon-512.png') });
+  // Android may cut this one to its own shape, down to a circle four fifths as wide: the line stays inside it.
+  const inside = `<style>body{background:#17161c}svg{box-sizing:border-box;padding:10vw}</style>${square}`;
+  await take(inside, { width: 512, height: 512 }, { path: join(ROOT, 'public/icon-maskable.png') });
 } finally {
   await browser.close();
 }

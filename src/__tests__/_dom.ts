@@ -45,17 +45,26 @@ export const hasAutomation = (root: ParentNode, id: string): boolean =>
 export const textOf = (root: ParentNode, id: string): string => byAutomation(root, id).textContent?.trim() ?? '';
 
 /**
- * Makes the screen wide or narrow, and the pointer a mouse or a finger, as `matchMedia` tells the page.
+ * Makes the screen wide or narrow, the pointer a mouse or a finger, and the page an app or not, as `matchMedia` tells
+ * the page.
  *
  * @param media What the screen is.
  * @param media.wide At least 960 px wide.
  * @param media.fine A mouse rather than a finger.
+ * @param media.standalone A window of its own, as an installed app has, rather than a browser's tab.
  * @returns A way to change the width later, as resizing the window does.
  */
-export const useMedia = ({ wide = false, fine = false } = {}): { resize: (wide: boolean) => void } => {
+export const useMedia = ({ wide = false, fine = false, standalone = false } = {}): {
+  resize: (wide: boolean) => void;
+} => {
   const listeners: ((event: { matches: boolean }) => void)[] = [];
+  const answers: Readonly<Record<string, boolean>> = {
+    '(min-width: 960px)': wide,
+    '(pointer: fine)': fine,
+    '(display-mode: standalone)': standalone,
+  };
   const matchMedia = vi.fn((query: string) => ({
-    matches: query.includes('min-width') ? wide : fine,
+    matches: answers[query] ?? false,
     addEventListener: (_: string, listener: (event: { matches: boolean }) => void) => {
       if (query.includes('min-width')) {
         listeners.push(listener);

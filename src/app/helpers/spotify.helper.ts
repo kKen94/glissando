@@ -1,7 +1,14 @@
-import { COVER_MIN_WIDTH } from '@constants';
+import { COVER_MIN_WIDTH, SHARED_KEY_PARAMETER } from '@constants';
 import type { TrackItem } from '@models';
 
 import { comparableName } from './atlas.helper';
+
+/**
+ * The key in what a person pastes in the field of the Client ID: the one a Glissando link carries, such as the link the
+ * settings give to share, or the text as it is.
+ */
+export const keyIn = (text: string): string =>
+  new URLSearchParams(text.split('#')[1]).get(SHARED_KEY_PARAMETER) ?? text;
 
 /** Whether an artist of the atlas and one of Spotify's are the same, written alike or one inside the other. */
 export const sameArtist = (wanted: string, found: string): boolean => {

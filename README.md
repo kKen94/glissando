@@ -59,13 +59,23 @@
 Spotify gives a key only to Premium accounts. If yours is not, someone who has Premium can add you to the five users of
 their key and send you their Glissando link.
 
+## On your phone, as an app
+
+Add the page to your Home Screen: on an iPhone with Safari's Share button, on Android from Chrome's menu, under “Install
+and create shortcut”. It opens full screen and at once, and makes its lists even without a network: only Spotify and the
+newest songs need one. It takes about 10 MB.
+
+On an iPhone, the app does not see what you did in Safari. To bring your key along, copy your link in the settings,
+under “Share your key”, and paste it in the app.
+
 ## Your data stays with you
 
 Glissando has no server, no cookies and no analytics. Your choices and the songs of your last playlists are kept only in
 your browser. What it reads from Spotify stays in the browser's memory while the page is open, and goes nowhere else.
 The page downloads only the parts of its list of songs that suit you: GitHub, which hosts it, sees which parts, never
-what you listen to. To find new songs, the page asks open music services (ListenBrainz, MusicBrainz and ReccoBeats) with
-only the artists you type, the exact genres you pick and the codes of the songs found there.
+what you listen to. The installed app downloads the whole list. To find new songs, the page asks open music services
+(ListenBrainz, MusicBrainz and ReccoBeats) with only the artists you type, the exact genres you pick and the codes of
+the songs found there.
 
 ## What it does not do well yet
 

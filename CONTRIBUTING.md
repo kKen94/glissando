@@ -29,7 +29,7 @@ npm run verify      # every check the CI runs, in the same order
 | `npm run build`          | the production build in `dist/glissando/browser`, for `/glissando/`                      |
 | `npm run e2e`            | Playwright on the production build, served as GitHub Pages serves it (run `build` first) |
 | `npm run smoke`          | only the `@smoke` tests; with `BASE_URL=https://…` they run against that address instead |
-| `npm run pictures`       | the picture and the icon that other apps show with a link, taken with Chrome             |
+| `npm run pictures`       | the picture other apps show with a link, and the icons, taken with Chrome                |
 
 The first `npm run e2e` on a machine needs the browsers: `npx playwright install` (about 300 MB).
 
@@ -51,6 +51,9 @@ The first `npm run e2e` on a machine needs the browsers: `npx playwright install
 - **Each screen has its address,** such as `/glissando/playlist`, and in the build a copy of `index.html` with its name:
   a reload opens the page, and a link to a screen shows the preview where it is sent. An address of no screen gets
   `404.html`, one more copy, and goes back to the start.
+- **Installed as an app,** the page opens from a copy on the device, with the whole atlas: `public/service-worker.js`
+  starts Angular's service worker, and `ngsw-config.json` says what it keeps. The development server has none: try it on
+  the build, with `npm run e2e`. See [ADR 0008](docs/adr/0008-installed-app.md).
 - **Spotify** is reached from the browser, with each person's own key: see
   [ADR 0005](docs/adr/0005-spotify-from-the-browser.md). With Spotify connected, the page reads the artists and songs
   the person plays most, in the browser and in memory only, to pick the genres and favour known songs: see
@@ -71,12 +74,20 @@ Every push to `main` that passes the checks and the end-to-end tests is publishe
 `@smoke` tests then run against the published page. To roll back, revert the commit (`git revert <sha>`) and push: the
 CI publishes the previous version.
 
+An installed app shows a release from the opening after the one that downloads it. If a release breaks the installed
+apps and no other can reach them, take the copy off the devices: in the last line of `public/service-worker.js`, start
+`./safety-worker.js` in place of `./ngsw-worker.js`, and push. About ten seconds into its next opening each app loses
+its copy, not what the person saved, and from then on it works from the network. When the fault is mended, put the line
+back. Never move or rename that file: every installed app asks for it at its address.
+
 ## The pictures
 
 Those of the README are in `docs/images`. The drawings take the shapes and the colours of the welcome screen; the demo
 is a recording of the page, with a list made from the atlas alone. When a screen it shows changes, record it again in
 both themes, with a still picture for those who prefer less motion.
 
-`public/preview.jpg` is the picture a link to the page shows, for instance in a chat, and `public/icon.png` the icon for
-who reads no SVG. After a change to `docs/images/preview.svg` or `public/favicon.svg`, take them again with
-`npm run pictures`, on a Mac: the faces are the emoji of the computer it runs on.
+`public/preview.jpg` is the picture a link to the page shows, for instance in a chat. `public/icon.png` is the icon for
+who reads no SVG, an iPhone among them; `icon-512.png` and `icon-maskable.png` are those of the installed app, the
+second with room around the drawing, as Android cuts it to a shape of its own. After a change to
+`docs/images/preview.svg` or `public/favicon.svg`, take them again with `npm run pictures`, on a Mac: the faces are the
+emoji of the computer it runs on.

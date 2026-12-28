@@ -34,6 +34,14 @@ export default defineConfig(
     },
   },
   {
+    // The browser runs it as it is, outside the page: a plain script, with what a service worker has.
+    files: ['public/service-worker.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: { caches: 'readonly', importScripts: 'readonly', self: 'readonly', URL: 'readonly' },
+    },
+  },
+  {
     files: ['**/*.{ts,mts}'],
     extends: [tseslint.configs.recommendedTypeChecked, tseslint.configs.stylistic],
     plugins: { 'import-x': importX },

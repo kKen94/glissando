@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/@angular/service-worker/config/schema.json",
+  "index": "/index.html",
+  "navigationUrls": ["/**", "!/**/*.*"],
+  "assetGroups": [
+    {
+      "name": "app",
+      "installMode": "prefetch",
+      "resources": {
+        "files": [
+          "/favicon.svg",
+          "/i18n/*.json",
+          "/index.html",
+          "/manifest.webmanifest",
+          "/*.css",
+          "/*.js",
+          "!/service-worker.js"
+        ]
+      },
+      "cacheQueryOptions": { "ignoreSearch": true }
+    },
+    {
+      "name": "songs",
+      "installMode": "prefetch",
+      "resources": {
+        "files": ["/atlas/d4537a402010/*.json"]
+      }
+    }
+  ]
+}

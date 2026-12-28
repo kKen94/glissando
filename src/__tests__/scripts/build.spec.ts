@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ATLAS_FOLDER, ATLAS_PLAN } from '@constants';
@@ -15,6 +15,7 @@ import {
   writeBatches,
   writeMap,
 } from '../../../scripts/atlas/build';
+import { ROOT_DIR } from '../_paths';
 
 /** The network and the cache of the script, in memory: each test fills the cache, and reads what is written. */
 const net = vi.hoisted(() => {
@@ -128,14 +129,21 @@ const published = (titles: readonly string[] = []): AtlasFiles => ({
   ],
 });
 
-/** The files of the atlas a merge wrote: the path and the content of the index, of its only piece and of the constant. */
-const written = (): { paths: string[]; index: AtlasIndexFile; piece: AtlasPieceFile; constant: string } => {
-  const [index, piece, constant] = net.writeText.mock.calls.map(([, text]) => text) as [string, string, string];
+/** What a merge wrote: the paths, the index of the atlas, its only piece, the constant and what the installed app keeps. */
+const written = (): {
+  paths: string[];
+  index: AtlasIndexFile;
+  piece: AtlasPieceFile;
+  constant: string;
+  kept: string;
+} => {
+  const [index = '', piece = '', constant = '', kept = ''] = net.writeText.mock.calls.map(([, text]) => text);
   return {
     paths: net.writeText.mock.calls.map(([path]) => path),
     index: JSON.parse(index) as AtlasIndexFile,
     piece: JSON.parse(piece) as AtlasPieceFile,
     constant,
+    kept,
   };
 };
 
@@ -167,19 +175,21 @@ describe('Given the merge of the atlas', () => {
     expect(net.writeText).not.toHaveBeenCalled();
   });
 
-  it('Then the index and the pieces go in a folder named by their content, which the constant names', () => {
+  it('Then the index and the pieces go in a folder named by their content, for the page and for the installed app', () => {
     fillCache();
 
     merge();
-    const { paths, index, piece, constant } = written();
+    const { paths, index, piece, constant, kept } = written();
 
     expect(index.version).toMatch(/^[0-9a-f]{12}$/);
-    expect(paths.map(path => path.replace(/^.*(?=public|src)/, ''))).toEqual([
+    expect(paths.map(path => relative(ROOT_DIR, path))).toEqual([
       `public/atlas/${index.version}/index.json`,
       `public/atlas/${index.version}/0.json`,
       'src/app/constants/atlas-file.constants.ts',
+      'ngsw-config.json',
     ]);
     expect(constant).toContain(`export const ATLAS_FOLDER = 'atlas/${index.version}';`);
+    expect(kept.match(/\/atlas\/[^"]+/g)).toEqual([`/atlas/${index.version}/*.json`]);
     expect(index.artists.n).toEqual(['Name a1', 'Name a2']);
     expect(piece.artists.near).toEqual([[1], []]);
     expect([piece.songs.t, piece.songs.y, piece.songs.m]).toEqual([

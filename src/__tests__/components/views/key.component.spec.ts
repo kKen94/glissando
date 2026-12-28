@@ -171,6 +171,28 @@ describe('Given the guide to the Spotify key', () => {
       expect(TestBed.inject(SpotifyKeyService).clientId()).toBe(CLIENT_ID);
     });
 
+    it('Then the link the settings give in another browser is as good as the Client ID it carries', async () => {
+      expect.assertions(3);
+
+      const screen = await keyScreen();
+      await type(screen, `${ROOT}#key=${CLIENT_ID}`);
+
+      expect(textOf(screen.page, 'key-saved')).toContain('••••cdef');
+      expect(TestBed.inject(SpotifyKeyService).clientId()).toBe(CLIENT_ID);
+      // The person pasted their own key: they can still share it.
+      expect(TestBed.inject(SpotifyKeyService).shared()).toBe(false);
+    });
+
+    it('Then a link with no key, or with a broken one, is pointed out', async () => {
+      expect.assertions(2);
+
+      const screen = await keyScreen(() => useClipboard({ paste: () => Promise.resolve(`${ROOT}#key=0123`) }));
+      await tap(screen.fixture, 'paste');
+      expect(hasAutomation(screen.page, 'key-invalid')).toBe(true);
+      await type(screen, ROOT);
+      expect(hasAutomation(screen.page, 'key-invalid')).toBe(false);
+    });
+
     it('Then an input event from elsewhere is ignored', async () => {
       expect.assertions(1);
 

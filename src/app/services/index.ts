@@ -3,6 +3,7 @@ export * from './browser.service';
 export * from './clipboard.service';
 export * from './discovery.service';
 export * from './feedback.service';
+export * from './installed-app.service';
 export * from './journey.service';
 export * from './language.service';
 export * from './listening.service';

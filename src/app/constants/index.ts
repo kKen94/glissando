@@ -11,6 +11,7 @@ export * from './listening.constants';
 export * from './moods.constants';
 export * from './path.constants';
 export * from './season.constants';
+export * from './service-worker-url.constants';
 export * from './sound.constants';
 export * from './sources.constants';
 export * from './spotify.constants';

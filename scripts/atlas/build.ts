@@ -15,14 +15,15 @@
  * - `batches`: the new songs with a sound that no reader has rated yet and the Italian artists whose genres none has told,
  *   a line each, in files, and the id of each key.
  * - `merge`: the atlas, from the cache and the readers' `ratings.json` and `artist-genres.json`, cut in pieces, into a
- *   folder of `public/atlas/` and the constant that names it. It stops, writing nothing, when a file of the cache is
- *   missing or the atlas would have no songs. The atlas published before stays there until the next one, as a page open
- *   since then still asks for its pieces; the older ones can go.
+ *   folder of `public/atlas/`, named in a constant and in the list of what the installed app keeps. It stops, writing
+ *   nothing, when a file of the cache is missing or the atlas would have no songs. The atlas published before stays there
+ *   until the next one, as a page open since then still asks for its pieces; the older ones can go.
  * - `listeners`: what public listeners of ListenBrainz play, for the map of the artists. It needs the token too.
  * - `map`: the map of the artists, next to the atlas the page uses now. A new atlas needs its own, or the page goes on
  *   without knowing which artists are close to a person's.
  */
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ATLAS_FOLDER, ATLAS_PLAN } from '@constants';
@@ -160,8 +161,8 @@ export const writeBatches = (): void => {
 };
 
 /**
- * Writes the atlas where the page finds it: a folder named by its content, with the index and a file for each piece, and
- * the constant that names the folder.
+ * Writes the atlas where the page finds it: a folder named by its content, with the index and a file for each piece, the
+ * constant that names the folder, and its name in what the installed app keeps: this atlas alone, not the one before.
  *
  * @param atlas The index and the pieces.
  * @returns The version, which names the folder.
@@ -182,6 +183,8 @@ export const writeAtlas = ({ index, pieces }: AtlasFiles): string => {
       '',
     ].join('\n'),
   );
+  const kept = join(ROOT, 'ngsw-config.json');
+  writeText(kept, readFileSync(kept, 'utf8').replace(ATLAS_FOLDER, `atlas/${version}`));
   return version;
 };
 

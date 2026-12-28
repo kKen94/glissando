@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { LanguageService, ToastService } from '@services';
+import { InstalledAppService, LanguageService, ToastService } from '@services';
 import { ShellComponent } from '@views';
 
 import { clearStorage, provideScreenTesting } from '../../_dom';
@@ -85,5 +85,14 @@ describe('Given the frame of the screens', () => {
     await shell([provideListening(listening)]);
 
     expect(listening.ensure).toHaveBeenCalledOnce();
+  });
+
+  it('Then the installed app starts to keep its copy as the page opens', async () => {
+    expect.assertions(1);
+
+    const app = { keepCopy: vi.fn<InstalledAppService['keepCopy']>().mockResolvedValue() };
+    await shell([{ provide: InstalledAppService, useValue: app }]);
+
+    expect(app.keepCopy).toHaveBeenCalledOnce();
   });
 });

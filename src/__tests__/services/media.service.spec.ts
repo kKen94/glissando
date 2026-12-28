@@ -16,6 +16,7 @@ describe('Given the screen and the pointer', () => {
 
     expect(media.wide()).toBe(false);
     expect(media.finePointer()).toBe(false);
+    expect(media.standalone()).toBe(false);
   });
 
   it('Then a wide window with a mouse is told apart, and a resize is followed', () => {
@@ -24,7 +25,14 @@ describe('Given the screen and the pointer', () => {
 
     expect(media.wide()).toBe(true);
     expect(media.finePointer()).toBe(true);
+    expect(media.standalone()).toBe(false);
     screen.resize(false);
     expect(media.wide()).toBe(false);
+  });
+
+  it('Then an installed app is told apart from a browser’s tab', () => {
+    useMedia({ standalone: true });
+
+    expect(TestBed.inject(MediaService).standalone()).toBe(true);
   });
 });

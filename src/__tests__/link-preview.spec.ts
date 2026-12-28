@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { PAGE_FILE, PUBLIC_DIR } from './_paths';
+import { iconOf } from './_png';
+
 const SITE = 'https://kken94.github.io/glissando/';
 
-const read = (path: string): Buffer => readFileSync(join(import.meta.dirname, '../..', path));
-
-const page = new DOMParser().parseFromString(read('src/index.html').toString(), 'text/html');
+const page = new DOMParser().parseFromString(readFileSync(PAGE_FILE, 'utf8'), 'text/html');
 
 /** What a `meta` line of the page says. */
 const contentOf = (name: string): string =>
@@ -36,7 +37,7 @@ describe('Given a link to the page, sent in a chat', () => {
   });
 
   it('Then its picture has a full address, the size the page says, and a weight every app accepts', () => {
-    const picture = read('public/preview.jpg');
+    const picture = readFileSync(join(PUBLIC_DIR, 'preview.jpg'));
     const said = { width: Number(contentOf('og:image:width')), height: Number(contentOf('og:image:height')) };
 
     expect(contentOf('og:image')).toBe(`${SITE}preview.jpg`);
@@ -50,13 +51,10 @@ describe('Given a link to the page, sent in a chat', () => {
 describe('Given the icon for who reads no SVG', () => {
   it('Then it is a square of the size the page says, with no clear corners, which a phone would paint black', () => {
     const icon = page.querySelector('link[rel="icon"][type="image/png"]');
-    const picture = read(`public/${icon?.getAttribute('href') ?? ''}`);
-    const [width, height, colours] = [picture.readUInt32BE(16), picture.readUInt32BE(20), picture.readUInt8(25)];
-    const opaque = 2;
+    const drawn = iconOf(join(PUBLIC_DIR, icon?.getAttribute('href') ?? ''));
 
     expect(page.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href')).toBe(icon?.getAttribute('href'));
-    expect(`${width}x${height}`).toBe(icon?.getAttribute('sizes'));
-    expect(width).toBe(height);
-    expect(colours).toBe(opaque);
+    expect(drawn).toEqual({ size: icon?.getAttribute('sizes'), isOpaque: true });
+    expect(drawn.size).toMatch(/^(\d+)x\1$/);
   });
 });

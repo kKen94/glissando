@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { COPIED_MS, SCREENS, SPOTIFY_APP_NAME, SPOTIFY_DASHBOARD_URL } from '@constants';
+import { keyIn } from '@helpers';
 import type { FormValue } from '@models';
 import {
   ClipboardService,
@@ -114,9 +115,9 @@ export class KeyComponent {
     void this.router.navigate([this.returnTo()]);
   }
 
-  /** Saves a Client ID; a wrong one is pointed out once it is whole, or at once when it was pasted. */
+  /** Saves a Client ID or the one of a link; a wrong one is pointed out once it is whole, or at once when pasted. */
   private accept(text: string, pasted: boolean): void {
-    const saved = this.key.save(text);
+    const saved = this.key.save(keyIn(text));
     const whole = text.replace(/\s+/g, '').length >= 32;
     this.invalid.set(!saved && (pasted || whole));
   }

@@ -10,7 +10,7 @@ import {
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 
-import { ListeningService, ToastService } from '@services';
+import { InstalledAppService, ListeningService, ToastService } from '@services';
 
 import { ToastComponent } from '../shared/toast/toast.component';
 import { TopBarComponent } from '../shared/top-bar/top-bar.component';
@@ -20,7 +20,8 @@ import { TopBarComponent } from '../shared/top-bar/top-bar.component';
  * page goes back to the top and the focus moves to the new title, so a screen reader reads where the person is. A
  * message with an undo goes away with its screen: what it would undo is no longer there. The person's listening on
  * Spotify is read as the page opens, when a connection allows it, so the screens that use it find it ready; a new
- * connection reads it from the connect screen.
+ * connection reads it from the connect screen. The installed app starts to keep its copy here too, once its first
+ * files have come.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +38,7 @@ export class ShellComponent {
 
   constructor() {
     void this.listening.ensure();
+    void inject(InstalledAppService).keepCopy();
     let first = true;
     const subscription = inject(Router)
       .events.pipe(filter(event => event instanceof NavigationEnd))
