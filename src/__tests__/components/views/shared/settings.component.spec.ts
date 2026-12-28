@@ -60,6 +60,14 @@ describe('Given the settings', () => {
       expect(sheet(screen).hasAttribute('open')).toBe(false);
     });
 
+    it('Then the title of the sheet takes the focus', async () => {
+      expect.assertions(1);
+
+      const screen = await openSettings();
+
+      expect(document.activeElement).toBe(sheet(screen).querySelector('#settings-title'));
+    });
+
     it('Then a browser with modal dialogs uses them', async () => {
       expect.assertions(2);
 

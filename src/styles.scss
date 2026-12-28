@@ -65,6 +65,13 @@ button {
   outline-offset: 2px;
 }
 
+// The title of a screen or of a sheet takes the focus from the page, never from the keyboard: it tells who listens
+// where they are, and there is nothing to press, so no ring. Just back from Spotify the browser would draw it even for
+// a finger.
+:is(h1, h2):focus-visible {
+  outline: none;
+}
+
 // The frame and the screens.
 .app {
   display: flex;
@@ -151,7 +158,6 @@ h1 {
   margin: 6px 0 10px;
   font: 600 clamp(30px, 8.6vw, 38px) / 1.06 var(--serif);
   letter-spacing: -0.01em;
-  outline: none;
 }
 
 h2 {

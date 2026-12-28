@@ -1,5 +1,7 @@
 /**
- * Opens a sheet over the page: as a modal dialog, or by its attribute in a browser without modal dialogs.
+ * Opens a sheet over the page: as a modal dialog, or by its attribute in a browser without modal dialogs. Its title
+ * takes the focus, as the title of a screen does: the browser would give it to the close button, which on an iPhone
+ * shows a ring even when the sheet is opened with a finger.
  *
  * @param dialog - The sheet.
  */
@@ -9,6 +11,7 @@ export const openSheet = (dialog: HTMLDialogElement): void => {
   } else {
     dialog.setAttribute('open', '');
   }
+  dialog.querySelector('h2')?.focus();
 };
 
 /**

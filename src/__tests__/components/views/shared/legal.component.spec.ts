@@ -86,6 +86,14 @@ describe('Given the terms and privacy sheet', () => {
     expect(missing).toEqual([]);
   });
 
+  it('Then its title takes the focus as it opens', async () => {
+    expect.assertions(1);
+
+    const screen = await openLegal();
+
+    expect(document.activeElement).toBe(sheet(screen).querySelector('h2'));
+  });
+
   it('Then the close button and a tap on the backdrop close it, and a tap inside it does not', async () => {
     expect.assertions(4);
 

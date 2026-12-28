@@ -37,6 +37,21 @@ describe('Given a sheet', () => {
     });
   });
 
+  it('Then its title takes the focus, not the close button', () => {
+    expect.assertions(1);
+
+    const dialog = plainDialog();
+    const title = document.createElement('h2');
+    title.tabIndex = -1;
+    dialog.append(document.createElement('button'), title);
+    document.body.append(dialog);
+    openSheet(dialog);
+    const focused = document.activeElement;
+    dialog.remove();
+
+    expect(focused).toBe(title);
+  });
+
   it('Then a tap on the backdrop closes it, and a tap inside it, or a selection dragged out of it, does not', () => {
     expect.assertions(3);
 

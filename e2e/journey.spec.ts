@@ -193,6 +193,7 @@ test.describe('Given a playlist saved in Spotify', () => {
     await page.getByTestId('consent').getByTestId('legal-open').click();
     const legal = page.getByRole('dialog', { name: en['legal.title'] ?? '' });
     await expect(legal).toContainText(en['legal.terms.beneficiary'] ?? '');
+    await expect(legal.getByRole('heading', { level: 2 })).toBeFocused();
     await legal.getByTestId('legal-close').click();
     await expect(legal).toBeHidden();
     await page.getByTestId('connect').click();
@@ -235,6 +236,20 @@ test.describe('Given a playlist saved in Spotify', () => {
     await page.getByTestId('connect').click();
     await expect(page).toHaveURL(/\/genres$/);
     expect(spotify.hits.token).toBe(1);
+  });
+
+  test('Then back from the sign-in the title takes the focus, for who listens to the page, and shows no ring', async ({
+    page,
+    spotify,
+  }) => {
+    await page.goto(`./#key=${CLIENT_ID}`);
+    await page.getByTestId('connect').click();
+    await expect(page).toHaveURL(/\/genres$/);
+    expect(spotify.hits.token).toBe(1);
+
+    const title = page.locator('main h1');
+    await expect(title).toBeFocused();
+    await expect(title).toHaveCSS('outline-style', 'none');
   });
 
   test('Then an account connected before the page read listening gives the permission, and gets its genres', async ({
