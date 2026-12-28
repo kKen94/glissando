@@ -50,7 +50,7 @@ describe('Given the note about the listening on Spotify', () => {
 
     const { fixture, page } = await noteIn('needsPermission');
     const note = byAutomation(page, 'listening-permission');
-    // The link is a button of its own: the spaces around it count once, as the page shows them.
+    // The sentence with the link is a button: the spaces around it count once, as the page shows them.
     expect(textOf(note, 'consent').replace(/\s+/gu, ' ')).toBe(
       `${textIn('en', 'spotify.consent')} ${textIn('en', 'spotify.agree')} ${textIn('en', 'spotify.agreeLink')}.`,
     );

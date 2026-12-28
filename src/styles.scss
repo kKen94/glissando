@@ -243,9 +243,11 @@ code {
   background: none;
 }
 
-// A link inside a sentence, such as the terms in the consent line: it keeps the text's size and color.
+// A link inside a sentence, such as the terms in the consent line: the whole sentence is the button, and only the words
+// of the link are underlined. A button is laid out as one block: on two lines, the link alone would leave its sentence.
 .text-link {
   font: inherit;
+  text-align: inherit;
 }
 
 .link-button,
@@ -254,6 +256,10 @@ code {
   border: 0;
   background: none;
   color: inherit;
+}
+
+.link-button,
+.text-link span {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

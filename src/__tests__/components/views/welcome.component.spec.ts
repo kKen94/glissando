@@ -76,7 +76,7 @@ describe('Given the welcome screen', () => {
       });
 
       expect(textOf(page, 'lead')).toBe(TRANSLATIONS.en['welcome.friend']);
-      // The link is a button of its own: the spaces around it count once, as the page shows them.
+      // The sentence with the link is a button: the spaces around it count once, as the page shows them.
       expect(textOf(page, 'consent').replace(/\s+/gu, ' ')).toBe(
         `${textIn('en', 'spotify.consent')} ${textIn('en', 'spotify.agree')} ${textIn('en', 'spotify.agreeLink')}.`,
       );

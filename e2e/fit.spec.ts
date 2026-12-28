@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { brokenLines } from './broken-lines';
 import { expect, test } from './fixtures';
 import { CLIENT_ID } from './spotify';
 
@@ -28,7 +29,7 @@ const sidewaysOverflow = async (page: Page): Promise<number> =>
 const touchingLinks = async (page: Page): Promise<string[]> =>
   page.evaluate(gap => {
     // A link in a text may go on to the next line: each of its lines is a box of its own.
-    const boxes = [...document.querySelectorAll<HTMLElement>('a, button')]
+    const boxes = [...document.querySelectorAll<HTMLElement>('a, button, button > span')]
       .filter(link => link.checkVisibility() && getComputedStyle(link).textDecorationLine === 'underline')
       .flatMap(link => [...link.getClientRects()].map(box => ({ link, box })));
     return boxes.flatMap(({ link, box }) =>
@@ -45,10 +46,14 @@ const touchingLinks = async (page: Page): Promise<string[]> =>
     );
   }, LINKS_GAP);
 
-/** Measures each screen it is told about, and expects every one of them to fit, with its links apart. */
+/**
+ * Measures each screen it is told about, and expects every one of them to fit, with its links apart and its consent
+ * text in one piece.
+ */
 const fitMeter = (page: Page): { measure: (screen: string) => Promise<void>; expectAllFit: () => void } => {
   const overflow: Record<string, number> = {};
   const touching: string[] = [];
+  const broken: string[] = [];
   return {
     measure: async screen => {
       // The screen is drawn once its title is, and laid out by the next frame.
@@ -58,10 +63,12 @@ const fitMeter = (page: Page): { measure: (screen: string) => Promise<void>; exp
       );
       overflow[screen] = await sidewaysOverflow(page);
       touching.push(...(await touchingLinks(page)).map(links => `${screen}: ${links}`));
+      broken.push(...(await brokenLines(page)).map(line => `${screen}: ${line}`));
     },
     expectAllFit: () => {
       expect(overflow).toEqual(Object.fromEntries(Object.keys(overflow).map(screen => [screen, 0])));
       expect(touching).toEqual([]);
+      expect(broken).toEqual([]);
     },
   };
 };
