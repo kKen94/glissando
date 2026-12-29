@@ -238,6 +238,26 @@ test.describe('Given a playlist saved in Spotify', () => {
     expect(spotify.hits.token).toBe(1);
   });
 
+  test('Then a friend link opened where the page is already open carries the key too', async ({ page, spotify }) => {
+    const lead = page.getByTestId('lead');
+    await page.goto('./');
+    await expect(lead).toHaveText(en['welcome.text'] ?? '');
+    await page.evaluate(() => (document.documentElement.dataset['opened'] = 'before the link'));
+
+    // Only the part after `#` changes, so the browser loads nothing again: twice, as a link may be opened again.
+    for (const time of ['first', 'second']) {
+      await page.goto(`./#key=${CLIENT_ID}`);
+      await expect(lead, `the ${time} time`).toHaveText(en['welcome.friend'] ?? '');
+      await expect(page, `the ${time} time`).toHaveURL(/\/glissando\/$/);
+      await expect(page.locator('main h1'), `the ${time} time`).toBeFocused();
+    }
+
+    await expect(page.locator('html'), 'the page opened before the link').toHaveAttribute('data-opened');
+    await page.getByTestId('connect').click();
+    await expect(page).toHaveURL(/\/genres$/);
+    expect(spotify.hits.token).toBe(1);
+  });
+
   test('Then back from the sign-in the title takes the focus, for who listens to the page, and shows no ring', async ({
     page,
     spotify,

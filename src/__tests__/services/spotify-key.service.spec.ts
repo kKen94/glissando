@@ -51,7 +51,7 @@ describe('Given the Spotify key', () => {
     it('Then the key is kept as shared, and the address loses it so it is not shared again by mistake', () => {
       const { key, browser } = keyAt(`${ROOT}#key=${CLIENT_ID}`);
 
-      key.takeSharedKey();
+      expect(key.takeSharedKey()).toBe(true);
 
       expect(key.clientId()).toBe(CLIENT_ID);
       expect(key.shared()).toBe(true);
@@ -61,7 +61,7 @@ describe('Given the Spotify key', () => {
     it('Then a broken key is not kept, and the address loses it all the same', () => {
       const { key, browser } = keyAt(`${ROOT}#key=nonsense`);
 
-      key.takeSharedKey();
+      expect(key.takeSharedKey()).toBe(true);
 
       expect(key.clientId()).toBeUndefined();
       expect(browser.replaceAddress).toHaveBeenCalledWith(ROOT);
@@ -70,7 +70,7 @@ describe('Given the Spotify key', () => {
     it('Then an address without a key changes nothing', () => {
       const { key, browser } = keyAt(`${ROOT}genres`);
 
-      key.takeSharedKey();
+      expect(key.takeSharedKey()).toBe(false);
 
       expect(browser.replaceAddress).not.toHaveBeenCalled();
     });

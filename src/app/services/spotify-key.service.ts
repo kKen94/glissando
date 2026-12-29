@@ -57,19 +57,22 @@ export class SpotifyKeyService {
 
   /**
    * Takes the key from a friend's link, `…/#key=<client id>`, and removes it from the address so it is not shared
-   * again by mistake. Runs before the first screen.
+   * again by mistake. Runs before the first screen, and when the link is opened where the page already is.
+   *
+   * @returns Whether the address had a key, good or broken.
    */
-  takeSharedKey(): void {
+  takeSharedKey(): boolean {
     const address = this.browser.address();
     const clientId = new URLSearchParams(address.hash.slice(1)).get(SHARED_KEY_PARAMETER);
     if (clientId === null) {
-      return;
+      return false;
     }
     if (CLIENT_ID_PATTERN.test(clientId)) {
       this.keep({ clientId, shared: true });
     }
     address.hash = '';
     this.browser.replaceAddress(address.href);
+    return true;
   }
 
   private keep(key: StoredKey): void {

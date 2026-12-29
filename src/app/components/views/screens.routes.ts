@@ -1,7 +1,7 @@
 import { type Routes } from '@angular/router';
 
 import { SCREENS } from '@constants';
-import { needsPlaylistGuard, needsSavedGuard, needsStartGuard, startFromMoodsGuard } from '@guards';
+import { needsPlaylistGuard, needsSavedGuard, needsStartGuard, startFromMoodsGuard, takeSharedKeyGuard } from '@guards';
 
 import { ConnectComponent } from './connect/connect.component';
 import { DetailsComponent } from './details/details.component';
@@ -18,7 +18,14 @@ import { WelcomeComponent } from './welcome/welcome.component';
  * first download carries only Angular and the start-up.
  */
 export const SCREEN_ROUTES: Routes = [
-  { path: SCREENS.welcome, pathMatch: 'full', canActivate: [startFromMoodsGuard], component: WelcomeComponent },
+  {
+    path: SCREENS.welcome,
+    pathMatch: 'full',
+    canActivate: [takeSharedKeyGuard, startFromMoodsGuard],
+    // Also when only the part after `#` changes, as for a friend's link opened where this screen already is.
+    runGuardsAndResolvers: 'always',
+    component: WelcomeComponent,
+  },
   { path: SCREENS.start, component: StartComponent },
   { path: SCREENS.key, component: KeyComponent },
   { path: SCREENS.connect, component: ConnectComponent },

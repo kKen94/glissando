@@ -32,7 +32,8 @@ Option 1: the only one that works for everyone today without a server.
   songs they like.
 - The key and the session stay in the browser's local storage, the sign-in in progress in its session storage. A session
   belongs to the key it was made with: with another key, the person signs in again.
-- A key that arrives in a link (`#key=…`) is taken, and removed from the address at once.
+- A key that arrives in a link (`#key=…`) is taken, and removed from the address at once, even when the link is opened
+  where the page already is.
 - The songs come from the atlas, with or without Spotify: with Spotify, the page looks each one up and saves the
   playlist. A song Spotify did not answer for stops the save, with a message, rather than being left out. A person's own
   songs are not read: their sound would come from ReccoBeats, and sending Spotify data there waits for a decision on the
