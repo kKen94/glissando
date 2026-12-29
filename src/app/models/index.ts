@@ -1,3 +1,5 @@
+export * from './about-item.model';
+export * from './about-step.model';
 export * from './atlas-file.model';
 export * from './atlas-song.model';
 export * from './atlas-wanted.model';

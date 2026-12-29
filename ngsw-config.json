@@ -14,7 +14,10 @@
           "/manifest.webmanifest",
           "/*.css",
           "/*.js",
-          "!/service-worker.js"
+          "!/service-worker.js",
+          "!/ngsw-worker.js",
+          "!/safety-worker.js",
+          "!/worker-basic.min.js"
         ]
       },
       "cacheQueryOptions": { "ignoreSearch": true }

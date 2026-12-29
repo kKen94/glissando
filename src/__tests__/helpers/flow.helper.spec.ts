@@ -12,4 +12,9 @@ describe('Given the screens and the ways through them', () => {
     expect(screenOf('/done/')).toBe(SCREENS.done);
     expect(screenOf('/no/such/page')).toBeUndefined();
   });
+
+  it('Then the page of a language is the welcome screen', () => {
+    expect(['/it', '/de?x=1', '/es/', '/fr#key=1'].map(screenOf)).toEqual(Array(4).fill(SCREENS.welcome));
+    expect(screenOf('/pt')).toBeUndefined();
+  });
 });

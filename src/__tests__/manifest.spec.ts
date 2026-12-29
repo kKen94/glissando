@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { PAGE_FILE, PUBLIC_DIR } from './_paths';
+import { DEFAULT_LANGUAGE } from '@constants';
+
+import { SITE_URL } from '../../scripts/pages/site-url.constants';
+import { pageIn } from './_page';
+import { PUBLIC_DIR } from './_paths';
 import { iconOf } from './_png';
 
 /** The part of a manifest the tests read. */
@@ -17,7 +21,7 @@ interface Manifest {
   readonly icons: readonly { src: string; sizes: string; type: string; purpose?: string }[];
 }
 
-const page = new DOMParser().parseFromString(readFileSync(PAGE_FILE, 'utf8'), 'text/html');
+const page = pageIn(DEFAULT_LANGUAGE);
 
 const addressOf = (rel: string): string => page.querySelector(`link[rel="${rel}"]`)?.getAttribute('href') ?? '';
 
@@ -31,13 +35,13 @@ describe('Given the card of the app, which a phone reads to install it', () => {
   });
 
   it('Then the app opens at the start of the page, in a window of its own, and stays in it on every screen', () => {
-    const card = `https://kken94.github.io/glissando/${addressOf('manifest')}`;
+    const card = `${SITE_URL}/${addressOf('manifest')}`;
 
     expect(manifest.display).toBe('standalone');
     expect([manifest.id, manifest.start_url, manifest.scope].map(address => new URL(address, card).pathname)).toEqual([
-      '/glissando/',
-      '/glissando/',
-      '/glissando/',
+      '/',
+      '/',
+      '/',
     ]);
   });
 

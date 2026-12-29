@@ -248,7 +248,7 @@ test.describe('Given a playlist saved in Spotify', () => {
     for (const time of ['first', 'second']) {
       await page.goto(`./#key=${CLIENT_ID}`);
       await expect(lead, `the ${time} time`).toHaveText(en['welcome.friend'] ?? '');
-      await expect(page, `the ${time} time`).toHaveURL(/\/glissando\/$/);
+      await expect(page, `the ${time} time`).toHaveURL('./');
       await expect(page.locator('main h1'), `the ${time} time`).toBeFocused();
     }
 

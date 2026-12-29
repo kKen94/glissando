@@ -9,6 +9,10 @@ export const STORAGE_KEYS = {
   session: 'glissando.spotify.session',
   /** The PKCE verifier, the state and the screen to come back to, during the sign-in: session. */
   signIn: 'glissando.spotify.signIn',
+  /** The language the person picked: local. */
+  language: 'glissando.language',
+  /** The language of the page the person came in by, such as `/it`: session. */
+  visitLanguage: 'glissando.visitLanguage',
   /** How the person uses the page, and their tastes: local. */
   taste: 'glissando.taste',
   /** The moods of this playlist: session. */

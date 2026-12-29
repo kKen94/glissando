@@ -16,8 +16,8 @@ import { routes } from './app.routes';
 
 /**
  * The application's providers. There is no zone.js: Angular 22 detects changes without it, from signals and events.
- * The translations are files next to the page (`public/i18n`), fetched relative to `<base href>`, so the same build
- * works at `/` in development and at `/glissando/` on GitHub Pages. They are asked for fresh at every start
+ * The translations are files next to the page (`public/i18n`), fetched relative to `<base href>`, so they come from the
+ * page's root whichever address was opened. They are asked for fresh at every start
  * (`enforceLoading` adds the time to their address): GitHub Pages lets the browser keep any file for 10 minutes, and
  * right after a deploy a reload got the new code with the texts from before, which showed the keys of the new ones.
  *

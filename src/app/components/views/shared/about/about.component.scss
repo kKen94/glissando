@@ -1,0 +1,100 @@
+// What the page does, under the way in: the steps are cards like the choices of the next screen, the answers plain text.
+
+.about {
+  width: 100%;
+  max-width: var(--column);
+  margin: 0 auto;
+  padding: 28px var(--gutter) 24px;
+}
+
+h2 {
+  margin: 0 0 16px;
+  font: 600 28px/1.1 var(--serif);
+  letter-spacing: -0.01em;
+}
+
+h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+p {
+  margin: 0;
+  color: var(--mute);
+}
+
+.ways {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.way {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px 18px 20px 16px;
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.disc {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 23px;
+  line-height: 1;
+}
+
+.answers {
+  display: grid;
+  gap: 22px;
+  margin: 30px 0 0;
+}
+
+@media (width >= 960px) {
+  .about {
+    padding: 16px 40px 72px;
+  }
+
+  h2 {
+    margin-bottom: 24px;
+    font-size: 36px;
+  }
+
+  h3 {
+    margin-bottom: 6px;
+    font-size: 19px;
+  }
+
+  .ways {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .way {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 18px;
+    padding: 26px 26px 28px;
+    border-radius: 24px;
+  }
+
+  .disc {
+    width: 56px;
+    height: 56px;
+    font-size: 30px;
+  }
+
+  .answers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 60px;
+    margin-top: 44px;
+  }
+}

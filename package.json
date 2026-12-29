@@ -14,7 +14,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build && node --import ./scripts/atlas/register.ts scripts/add-pages.ts",
+    "build": "ng build && node --import ./scripts/atlas/register.ts scripts/pages/build.ts && ngsw-config dist/glissando/browser ngsw-config.json",
     "atlas": "node --import ./scripts/atlas/register.ts scripts/atlas/build.ts",
     "pictures": "node scripts/pictures.ts",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.json",

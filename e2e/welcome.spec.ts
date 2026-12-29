@@ -20,7 +20,7 @@ test.describe('Given the welcome screen', { tag: '@smoke' }, () => {
     const response = await page.goto('./');
 
     expect(response?.status()).toBe(200);
-    await expect(page).toHaveTitle('Glissando');
+    await expect(page).toHaveTitle(/^Glissando/);
     await expect(page.getByTestId('title')).toHaveText('Glissando');
     await expect(page.getByTestId('lead')).not.toBeEmpty();
     await expect(page.getByTestId('start')).toBeVisible();
@@ -36,6 +36,7 @@ test.describe('Given the welcome screen', { tag: '@smoke' }, () => {
 
       await expect(page.getByTestId('lead')).toHaveText(textsOf('de')['welcome.text'] ?? '');
       await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+      await expect(page).toHaveTitle(textsOf('de')['page.title'] ?? '');
     });
   });
 

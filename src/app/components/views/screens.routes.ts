@@ -1,7 +1,15 @@
-import { type Routes } from '@angular/router';
+import type { Route, Routes } from '@angular/router';
 
-import { SCREENS } from '@constants';
-import { needsPlaylistGuard, needsSavedGuard, needsStartGuard, startFromMoodsGuard, takeSharedKeyGuard } from '@guards';
+import { LANGUAGES, SCREENS } from '@constants';
+import {
+  followLanguageGuard,
+  needsPlaylistGuard,
+  needsSavedGuard,
+  needsStartGuard,
+  startFromMoodsGuard,
+  takeSharedKeyGuard,
+} from '@guards';
+import { languagePath } from '@helpers';
 
 import { ConnectComponent } from './connect/connect.component';
 import { DetailsComponent } from './details/details.component';
@@ -15,17 +23,18 @@ import { WelcomeComponent } from './welcome/welcome.component';
 
 /**
  * The screens, with what each one needs before it opens. They load with the frame, after the first paint, so the
- * first download carries only Angular and the start-up.
+ * first download carries only Angular and the start-up. The welcome screen has an address in each language, such as
+ * `/it`, besides the root (ADR 0009).
  */
 export const SCREEN_ROUTES: Routes = [
-  {
-    path: SCREENS.welcome,
+  ...LANGUAGES.map((language): Route => ({
+    path: languagePath(language),
     pathMatch: 'full',
-    canActivate: [takeSharedKeyGuard, startFromMoodsGuard],
+    canActivate: [takeSharedKeyGuard, startFromMoodsGuard, followLanguageGuard],
     // Also when only the part after `#` changes, as for a friend's link opened where this screen already is.
     runGuardsAndResolvers: 'always',
     component: WelcomeComponent,
-  },
+  })),
   { path: SCREENS.start, component: StartComponent },
   { path: SCREENS.key, component: KeyComponent },
   { path: SCREENS.connect, component: ConnectComponent },

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SERVICE_WORKER_URL } from '@constants';
+
 import { type InstalledApp, type Network, type Release, installApp, siteOf } from './_installed-app';
-import { INSTALLED_RELEASE, NEXT_RELEASE, NOT_THERE, THIRD_RELEASE } from './mocks/installed-app.mock';
+import { APP_URL, INSTALLED_RELEASE, NEXT_RELEASE, NOT_THERE, THIRD_RELEASE } from './mocks/installed-app.mock';
 
 /** A network where every request gets the same answer. */
 const always =
@@ -104,7 +106,7 @@ describe('Given the page installed as an app, with its service worker', () => {
       const app = await install();
 
       expect(app.leaves('https://api.spotify.com/v1/me')).toBe(true);
-      expect(app.leaves('http://localhost/glissando/i18n/it.json')).toBe(false);
+      expect(app.leaves(`${APP_URL}i18n/it.json`)).toBe(false);
     });
 
     it('Then another release opens once it has come down whole, all of it', async () => {
@@ -148,6 +150,20 @@ describe('Given the page installed as an app, with its service worker', () => {
         'atlas/a1/0.json of the site',
       ]);
     });
+  });
+
+  it('Then it keeps no service worker: the browser looks after them itself', async () => {
+    expect.assertions(1);
+
+    const workers = [SERVICE_WORKER_URL, 'ngsw-worker.js', 'safety-worker.js', 'worker-basic.min.js'];
+    const site = await siteOf({ ...INSTALLED_RELEASE, ...Object.fromEntries(workers.map(name => [name, 'a worker'])) });
+    const list = (await (await site('ngsw.json')).json()) as { hashTable: Record<string, string> };
+
+    expect(Object.keys(list.hashTable).sort()).toEqual(
+      Object.keys(INSTALLED_RELEASE)
+        .map(file => new URL(file, APP_URL).pathname)
+        .sort(),
+    );
   });
 
   it('Then with several releases on the device, the one that opens is the last one whole', async () => {

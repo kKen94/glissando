@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 
+import { STORAGE_KEYS } from '@constants';
+
 import { brokenLines } from './broken-lines';
 import { expect, test } from './fixtures';
 import { CLIENT_ID } from './spotify';
@@ -13,12 +15,12 @@ const COMPUTER = { width: 1280, height: 800 };
 /** The least space between two links on the same row, in pixels: with less, two links read as one. */
 const LINKS_GAP = 8;
 
-/** Where the page keeps the language picked, as the language service writes it. */
-const LANGUAGE_KEY = 'glissando.language';
-
 /** Opens the page in a language, as if the person had picked it on an earlier visit. */
 const pickLanguage = async (page: Page, language: string): Promise<void> => {
-  await page.addInitScript(({ key, code }) => localStorage.setItem(key, code), { key: LANGUAGE_KEY, code: language });
+  await page.addInitScript(({ key, picked }) => localStorage.setItem(key, picked), {
+    key: STORAGE_KEYS.language,
+    picked: JSON.stringify(language),
+  });
 };
 
 /** How many pixels wider than the screen the page is: above 0 it scrolls sideways. */

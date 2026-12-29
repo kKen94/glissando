@@ -1,10 +1,7 @@
 import { SCREENS } from '@constants';
 
 import { expect, test } from './fixtures';
-
-/** What a `meta` line says, read as the app that makes a preview does: from the page as it arrives, not running it. */
-const contentOf = (html: string, property: string): string =>
-  new RegExp(`<meta property="${property}" content="([^"]+)"`).exec(html)?.[1] ?? '';
+import { contentOf } from './page-source';
 
 test.describe('Given a link to the page, sent in a chat', { tag: '@smoke' }, () => {
   test('Then the link to any screen gets the same page, and its picture and icon exist', async ({ request }) => {

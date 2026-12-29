@@ -1,14 +1,20 @@
 import { SCREENS } from '@constants';
 import type { Screen } from '@models';
 
+import { addressPath } from './address-path.helper';
+import { languageOfPage } from './language-page.helper';
+
 /**
- * The screen an address shows.
+ * The screen an address shows: the page of a language, such as `/it`, is the welcome screen in it.
  *
  * @param url An address of the app, such as `/genres?x=1`.
  * @returns The screen, or undefined for an address that is not one.
  */
 export const screenOf = (url: string): Screen | undefined => {
-  const path = url.replace(/[?#].*$/s, '').replace(/^\/+|\/+$/g, '');
+  if (languageOfPage(url) !== undefined) {
+    return SCREENS.welcome;
+  }
+  const path = addressPath(url);
   return Object.values(SCREENS).find(screen => screen === path);
 };
 

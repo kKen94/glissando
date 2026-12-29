@@ -1,0 +1,22 @@
+<section class="about" data-automation="about" aria-labelledby="about-title">
+  <h2 id="about-title">{{ 'about.title' | translate }}</h2>
+  <ol class="ways">
+    @for (step of steps; track step.title) {
+      <li class="way">
+        <span class="disc" aria-hidden="true" [style.background-color]="step.color">{{ step.emoji }}</span>
+        <div>
+          <h3>{{ step.title | translate }}</h3>
+          <p>{{ step.text | translate }}</p>
+        </div>
+      </li>
+    }
+  </ol>
+  <div class="answers">
+    @for (question of questions; track question.title) {
+      <div>
+        <h3>{{ question.title | translate }}</h3>
+        <p>{{ question.text | translate }}</p>
+      </div>
+    }
+  </div>
+</section>

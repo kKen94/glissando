@@ -17,6 +17,3 @@ export const LANGUAGE_NAMES: Readonly<Record<Language, string>> = {
   es: 'Español',
   fr: 'Français',
 };
-
-/** Where the language a person picked is remembered, in the browser's local storage. */
-export const LANGUAGE_STORAGE_KEY = 'glissando.language';

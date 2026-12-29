@@ -4,6 +4,11 @@
   padding-bottom: 12px;
 }
 
+// On a phone the way in stays at the bottom of the screen while the person reads on; on a wide screen it comes first.
+.bar {
+  order: 1;
+}
+
 .hero {
   display: block;
 
@@ -61,6 +66,10 @@
 }
 
 @media (width >= 960px) {
+  .bar {
+    order: 0;
+  }
+
   .hero {
     &[data-hero='phone'] {
       display: none;

@@ -14,9 +14,12 @@ import { clearStorage } from './_dom';
 import { CLIENT_ID } from './_spotify';
 import { TRANSLATIONS } from './_translations';
 
-/** Starts the app in a browser language, answering its requests for the texts, and returns the addresses it asked. */
-const startApp = async (language: 'en' | 'fr' = 'en'): Promise<string[]> => {
-  useBrowserLanguages(language);
+/**
+ * Starts the app in a browser language, answering its requests for the texts, and returns the addresses it asked. The
+ * language it speaks is the browser's, unless the address asks for another.
+ */
+const startApp = async (language: 'en' | 'fr' = 'en', browserLanguage = language): Promise<string[]> => {
+  useBrowserLanguages(browserLanguage);
   TestBed.configureTestingModule({ providers: [...appConfig.providers, provideHttpClientTesting()] });
   const http = TestBed.inject(HttpTestingController);
   const started = TestBed.inject(ApplicationInitStatus).donePromise;
@@ -43,6 +46,16 @@ describe('Given the application configuration', () => {
       await startApp('fr');
 
       expect(TestBed.inject(LanguageService).current()).toBe('fr');
+    });
+
+    it('Then on the page of a language it loads that one, whatever the browser asks for', async () => {
+      expect.assertions(2);
+
+      window.history.replaceState(null, '', '/fr');
+      await startApp('fr', 'en');
+
+      expect(TestBed.inject(LanguageService).current()).toBe('fr');
+      expect(window.location.pathname).toBe('/fr');
     });
 
     it('Then it asks for the texts fresh at every start, so a new version never meets the texts of an old one', async () => {

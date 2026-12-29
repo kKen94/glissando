@@ -1,5 +1,5 @@
 /** Where the app is. Angular's worker prepares its copy at once on localhost, and in its idle time anywhere else. */
-export const APP_URL = 'http://localhost/glissando/';
+export const APP_URL = 'http://localhost/';
 
 /** The release on the device, by file: the page, the script it is made of, its texts and its songs. */
 export const INSTALLED_RELEASE = {

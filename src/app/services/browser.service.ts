@@ -13,7 +13,7 @@ export class BrowserService {
     return new URL(this.document.location.href);
   }
 
-  /** The page's root, from `<base href>`: `https://kken94.github.io/glissando/` once published. */
+  /** The page's root, from `<base href>`: `https://glissando.nicolataddei.dev/` once published. */
   root(): string {
     return new URL('./', this.document.baseURI).href;
   }

@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://kken94.github.io/glissando/">
+  <a href="https://glissando.nicolataddei.dev/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg" />
       <img src="docs/images/hero-light.svg" alt="Glissando: a line that rises on a music staff, from a face that feels down to a happy one" width="100%" />
@@ -10,13 +10,13 @@
 <h3 align="center">A playlist that glides from how you feel to how you want to feel, one song at a time.</h3>
 
 <p align="center">
-  <a href="https://kken94.github.io/glissando/"><img src="docs/images/try-it.svg" alt="Try it in your browser" width="250" /></a>
+  <a href="https://glissando.nicolataddei.dev/"><img src="docs/images/try-it.svg" alt="Try it in your browser" width="250" /></a>
 </p>
 
 <p align="center">Free and open source · no account needed · English, Italian, German, Spanish and French</p>
 
 <p align="center">
-  <a href="https://kken94.github.io/glissando/">
+  <a href="https://glissando.nicolataddei.dev/">
     <picture>
       <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/demo-still-dark.png" />
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-still-light.png" />

@@ -1,6 +1,6 @@
 # 0003. A static site on GitHub Pages, with no server of ours
 
-- **Status:** accepted, 2026-12-14
+- **Status:** accepted, 2026-12-14; its address is now the one of ADR 0009
 - **Constraints:** free for whoever uses it and for whoever runs it; nothing about a person kept anywhere but their own
   browser and their Spotify
 

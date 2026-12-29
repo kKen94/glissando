@@ -1,3 +1,4 @@
+export * from './address-path.helper';
 export * from './async.helper';
 export * from './atlas-file.helper';
 export * from './atlas-share.helper';
@@ -10,6 +11,7 @@ export * from './feedback.helper';
 export * from './flow.helper';
 export * from './genres.helper';
 export * from './hero.helper';
+export * from './language-page.helper';
 export * from './language.helper';
 export * from './list.helper';
 export * from './listening.helper';

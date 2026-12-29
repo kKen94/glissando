@@ -3,7 +3,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { LANGUAGES, LANGUAGE_STORAGE_KEY, SCREENS, STORAGE_KEYS } from '@constants';
+import { LANGUAGES, SCREENS, STORAGE_KEYS } from '@constants';
 import { JourneyService, LanguageService, PlaylistService } from '@services';
 
 import { TopBarComponent } from '../../../../app/components/views/shared/top-bar/top-bar.component';
@@ -15,6 +15,7 @@ class EmptyComponent {}
 
 const ROUTES = [
   ...Object.values(SCREENS).map(path => ({ path, pathMatch: 'full' as const, component: EmptyComponent })),
+  { path: 'it', component: EmptyComponent },
   { path: 'elsewhere', component: EmptyComponent },
 ];
 
@@ -62,6 +63,17 @@ describe('Given the bar above the screens', () => {
       expect(hasAutomation(page(fixture), 'back') || hasAutomation(page(fixture), 'dots')).toBe(false);
     });
 
+    it('Then the page of a language has the same bar', async () => {
+      expect.assertions(1);
+
+      const fixture = await barOn('/it');
+
+      expect([hasAutomation(page(fixture), 'language-menu'), hasAutomation(page(fixture), 'back')]).toEqual([
+        true,
+        false,
+      ]);
+    });
+
     it('Then another language picked is spoken and remembered, and a change without one does nothing', async () => {
       expect.assertions(3);
 
@@ -76,7 +88,7 @@ describe('Given the bar above the screens', () => {
       await fixture.whenStable();
 
       expect(page(fixture).querySelector('.language-code')?.textContent).toBe('IT');
-      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('it');
+      expect(localStorage.getItem(STORAGE_KEYS.language)).toBe('"it"');
       expect(TestBed.inject(LanguageService).current()).toBe('it');
     });
   });

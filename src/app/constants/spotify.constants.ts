@@ -34,7 +34,7 @@ export const SPOTIFY_APP_NAME = 'Glissando';
 /** A Spotify Client ID: 32 hexadecimal characters. */
 export const CLIENT_ID_PATTERN = /^[0-9a-f]{32}$/i;
 
-/** The part of a shared link that carries a Client ID: `…/glissando/#key=<client id>`. */
+/** The part of a shared link that carries a Client ID: `https://…/#key=<client id>`. */
 export const SHARED_KEY_PARAMETER = 'key';
 
 /** How many results a search asks for: the first one whose artist matches wins. */

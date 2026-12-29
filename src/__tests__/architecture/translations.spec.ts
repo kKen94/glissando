@@ -9,9 +9,14 @@ const translationFiles = requireFiles('public/i18n');
 const keysOf = (language: string): Record<string, unknown> =>
   JSON.parse(readSource(`public/i18n/${language}.json`)) as Record<string, unknown>;
 
-/** The keys the app reads: `'key' | translate` in templates, and keys written as strings in TypeScript. */
+/**
+ * The keys that are read: `'key' | translate` in the templates of the app, and keys written as strings in TypeScript,
+ * by the app or by the script that writes its pages.
+ */
 const usedKeys = (): Set<string> => {
-  const sources = requireFiles('src/app').filter(file => file.endsWith('.html') || file.endsWith('.ts'));
+  const sources = [...requireFiles('src/app'), ...requireFiles('scripts/pages')].filter(
+    file => file.endsWith('.html') || file.endsWith('.ts'),
+  );
   const known = Object.keys(keysOf(DEFAULT_LANGUAGE));
   const keys = new Set<string>();
   for (const file of sources) {
@@ -51,7 +56,7 @@ describe('Given the translation files', () => {
     });
   }
 
-  it('Then every key the app reads exists, and every key exists because the app reads it', () => {
+  it('Then every key that is read exists, and every key exists because something reads it', () => {
     const used = [...usedKeys()].sort();
     const defined = Object.keys(keysOf(DEFAULT_LANGUAGE)).sort();
 

@@ -16,7 +16,7 @@ export default defineConfig({
   retries: 0,
   reporter: process.env['CI'] ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: publishedUrl ?? `http://127.0.0.1:${PORT}/glissando/`,
+    baseURL: publishedUrl ?? `http://127.0.0.1:${PORT}/`,
     testIdAttribute: 'data-automation',
     trace: 'retain-on-failure',
   },
@@ -31,7 +31,7 @@ export default defineConfig({
     : {
         webServer: {
           command: `node scripts/serve-dist.ts ${PORT}`,
-          url: `http://127.0.0.1:${PORT}/glissando/`,
+          url: `http://127.0.0.1:${PORT}/`,
           reuseExistingServer: false,
         },
       }),

@@ -1,8 +1,8 @@
 {
-  "id": "/glissando/",
+  "id": "/",
   "name": "Glissando",
   "short_name": "Glissando",
-  "description": "A playlist that glides from how you feel to how you want to feel, one song at a time.",
+  "description": "Make a playlist that fits your mood: it starts from how you feel and takes you to how you want to feel, one song at a time. Free, with or without Spotify.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./",

@@ -59,11 +59,10 @@
           },
           "configurations": {
             "production": {
-              "baseHref": "/glissando/",
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "305kB",
+                  "maximumWarning": "306kB",
                   "maximumError": "400kB"
                 },
                 {

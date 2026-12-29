@@ -18,6 +18,7 @@ consequences. It avoids reopening, or silently undoing, a choice whose reason ha
 | [0006](0006-taste-from-listening.md)     | The taste from what a person plays most, in the browser   | accepted, 2026-12-23 |
 | [0007](0007-songs-from-open-data.md)     | The songs: an atlas of open data, and new ones found live | accepted, 2026-12-23 |
 | [0008](0008-installed-app.md)            | An installed app that opens from a copy on the device     | accepted, 2026-12-28 |
+| [0009](0009-page-per-language.md)        | An address of its own, with a page for each language      | accepted, 2026-12-29 |
 
 ## Template for a new ADR
 

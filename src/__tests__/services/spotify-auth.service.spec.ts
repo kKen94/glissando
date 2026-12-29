@@ -3,7 +3,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { LANGUAGE_STORAGE_KEY, SCREENS, STORAGE_KEYS } from '@constants';
+import { SCREENS, STORAGE_KEYS } from '@constants';
 import { SpotifyError } from '@models';
 import { SpotifyAuthService, SpotifyKeyService } from '@services';
 
@@ -386,7 +386,7 @@ describe('Given the connection to Spotify', () => {
     // Another tab refreshes the tokens, or changes the language: the account stays.
     storeConnection();
     otherTab(STORAGE_KEYS.session);
-    otherTab(LANGUAGE_STORAGE_KEY);
+    otherTab(STORAGE_KEYS.language);
     expect([auth.connected(), auth.connection()]).toEqual([true, 0]);
 
     localStorage.removeItem(STORAGE_KEYS.session);

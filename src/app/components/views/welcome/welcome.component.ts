@@ -7,12 +7,13 @@ import { toHero } from '@helpers';
 import type { Hero } from '@models';
 import { SpotifyAuthService, SpotifyKeyService, ToastService } from '@services';
 
+import { AboutComponent } from '../shared/about/about.component';
 import { ConsentComponent } from '../shared/consent/consent.component';
 import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.component';
 
 /**
- * The first screen: the name, what the app does in one sentence, and the way in. A person who arrives from a friend's
- * link connects Spotify straight away.
+ * The first screen: the name, what the app does in one sentence, and the way in; under it, how it works and the
+ * questions people ask first. A person who arrives from a friend's link connects Spotify straight away.
  *
  * The glissando of faces is drawn twice, once for phones and once for wide windows, and the stylesheet shows one of
  * them: the two drawings differ in shape, not only in size.
@@ -20,7 +21,7 @@ import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.compon
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'screen' },
-  imports: [ConsentComponent, SpotifyLogoComponent, TranslatePipe],
+  imports: [AboutComponent, ConsentComponent, SpotifyLogoComponent, TranslatePipe],
   selector: 'gls-welcome',
   styleUrl: './welcome.component.scss',
   templateUrl: './welcome.component.html',

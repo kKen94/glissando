@@ -18,13 +18,14 @@ describe('Given the welcome screen', () => {
     clearStorage();
   });
 
-  it('Then it shows the name and what the app does, in the current language', async () => {
-    expect.assertions(2);
+  it('Then it shows the name, what the app does and how it works, in the current language', async () => {
+    expect.assertions(3);
 
     const { page } = await showScreen(WelcomeComponent);
 
     expect(textOf(page, 'title')).toBe('Glissando');
     expect(textOf(page, 'lead')).toBe(TRANSLATIONS.en['welcome.text']);
+    expect(hasAutomation(page, 'about')).toBe(true);
   });
 
   it('Then it draws the glissando for phones and for wide windows, each with every face and a description', async () => {
