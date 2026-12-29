@@ -28,7 +28,9 @@
 .glissando {
   fill: none;
   stroke-linecap: round;
-  stroke-dasharray: 1;
+
+  // A gap longer than the line: with one as long, Chrome shows the round end of the next dash where the line ends.
+  stroke-dasharray: 1 2;
   stroke-dashoffset: 1;
   animation: draw 1.5s 0.15s cubic-bezier(0.3, 0.7, 0.3, 1) forwards;
 }

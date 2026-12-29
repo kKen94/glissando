@@ -64,3 +64,33 @@ test.describe('Given the welcome screen', { tag: '@smoke' }, () => {
     });
   });
 });
+
+test.describe('Given the line that joins the faces', () => {
+  test('Then nothing of it shows before it starts to draw itself', async ({ page }) => {
+    await page.goto('./');
+    const hero = page.locator('.hero:visible');
+    const line = hero.locator('.glissando');
+    await expect(line).toBeAttached();
+
+    // A gap too short in the dashes leaves a round dot where the line ends, in Chrome, until the line starts.
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+    });
+    const waiting = await hero.screenshot();
+    await line.evaluate(path => path.setAttribute('visibility', 'hidden'));
+    const without = await hero.screenshot();
+    await line.evaluate(path => path.removeAttribute('visibility'));
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) {
+        animation.finish();
+      }
+    });
+    const drawn = await hero.screenshot();
+
+    expect(waiting.equals(without), 'the page looks the same with and without the line').toBe(true);
+    expect(drawn.equals(without), 'the line shows once drawn, so the comparison sees it').toBe(false);
+  });
+});
