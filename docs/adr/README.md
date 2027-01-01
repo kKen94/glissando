@@ -19,6 +19,7 @@ consequences. It avoids reopening, or silently undoing, a choice whose reason ha
 | [0007](0007-songs-from-open-data.md)     | The songs: an atlas of open data, and new ones found live | accepted, 2026-12-23 |
 | [0008](0008-installed-app.md)            | An installed app that opens from a copy on the device     | accepted, 2026-12-28 |
 | [0009](0009-page-per-language.md)        | An address of its own, with a page for each language      | accepted, 2026-12-29 |
+| [0010](0010-browsers-from-2022.md)       | Every browser from spring 2022 on, tested on the old ones | accepted, 2027-01-01 |
 
 ## Template for a new ADR
 

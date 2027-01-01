@@ -1,0 +1,8 @@
+# The oldest browsers the page is made for, those of spring 2022: the build writes its styles and scripts for them.
+# Angular promises only the browsers of the last 30 months, and warns about the others at every build. Those are
+# checked on the real engines of 2022, in the CI: see docs/adr/0010-browsers-from-2022.md.
+Chrome >= 100
+Edge >= 100
+Firefox >= 100
+Safari >= 15.4
+iOS >= 15.4

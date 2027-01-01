@@ -8,6 +8,7 @@ import { SITE_URL } from './site-url.constants';
 import { structuredData } from './structured-data';
 import { textOf } from './text-of';
 import type { Texts } from './texts.model';
+import { WORDS_CLASS } from './words-class.constants';
 import { WORDS_STYLE } from './words-style.constants';
 
 /**
@@ -41,5 +42,7 @@ export const headOf = (language: Language, texts: Texts): string => {
     '<meta name="twitter:card" content="summary_large_image">',
     `<script type="application/ld+json">${structuredData(language, texts)}</script>`,
     `<style>${WORDS_STYLE}</style>`,
+    // Read only where nothing runs the page.
+    `<noscript><style>.${WORDS_CLASS}{display:block}</style></noscript>`,
   ].join('\n    ');
 };

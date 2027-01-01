@@ -1,13 +1,19 @@
-// The look of the 2026-12-11 prototype. Light and dark follow the system, through light-dark(). The screens share
-// these rules: a component keeps in its own stylesheet only what no other screen uses.
+// The look of the 2026-12-11 prototype. The screens share these rules: a component keeps in its own stylesheet only
+// what no other screen uses. Light and dark follow the system, each with its list of colors, and no rule needs a
+// browser newer than those in .browserslistrc: the build rewrites some of them for the old ones, but not light-dark()
+// nor color-mix(), and where one of those is missing the color is missing too (ADR 0010).
 :root {
-  --bg: light-dark(#fff, #121117);
-  --ink: light-dark(#17161c, #f3f2f7);
-  --mute: light-dark(#605e6c, #aba8ba);
-  --line: light-dark(#e5e3eb, #2d2b36);
-  --card: light-dark(#f4f3f7, #1c1b23);
-  --focus: light-dark(#1f6feb, #8ab4ff);
-  --danger: light-dark(#b3261e, #ffb4ab);
+  --bg: #fff;
+  --ink: #17161c;
+  --mute: #605e6c;
+  --line: #e5e3eb;
+  --card: #f4f3f7;
+  --focus: #1f6feb;
+  --danger: #b3261e;
+
+  // The card under the pointer: 6% of --ink over --card for a choice, 9% for a button.
+  --choice-hover: #e7e6ea;
+  --button-hover: #e0dfe3;
   --column: 560px;
 
   // The space between the screen's edges and the text; the pictures that reach the edges cross it.
@@ -15,6 +21,37 @@
   --serif: georgia, 'Times New Roman', serif;
 
   color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121117;
+    --ink: #f3f2f7;
+    --mute: #aba8ba;
+    --line: #2d2b36;
+    --card: #1c1b23;
+    --focus: #8ab4ff;
+    --danger: #ffb4ab;
+    --choice-hover: #292830;
+    --button-hover: #2f2e36;
+  }
+}
+
+// A color laid over the card, under what the card shows. It starts clear: its `::before` takes the opacity it needs.
+@mixin tint($color) {
+  position: relative;
+  z-index: 0;
+
+  &::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: $color;
+    content: '';
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
 }
 
 *,
@@ -34,7 +71,7 @@ body {
     'Segoe UI',
     roboto,
     sans-serif;
-  overflow-x: clip;
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -76,6 +113,7 @@ button {
 .app {
   display: flex;
   flex-direction: column;
+  min-height: 100vh;
   min-height: 100dvh;
 }
 
@@ -660,22 +698,23 @@ code {
   font-size: 13px;
   font-weight: 500;
   line-height: 1.15;
-  transition: background-color 0.2s;
+
+  @include tint(var(--face-color));
 
   &:not([data-level='0']) {
     box-shadow: inset 0 0 0 2px var(--face-color);
   }
 
-  &[data-level='1'] {
-    background: color-mix(in srgb, var(--face-color) 16%, var(--card));
+  &[data-level='1']::before {
+    opacity: 0.16;
   }
 
-  &[data-level='2'] {
-    background: color-mix(in srgb, var(--face-color) 30%, var(--card));
+  &[data-level='2']::before {
+    opacity: 0.3;
   }
 
-  &[data-level='3'] {
-    background: color-mix(in srgb, var(--face-color) 45%, var(--card));
+  &[data-level='3']::before {
+    opacity: 0.45;
   }
 }
 
@@ -887,15 +926,16 @@ input[type='range'] {
     height: 34px;
     border-radius: 50%;
     background: var(--card);
-    transition: background-color 0.2s;
+
+    @include tint(var(--face-color));
   }
 
   &.corrected span {
     box-shadow: inset 0 0 0 2px var(--face-color);
   }
 
-  &[aria-expanded='true'] span {
-    background: color-mix(in srgb, var(--face-color) 30%, var(--card));
+  &[aria-expanded='true'] span::before {
+    opacity: 0.3;
   }
 }
 
@@ -1219,7 +1259,7 @@ input[type='range'] {
   }
 
   .button.secondary:hover {
-    background: color-mix(in srgb, var(--ink) 9%, var(--card));
+    background: var(--button-hover);
     opacity: 1;
   }
 
@@ -1236,7 +1276,7 @@ input[type='range'] {
   }
 
   .option:hover {
-    background: color-mix(in srgb, var(--ink) 6%, var(--card));
+    background: var(--choice-hover);
   }
 
   .face[data-level='0']:hover {

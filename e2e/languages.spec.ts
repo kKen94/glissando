@@ -19,6 +19,7 @@ test.describe('Given who reads the page without running it', { tag: '@smoke' }, 
       await page.goto(`./${languagePath(language)}`);
 
       await expect(page.locator('html')).toHaveAttribute('lang', language);
+      await expect(page.locator('gls-root .words')).toBeVisible();
       expect(await page.locator(`gls-root ${TITLES_AND_TEXTS}`).allTextContents()).toEqual(firstWordsIn(language));
     });
   }

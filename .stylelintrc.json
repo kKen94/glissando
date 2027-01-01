@@ -4,6 +4,10 @@
     "selector-class-pattern": [
       "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
       { "message": "Class names are kebab-case, like .language-menu" }
+    ],
+    "function-disallowed-list": [
+      ["light-dark", "color-mix"],
+      { "message": "The oldest browsers of the page do not know it, and would show no color: see docs/adr/0010" }
     ]
   }
 }
