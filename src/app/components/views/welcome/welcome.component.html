@@ -25,10 +25,15 @@
       @for (face of hero.faces; track face.order) {
         <g [attr.transform]="face.transform">
           <g class="face" [style.--order]="face.order">
-            <circle [attr.r]="hero.geometry.faceRadius" [attr.fill]="face.color" />
-            <text y="1" text-anchor="middle" dominant-baseline="central" [attr.font-size]="hero.geometry.faceFontSize">
-              {{ face.emoji }}
-            </text>
+            <circle [attr.r]="hero.geometry.faceSize / 2" />
+            <svg
+              gls-face
+              [mood]="face.mood"
+              [attr.x]="hero.geometry.faceSize / -2"
+              [attr.y]="hero.geometry.faceSize / -2"
+              [attr.width]="hero.geometry.faceSize"
+              [attr.height]="hero.geometry.faceSize"
+            ></svg>
           </g>
         </g>
       }

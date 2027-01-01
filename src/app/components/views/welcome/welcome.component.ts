@@ -9,6 +9,7 @@ import { SpotifyAuthService, SpotifyKeyService, ToastService } from '@services';
 
 import { AboutComponent } from '../shared/about/about.component';
 import { ConsentComponent } from '../shared/consent/consent.component';
+import { FaceComponent } from '../shared/face/face.component';
 import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.component';
 
 /**
@@ -21,7 +22,7 @@ import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.compon
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'screen' },
-  imports: [AboutComponent, ConsentComponent, SpotifyLogoComponent, TranslatePipe],
+  imports: [AboutComponent, ConsentComponent, FaceComponent, SpotifyLogoComponent, TranslatePipe],
   selector: 'gls-welcome',
   styleUrl: './welcome.component.scss',
   templateUrl: './welcome.component.html',

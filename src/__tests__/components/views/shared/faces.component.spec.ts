@@ -5,12 +5,12 @@ import { MOODS, NO_MOODS } from '@constants';
 import { LanguageService } from '@services';
 
 import { FacesComponent } from '../../../../app/components/views/shared/faces/faces.component';
-import { byAutomation } from '../../../_dom';
+import { byAutomation, facesIn } from '../../../_dom';
 import { provideTestTranslations } from '../../../_translations';
 
 describe('Given the ten faces', () => {
   it('Then each face says its name and level, shows its dots, and a tap says which face and pops it', async () => {
-    expect.assertions(6);
+    expect.assertions(7);
 
     TestBed.configureTestingModule({ providers: [provideTestTranslations()] });
     await TestBed.inject(LanguageService).choose('en');
@@ -26,6 +26,7 @@ describe('Given the ten faces', () => {
     const sadness = byAutomation(page, 'face-sadness');
 
     expect(page.querySelectorAll('.face')).toHaveLength(10);
+    expect(facesIn(page)).toEqual(MOODS.map(mood => mood.id));
     expect(sadness.getAttribute('aria-label')).toBe('sadness: a lot');
     expect(sadness.querySelectorAll('i.on')).toHaveLength(2);
     sadness.click();

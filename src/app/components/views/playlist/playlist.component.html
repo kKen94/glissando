@@ -3,10 +3,22 @@
 
   <div class="split">
     <div class="side">
-      <div class="band" [style.background]="'linear-gradient(90deg, ' + band().from + ', ' + band().to + ')'">
-        <span aria-hidden="true">{{ band().fromFaces }}</span>
+      <div
+        class="band"
+        data-automation="band"
+        [style.background]="'linear-gradient(90deg, ' + band().from + ', ' + band().to + ')'"
+      >
+        <span>
+          @for (mood of band().fromMoods; track mood.id) {
+            <svg gls-face [mood]="mood.id"></svg>
+          }
+        </span>
         <gls-icon name="arrow" />
-        <span aria-hidden="true">{{ band().toFaces }}</span>
+        <span>
+          @for (mood of band().toMoods; track mood.id) {
+            <svg gls-face [mood]="mood.id"></svg>
+          }
+        </span>
       </div>
 
       <label class="label" for="playlist-name">{{ 'playlist.name' | translate }}</label>
@@ -123,7 +135,7 @@
                   [attr.aria-label]="'playlist.face.change' | translate: { face: (mood.name | translate) }"
                   (click)="togglePicker(planned.key)"
                 >
-                  <span aria-hidden="true">{{ mood.emoji }}</span>
+                  <svg gls-face [mood]="mood.id"></svg>
                 </button>
                 <button
                   type="button"

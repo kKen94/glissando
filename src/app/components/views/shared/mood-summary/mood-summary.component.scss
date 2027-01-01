@@ -1,0 +1,14 @@
+.picked-mood {
+  white-space: nowrap;
+}
+
+// Nearly as tall as the line, which is taller than that of a text: two faces, one over the other, never touch.
+:host {
+  line-height: 1.6;
+}
+
+svg {
+  width: 1.25em;
+  margin-right: 0.35em;
+  vertical-align: -0.28em;
+}

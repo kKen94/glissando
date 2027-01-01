@@ -4,10 +4,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { LEVEL_NAMES, MOODS, TOP_LEVEL } from '@constants';
 import type { MoodLevels } from '@models';
 
+import { FaceComponent } from '../face/face.component';
+
 /** The ten faces: a tap raises a face by one level, and after the top it goes back to none. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe],
+  imports: [FaceComponent, TranslatePipe],
   selector: 'gls-faces',
   template: `
     <div class="faces">
@@ -23,7 +25,7 @@ import type { MoodLevels } from '@models';
           (click)="step(index)"
           (animationend)="popped.set(undefined)"
         >
-          <span class="face-emoji" aria-hidden="true">{{ mood.emoji }}</span>
+          <svg gls-face class="face-picture" [mood]="mood.id"></svg>
           <span class="face-name" aria-hidden="true">{{ mood.name | translate }}</span>
           <span class="face-level" aria-hidden="true">
             @for (dot of dots; track dot) {

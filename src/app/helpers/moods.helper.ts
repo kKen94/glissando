@@ -1,5 +1,5 @@
-import { MOODS, NEUTRAL_COLOR, NO_MOODS, PATH, TOP_LEVEL } from '@constants';
-import type { MoodLevels } from '@models';
+import { LEVEL_NAMES, MOODS, NEUTRAL_COLOR, NO_MOODS, PATH, TOP_LEVEL } from '@constants';
+import type { MoodLevels, PickedMood } from '@models';
 
 /**
  * Whether a list of levels has at least one face picked.
@@ -10,23 +10,43 @@ import type { MoodLevels } from '@models';
 export const hasMood = (levels: MoodLevels): boolean => levels.some(level => level > 0);
 
 /**
- * The strongest faces of a list of levels, for a playlist name such as "😢 → 😌".
+ * The faces picked in a list of levels, each with the name of its level. A level that has no name counts as none.
+ *
+ * @param levels Levels in the order of {@link MOODS}.
+ * @returns The moods, in the order of the scale.
+ */
+export const pickedMoods = (levels: MoodLevels): readonly PickedMood[] =>
+  MOODS.flatMap(({ id, emoji, name }, index) => {
+    const level = levels[index] ?? 0;
+    const levelName = LEVEL_NAMES[level];
+    return level > 0 && levelName !== undefined ? [{ id, emoji, name, level, levelName }] : [];
+  });
+
+/**
+ * The strongest faces of a list of levels.
  *
  * @param levels Levels in the order of {@link MOODS}.
  * @param count How many faces at most.
- * @returns The emojis, strongest first; on a tie the one earlier in the scale comes first.
+ * @returns The moods, strongest first; on a tie the one earlier in the scale comes first.
  */
-export const strongestFaces = (levels: MoodLevels, count = 2): string =>
-  MOODS.map((mood, index) => ({ emoji: mood.emoji, level: levels[index] ?? 0, index }))
-    .filter(face => face.level > 0)
-    .sort((a, b) => b.level - a.level || a.index - b.index)
-    .slice(0, count)
-    .map(face => face.emoji)
+export const strongestMoods = (levels: MoodLevels, count = 2): readonly PickedMood[] =>
+  // The sort keeps the order of the scale between two faces of the same level.
+  [...pickedMoods(levels)].sort((a, b) => b.level - a.level).slice(0, count);
+
+/**
+ * The strongest faces of a list of levels as text, for a playlist name such as "💧 → 🪷".
+ *
+ * @param levels Levels in the order of {@link MOODS}.
+ * @returns The emojis of {@link strongestMoods}.
+ */
+export const strongestFaces = (levels: MoodLevels): string =>
+  strongestMoods(levels)
+    .map(mood => mood.emoji)
     .join('');
 
 /**
  * The face a song shows at a stop: its strongest. On a tie, the one its stop is most about, so a song as sad as it is
- * nostalgic shows 😢 on the way through sadness and 🥹 on the way through nostalgia; then the one earlier in the scale.
+ * nostalgic shows 💧 on the way through sadness and 🌅 on the way through nostalgia; then the one earlier in the scale.
  *
  * @param song The song's levels, in the order of {@link MOODS}.
  * @param stop The levels of the song's stop, possibly between two whole levels.

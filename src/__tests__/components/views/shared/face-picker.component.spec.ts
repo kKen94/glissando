@@ -5,13 +5,13 @@ import { MOODS } from '@constants';
 import { LanguageService } from '@services';
 
 import { FacePickerComponent } from '../../../../app/components/views/shared/face-picker/face-picker.component';
-import { byAutomation } from '../../../_dom';
+import { byAutomation, facesIn } from '../../../_dom';
 import { provideTestTranslations } from '../../../_translations';
 
 const POWER = MOODS.findIndex(mood => mood.id === 'power');
 const SADNESS = MOODS.findIndex(mood => mood.id === 'sadness');
 
-/** The ten faces open under a song that shows 💪, in the document so they can take the focus. */
+/** The ten faces open under a song that shows power, in the document so they can take the focus. */
 const picker = async (): Promise<{ fixture: ComponentFixture<FacePickerComponent>; page: HTMLElement }> => {
   TestBed.configureTestingModule({ providers: [provideTestTranslations()] });
   await TestBed.inject(LanguageService).choose('en');
@@ -29,13 +29,14 @@ describe('Given the ten faces under a song', () => {
   });
 
   it('Then they open on the face the song shows, and ask how it makes the person feel', async () => {
-    expect.assertions(4);
+    expect.assertions(5);
 
     const { page } = await picker();
     const shown = byAutomation(page, 'pick-power');
 
     expect(page.querySelectorAll('.face')).toHaveLength(10);
-    expect([shown.getAttribute('aria-pressed'), shown.textContent?.trim()]).toEqual(['true', '💪power']);
+    expect([shown.getAttribute('aria-pressed'), shown.textContent?.trim()]).toEqual(['true', 'power']);
+    expect(facesIn(shown)).toEqual(['power']);
     expect(document.activeElement).toBe(shown);
     expect(page.querySelector(`#${page.getAttribute('aria-labelledby') ?? ''}`)?.textContent).toBe(
       'How does it make you feel?',

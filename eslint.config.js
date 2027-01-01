@@ -105,7 +105,14 @@ export default defineConfig(
     extends: [angular.configs.tsRecommended, rxjsX.configs.recommended],
     processor: angular.processInlineTemplates,
     rules: {
-      '@angular-eslint/component-selector': ['error', { type: 'element', prefix: 'gls', style: 'kebab-case' }],
+      '@angular-eslint/component-selector': [
+        'error',
+        [
+          { type: 'element', prefix: 'gls', style: 'kebab-case' },
+          // On an SVG element the page already has: inside a drawing a browser shows no element of another kind.
+          { type: 'attribute', prefix: 'gls', style: 'kebab-case' },
+        ],
+      ],
       '@angular-eslint/directive-selector': ['error', { type: 'attribute', prefix: 'gls', style: 'camelCase' }],
       '@angular-eslint/prefer-on-push-component-change-detection': 'error',
       'no-restricted-syntax': ['error', NO_DOUBLE_CAST, ...NO_RAW_NETWORK],

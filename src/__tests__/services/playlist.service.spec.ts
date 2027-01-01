@@ -144,10 +144,10 @@ describe('Given the playlist being made', () => {
       expect.assertions(2);
 
       fakeSpotify();
-      expect((await sadToCalm()).name()).toBe('😢 → 😌 · 9 Dec');
+      expect((await sadToCalm()).name()).toBe('💧 → 🪷 · 9 Dec');
       TestBed.resetTestingModule();
       fakeSpotify();
-      expect((await sadToCalm('it')).name()).toBe('😢 → 😌 · 9 dic');
+      expect((await sadToCalm('it')).name()).toBe('💧 → 🪷 · 9 dic');
     });
   });
 
@@ -164,13 +164,13 @@ describe('Given the playlist being made', () => {
       await playlist.resize(20);
 
       expect(playlist.songs().map(planned => `${planned.key} ${planned.face}`)).toEqual(songs);
-      expect(playlist.name()).toBe('😢 → 😌 · 9 Dec');
-      expect([strongestFaces(playlist.feel()), strongestFaces(playlist.goal())]).toEqual(['😢', '😌']);
+      expect(playlist.name()).toBe('💧 → 🪷 · 9 Dec');
+      expect([strongestFaces(playlist.feel()), strongestFaces(playlist.goal())]).toEqual(['💧', '🪷']);
       await playlist.save();
-      expect(savePlaylist.mock.calls[0]?.[1]).toBe('😢 → 😌 · Glissando');
+      expect(savePlaylist.mock.calls[0]?.[1]).toBe('💧 → 🪷 · Glissando');
       TestBed.resetTestingModule();
       fakeSpotify();
-      expect(TestBed.inject(PlaylistService).name()).toBe('😢 → 😌 · 9 Dec');
+      expect(TestBed.inject(PlaylistService).name()).toBe('💧 → 🪷 · 9 Dec');
     });
   });
 
@@ -184,7 +184,7 @@ describe('Given the playlist being made', () => {
     expect(playlist.name()).toBe('Evening');
     playlist.rename('  ');
     expect(playlist.name()).toBe('  ');
-    expect(playlist.asText().split('\n')[0]).toBe('😢 → 😌 · 9 Dec');
+    expect(playlist.asText().split('\n')[0]).toBe('💧 → 🪷 · 9 Dec');
   });
 
   it('Then a new size is kept between six and fifty songs, and plans the playlist again', async () => {
@@ -621,7 +621,7 @@ describe('Given the playlist being made', () => {
 
       expect(savePlaylist).toHaveBeenCalledWith(
         'Evening',
-        '😢 → 😌 · Glissando',
+        '💧 → 🪷 · Glissando',
         playlist.songs().map(planned => `spotify:track:${planned.song.title}`),
       );
       expect(saved.count).toBe(20);
@@ -680,7 +680,7 @@ describe('Given the playlist being made', () => {
     const [first] = playlist.songs();
     const lines = playlist.asText().split('\n');
 
-    expect(lines.slice(0, 3)).toEqual(['😢 → 😌 · 9 Dec', '', `1. ${first?.song.title} — ${first?.song.artist}`]);
+    expect(lines.slice(0, 3)).toEqual(['💧 → 🪷 · 9 Dec', '', `1. ${first?.song.title} — ${first?.song.artist}`]);
     expect(lines[3]).toBe(first?.link);
   });
 

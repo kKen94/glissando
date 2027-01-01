@@ -90,12 +90,13 @@ back. Never move or rename that file: every installed app asks for it at its add
 
 ## The pictures
 
-Those of the README are in `docs/images`. The drawings take the shapes and the colours of the welcome screen; the demo
-is a recording of the page, with a list made from the atlas alone. When a screen it shows changes, record it again in
-both themes, with a still picture for those who prefer less motion.
+Those of the README are in `docs/images`. The drawings take the shapes and the colours of the welcome screen, and their
+faces are those of `FACE_DRAWINGS`: a drawing says only where each one goes. The demo is a recording of the page, with a
+list made from the atlas alone. When a screen it shows changes, record it again in both themes, with a still picture for
+those who prefer less motion.
 
 `public/preview.jpg` is the picture a link to the page shows, for instance in a chat. `public/icon.png` is the icon for
 who reads no SVG, an iPhone among them; `icon-512.png` and `icon-maskable.png` are those of the installed app, the
-second with room around the drawing, as Android cuts it to a shape of its own. After a change to
-`docs/images/preview.svg` or `public/favicon.svg`, take them again with `npm run pictures`, on a Mac: the faces are the
-emoji of the computer it runs on.
+second with room around the drawing, as Android cuts it to a shape of its own. After a change to a face, to
+`docs/images/preview.svg` or to `public/favicon.svg`, take them again with `npm run pictures`, which needs Chrome: it
+puts the faces in the drawings of the README too.

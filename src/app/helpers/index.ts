@@ -7,6 +7,7 @@ export * from './closeness.helper';
 export * from './details.helper';
 export * from './dialog.helper';
 export * from './duration.helper';
+export * from './face.helper';
 export * from './feedback.helper';
 export * from './flow.helper';
 export * from './genres.helper';

@@ -320,8 +320,8 @@ describe('Given two faces picked for an end', () => {
       part.filter(other => other === face).length;
 
     // Of five songs, two show one face and three the other.
-    expect([songsWith(faces.slice(0, 5), '😢'), songsWith(faces.slice(0, 5), '😬')].sort()).toEqual([2, 3]);
-    expect([songsWith(faces.slice(-5), '😌'), songsWith(faces.slice(-5), '💪')].sort()).toEqual([2, 3]);
+    expect([songsWith(faces.slice(0, 5), '💧'), songsWith(faces.slice(0, 5), '💥')].sort()).toEqual([2, 3]);
+    expect([songsWith(faces.slice(-5), '🪷'), songsWith(faces.slice(-5), '🔥')].sort()).toEqual([2, 3]);
   });
 
   it('Then a song changed at the arrival gives way to one of the face that has room', () => {

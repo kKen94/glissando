@@ -1,3 +1,5 @@
+import type { MoodId } from './mood-id.type';
+
 /** The two drawings of the welcome glissando: the phone one is taller, the desktop one runs across the window. */
 export type HeroId = 'phone' | 'desktop';
 
@@ -9,14 +11,13 @@ export interface HeroGeometry {
   /** The glissando, as one SVG path. */
   readonly path: string;
   readonly strokeWidth: number;
-  readonly faceRadius: number;
-  readonly faceFontSize: number;
+  /** How wide a face is. */
+  readonly faceSize: number;
 }
 
-/** A face on the glissando: its emoji, the color of its mood, and its place in each drawing. */
+/** A face on the glissando, and its place in each drawing. */
 export interface HeroFace {
-  readonly emoji: string;
-  readonly color: string;
+  readonly mood: MoodId;
   /** Points equal lengths apart along each drawing's path, computed once from the path. */
   readonly at: Readonly<Record<HeroId, readonly [x: number, y: number]>>;
 }
@@ -26,5 +27,5 @@ export interface Hero {
   readonly id: HeroId;
   readonly geometry: HeroGeometry;
   readonly gradientId: string;
-  readonly faces: readonly { emoji: string; color: string; order: number; transform: string }[];
+  readonly faces: readonly { mood: MoodId; color: string; order: number; transform: string }[];
 }

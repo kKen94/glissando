@@ -3,7 +3,7 @@
   <ol class="ways">
     @for (step of steps; track step.title) {
       <li class="way">
-        <span class="disc" aria-hidden="true" [style.background-color]="step.color">{{ step.emoji }}</span>
+        <svg gls-face class="disc" [mood]="step.mood"></svg>
         <div>
           <h3>{{ step.title | translate }}</h3>
           <p>{{ step.text | translate }}</p>

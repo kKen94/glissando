@@ -142,9 +142,9 @@ describe('Given the calls to Spotify', () => {
       expect.assertions(4);
 
       const uris = Array.from({ length: 150 }, (_, index) => `spotify:track:${index}`);
-      const saved = connectedApi().savePlaylist('😢 → 😌', 'From sad to calm', uris);
+      const saved = connectedApi().savePlaylist('💧 → 🪷', 'From sad to calm', uris);
       const create = await nextRequest(`${SPOTIFY_API_URL}/me/playlists`);
-      expect(create.request.body).toEqual({ name: '😢 → 😌', description: 'From sad to calm', public: false });
+      expect(create.request.body).toEqual({ name: '💧 → 🪷', description: 'From sad to calm', public: false });
       create.flush({ id: 'list 1', external_urls: { spotify: 'https://open.spotify.com/playlist/1' } });
       const first = await nextRequest(`${SPOTIFY_API_URL}/playlists/list%201/items`);
       expect(first.request.body).toEqual({ uris: uris.slice(0, 100) });
@@ -153,7 +153,7 @@ describe('Given the calls to Spotify', () => {
       expect(second.request.body).toEqual({ uris: uris.slice(100) });
       second.flush({});
 
-      expect(await saved).toEqual({ name: '😢 → 😌', url: 'https://open.spotify.com/playlist/1', count: 150 });
+      expect(await saved).toEqual({ name: '💧 → 🪷', url: 'https://open.spotify.com/playlist/1', count: 150 });
     });
 
     it('Then a playlist without a link still counts as saved', async () => {

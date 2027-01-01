@@ -3,6 +3,7 @@ export * from './about-steps.constants';
 export * from './atlas-file.constants';
 export * from './atlas.constants';
 export * from './details.constants';
+export * from './face-drawings.constants';
 export * from './flow.constants';
 export * from './genre-names.constants';
 export * from './genres.constants';

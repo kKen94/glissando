@@ -5,7 +5,7 @@ import { HERO_FACES, STORAGE_KEYS } from '@constants';
 import { BrowserService, SpotifyAuthService, ToastService } from '@services';
 import { WelcomeComponent } from '@views';
 
-import { byAutomation, clearStorage, hasAutomation, showScreen, tap, textOf } from '../../_dom';
+import { byAutomation, clearStorage, facesIn, hasAutomation, showScreen, tap, textOf } from '../../_dom';
 import { CLIENT_ID, FakeBrowser } from '../../_spotify';
 import { TRANSLATIONS, textIn } from '../../_translations';
 
@@ -38,9 +38,7 @@ describe('Given the welcome screen', () => {
     for (const hero of heroes) {
       expect(hero.getAttribute('role')).toBe('img');
       expect(hero.getAttribute('aria-label')).toBe(TRANSLATIONS.en['welcome.heroAlt']);
-      expect([...hero.querySelectorAll('.face text')].map(text => text.textContent?.trim())).toEqual(
-        HERO_FACES.map(face => face.emoji),
-      );
+      expect(facesIn(hero)).toEqual(HERO_FACES.map(face => face.mood));
     }
   });
 

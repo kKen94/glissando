@@ -19,16 +19,16 @@ body:
     attributes:
       label: The face the page shows
       options:
-        - 😞 down
-        - 😢 sadness
-        - 🥹 nostalgia
-        - 🥰 tenderness
-        - 😌 peace
-        - ✨ elsewhere
-        - 🤩 wonder
-        - 😄 joy
-        - 💪 power
-        - 😬 tension
+        - 🌧️ down
+        - 💧 sadness
+        - 🌅 nostalgia
+        - 💗 tenderness
+        - 🪷 peace
+        - 🪐 elsewhere
+        - ⭐ wonder
+        - ☀️ joy
+        - 🔥 power
+        - 💥 tension
     validations:
       required: true
   - type: dropdown
@@ -38,16 +38,16 @@ body:
       description: More than one, if you like.
       multiple: true
       options:
-        - 😞 down
-        - 😢 sadness
-        - 🥹 nostalgia
-        - 🥰 tenderness
-        - 😌 peace
-        - ✨ elsewhere
-        - 🤩 wonder
-        - 😄 joy
-        - 💪 power
-        - 😬 tension
+        - 🌧️ down
+        - 💧 sadness
+        - 🌅 nostalgia
+        - 💗 tenderness
+        - 🪷 peace
+        - 🪐 elsewhere
+        - ⭐ wonder
+        - ☀️ joy
+        - 🔥 power
+        - 💥 tension
     validations:
       required: true
   - type: textarea

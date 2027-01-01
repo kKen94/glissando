@@ -11,6 +11,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { MOODS } from '@constants';
 
+import { FaceComponent } from '../face/face.component';
+
 /** The ten faces under a song of the playlist, to say which one it gives: it opens on the face the song shows. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -20,7 +22,7 @@ import { MOODS } from '@constants';
     'aria-labelledby': 'face-picker-title',
     '(keydown.escape)': 'closed.emit()',
   },
-  imports: [TranslatePipe],
+  imports: [FaceComponent, TranslatePipe],
   selector: 'gls-face-picker',
   template: `
     <p id="face-picker-title">{{ 'playlist.face.ask' | translate }}</p>
@@ -36,7 +38,7 @@ import { MOODS } from '@constants';
           [style.--face-color]="mood.color"
           (click)="picked.emit(index)"
         >
-          <span class="face-emoji" aria-hidden="true">{{ mood.emoji }}</span>
+          <svg gls-face class="face-picture" [mood]="mood.id"></svg>
           <span class="face-name">{{ mood.name | translate }}</span>
         </button>
       }

@@ -1,7 +1,8 @@
 /**
  * Opens the production build on the oldest browsers it is made for (.browserslistrc, ADR 0010), on a phone and on a
- * computer: it makes a playlist without errors, and every style rule is one the browser understands. A browser drops
- * in silence what it does not know, so a page can work, and be tested on today's browsers, with no colors on theirs.
+ * computer: it makes a playlist without errors, every style rule is one the browser understands, and the drawings have
+ * their colors. A browser drops in silence what it does not know, so a page can work, and be tested on today's browsers,
+ * with no colors on theirs.
  *
  * `npm run e2e:old` runs it in Playwright's image of February 2022, with Chromium 100, Firefox 96 and the engine of
  * Safari 15.4 (run.sh). So it is plain JavaScript for the Node and the Playwright of that time, with its own server.
@@ -101,11 +102,38 @@ const makePlaylist = async (page, origin, seen) => {
   await seen('playlist');
 };
 
+/**
+ * The drawings are painted by gradients, and a browser that does not find one says nothing. Without its own, the line of
+ * the first screen would not be there: hiding it would leave the same picture.
+ */
+const seeLine = async page => {
+  const show = async visibility =>
+    page.$$eval('.glissando', (lines, value) => lines.forEach(line => (line.style.visibility = value)), visibility);
+  const withLine = await page.screenshot();
+  await show('hidden');
+  const withoutLine = await page.screenshot();
+  await show('');
+  assert.ok(!withLine.equals(withoutLine), 'the line of the first screen is not there');
+};
+
+/** And each face has two: without them its disc is as light at the top as at the bottom. */
+const seeFaces = async page => {
+  const disc = await page.$eval('[data-automation="face-peace"] svg', face => {
+    const { left, top, width, height } = face.getBoundingClientRect();
+    return { middle: left + width / 2, top: top + height * 0.06, bottom: top + height * 0.94 };
+  });
+  // Two pictures of one pixel are equal when their color is.
+  const pixelAt = async y =>
+    page.screenshot({ clip: { x: Math.round(disc.middle), y: Math.round(y), width: 1, height: 1 } });
+  const [top, bottom] = [await pixelAt(disc.top), await pixelAt(disc.bottom)];
+  assert.ok(!top.equals(bottom), 'the faces have no light on them');
+};
+
 const check = async (browserType, origin, screen) => {
   const browser = await browserType.launch();
   try {
     const { name, viewport, colorScheme, columns, paper } = screen;
-    const context = await browser.newContext({ viewport, colorScheme, locale: 'it-IT' });
+    const context = await browser.newContext({ viewport, colorScheme, locale: 'it-IT', reducedMotion: 'reduce' });
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
     const errors = [];
@@ -120,7 +148,11 @@ const check = async (browserType, origin, screen) => {
       for (const rule of await page.evaluate(unknownStyles)) {
         unknown.add(rule);
       }
+      if (step === 'welcome') {
+        await seeLine(page);
+      }
       if (step === 'feel') {
+        await seeFaces(page);
         const grid = await page.$eval('.faces', faces => getComputedStyle(faces).gridTemplateColumns);
         assert.equal(grid.split(' ').length, columns, 'the faces are not in the columns of this screen');
       }

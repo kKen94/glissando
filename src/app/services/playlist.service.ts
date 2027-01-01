@@ -154,7 +154,7 @@ export class PlaylistService {
     });
   });
 
-  /** The name as the person typed it, or the faces of the two moods and the day, such as "😢 → 😌 · 9 Dec". */
+  /** The name as the person typed it, or the faces of the two moods and the day, such as "💧 → 🪷 · 9 Dec". */
   readonly name = computed(() => this.typedName() ?? this.defaultName());
 
   constructor() {
@@ -479,7 +479,7 @@ export class PlaylistService {
     return `${this.faces()} · ${dayName(this.made(), this.language.current())}`;
   }
 
-  /** The faces of the two moods, such as "😢 → 😌". */
+  /** The faces of the two moods, such as "💧 → 🪷". */
   private faces(): string {
     return `${strongestFaces(this.feel())} → ${strongestFaces(this.goal())}`;
   }

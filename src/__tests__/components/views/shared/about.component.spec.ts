@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ABOUT_QUESTIONS, ABOUT_STEPS } from '@constants';
 
 import { AboutComponent } from '../../../../app/components/views/shared/about/about.component';
-import { byAutomation, clearStorage, showScreen } from '../../../_dom';
+import { byAutomation, clearStorage, facesIn, showScreen } from '../../../_dom';
 import { textIn } from '../../../_translations';
 
 /** The texts of the elements a selector finds, in the order of the page. */
@@ -21,7 +21,7 @@ describe('Given what the page does, under the first screen', () => {
     const { page } = await showScreen(AboutComponent);
     const about = byAutomation(page, 'about');
 
-    expect(textsOf(about, 'ol .disc')).toEqual(ABOUT_STEPS.map(step => step.emoji));
+    expect(facesIn(about)).toEqual(ABOUT_STEPS.map(step => step.mood));
     expect(textsOf(about, 'ol h3, ol p')).toEqual(
       ABOUT_STEPS.flatMap(step => [textIn('en', step.title), textIn('en', step.text)]),
     );

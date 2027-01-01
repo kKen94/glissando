@@ -19,7 +19,7 @@ import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { FAMILIARITY_TEXTS, MINUTES_PER_SONG, MOODS, PLAYLIST_SIZE, SCREENS, SIZE_SETTLE_MS } from '@constants';
-import { clampSize, durationOf, moodColor, strongestFaces } from '@helpers';
+import { clampSize, durationOf, moodColor, strongestMoods } from '@helpers';
 import { type AtlasSong, SpotifyError } from '@models';
 import {
   ClipboardService,
@@ -33,6 +33,7 @@ import {
   ToastService,
 } from '@services';
 
+import { FaceComponent } from '../shared/face/face.component';
 import { FacePickerComponent } from '../shared/face-picker/face-picker.component';
 import { IconComponent } from '../shared/icon/icon.component';
 import { ListeningNoteComponent } from '../shared/listening-note/listening-note.component';
@@ -47,6 +48,7 @@ import { SpotifyLogoComponent } from '../shared/spotify-logo/spotify-logo.compon
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'screen' },
   imports: [
+    FaceComponent,
     FacePickerComponent,
     IconComponent,
     ListeningNoteComponent,
@@ -88,8 +90,8 @@ export class PlaylistComponent {
   protected readonly band = computed(() => ({
     from: moodColor(this.playlist.feel()),
     to: moodColor(this.playlist.goal()),
-    fromFaces: strongestFaces(this.playlist.feel()),
-    toFaces: strongestFaces(this.playlist.goal()),
+    fromMoods: strongestMoods(this.playlist.feel()),
+    toMoods: strongestMoods(this.playlist.goal()),
   }));
 
   /**
@@ -177,7 +179,7 @@ export class PlaylistComponent {
     return `radial-gradient(circle at ${x}% ${y}%, rgb(255 255 255 / 50%) 0 13%, transparent 14%), linear-gradient(135deg, ${first}, ${second})`;
   }
 
-  /** The face at a place of the scale, with its emoji, its color and its name. */
+  /** The face at a place of the scale, with its color and its name. */
   protected moodOf(face: number): (typeof MOODS)[number] {
     return MOODS[face] as (typeof MOODS)[number];
   }
@@ -258,7 +260,7 @@ export class PlaylistComponent {
     this.closePicker(index);
     this.toasts.show({
       text: moved ? 'playlist.face.moved' : 'playlist.face.kept',
-      params: { face: this.moodOf(face).emoji },
+      face: this.moodOf(face),
       undo: () => this.playlist.undo(),
     });
     if (moved) {

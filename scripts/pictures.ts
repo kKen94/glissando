@@ -1,16 +1,23 @@
 /**
- * Takes the pictures that phones and other apps show for the page: `public/preview.jpg`, the drawing of
- * `docs/images/preview.svg`, shown with a link to it; and, from `public/favicon.svg`, `public/icon.png`, the icon for who
- * reads no SVG, and the two larger ones of the installed app. The faces are the emoji of the computer it runs on.
+ * Puts the faces of the page in the drawings of `docs/images`, then takes the pictures that phones and other apps show
+ * for the page: `public/preview.jpg`, the drawing of `docs/images/preview.svg`, shown with a link to it; and, from
+ * `public/favicon.svg`, `public/icon.png`, the icon for who reads no SVG, and the two larger ones of the installed app.
  *
- * Usage: `npm run pictures`, with Chrome installed, after a change to one of the two drawings.
+ * Usage: `npm run pictures`, with Chrome installed, after a change to a face or to one of the drawings.
  */
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { type PageScreenshotOptions, type ViewportSize, chromium } from '@playwright/test';
 
+import { withFaces } from './face-markup';
+
 const ROOT = join(import.meta.dirname, '..');
+
+for (const name of ['hero-dark', 'hero-light', 'preview']) {
+  const file = join(ROOT, 'docs/images', `${name}.svg`);
+  await writeFile(file, withFaces(await readFile(file, 'utf8')));
+}
 
 const browser = await chromium.launch({ channel: 'chrome' });
 

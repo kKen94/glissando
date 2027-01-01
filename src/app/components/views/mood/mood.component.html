@@ -5,12 +5,14 @@
   } @else {
     <h1 tabindex="-1">{{ 'mood.goal.title' | translate }}</h1>
     <p class="sub">{{ 'mood.goal.text' | translate }}</p>
-    <p class="from" data-automation="from">{{ 'mood.from' | translate }}{{ language.colon() }}{{ start() }}</p>
+    <p class="from" data-automation="from">
+      {{ 'mood.from' | translate }}{{ language.colon() }}<gls-mood-summary [levels]="journey.feel()" />
+    </p>
   }
 
   <gls-faces [levels]="levels()" (stepped)="journey.stepFace(step(), $event)" />
 
-  <p class="summary" aria-live="polite" data-automation="mood-summary">{{ summary() }}</p>
+  <p class="summary" aria-live="polite" data-automation="mood-summary"><gls-mood-summary [levels]="levels()" /></p>
 
   @if (step() === 'feel') {
     <p class="help" aria-live="polite" data-automation="help">

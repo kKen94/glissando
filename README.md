@@ -28,8 +28,8 @@
 
 ## How it works
 
-1. **Say how you feel.** There are ten faces, each from a little to very much, and you can mix them: 😞 down, 😢
-   sadness, 🥹 nostalgia, 🥰 tenderness, 😌 peace, ✨ elsewhere, 🤩 wonder, 😄 joy, 💪 power, 😬 tension.
+1. **Say how you feel.** There are ten faces, each from a little to very much, and you can mix them: 🌧️ down, 💧
+   sadness, 🌅 nostalgia, 💗 tenderness, 🪷 peace, 🪐 elsewhere, ⭐ wonder, ☀️ joy, 🔥 power, 💥 tension.
 2. **Say how you want to feel** when the playlist ends.
 3. **Get the playlist:** from 6 to 50 songs that start where you are and take you where you want to be.
 

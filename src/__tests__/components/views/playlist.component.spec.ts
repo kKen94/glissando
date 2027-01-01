@@ -14,6 +14,7 @@ import {
   type Screen,
   byAutomation,
   clearStorage,
+  facesIn,
   forgetMedia,
   hasAutomation,
   showScreen,
@@ -100,14 +101,16 @@ describe('Given the screen of the playlist', () => {
   });
 
   it('Then it shows the songs from the start to the arrival, with the length of the playlist', async () => {
-    expect.assertions(4);
+    expect.assertions(5);
 
     const { page } = await playlistScreen();
 
     expect(page.querySelectorAll('.track')).toHaveLength(20);
     expect(textOf(page, 'playlist-length')).toBe('20 songs · about 1 h 20 min');
-    expect(byAutomation<HTMLInputElement>(page, 'playlist-name').value).toMatch(/^😢 → 😌 · /);
-    expect(page.querySelector('.band')?.textContent?.replace(/\s+/g, '')).toBe('😢😌');
+    expect(byAutomation<HTMLInputElement>(page, 'playlist-name').value).toMatch(/^💧 → 🪷 · /);
+    expect(facesIn(byAutomation(page, 'band'))).toEqual(['sadness', 'peace']);
+    const { songs } = TestBed.inject(PlaylistService);
+    expect(facesIn(byAutomation(page, 'tracks'))).toEqual(songs().map(({ face }) => MOODS[face]?.id));
   });
 
   it('Then the slider changes the number of songs, and the length says it in minutes or hours', async () => {
@@ -219,13 +222,13 @@ describe('Given the screen of the playlist', () => {
     expect.assertions(2);
 
     const { fixture, page } = await playlistScreen();
-    const faces = [...page.querySelectorAll('.stage')].map(face => face.textContent);
+    const faces = facesIn(byAutomation(page, 'tracks'));
     TestBed.inject(JourneyService).stepFace('feel', JOY);
     TestBed.inject(JourneyService).stepFace('goal', JOY);
     await fixture.whenStable();
 
-    expect(page.querySelector('.band')?.textContent?.replace(/\s+/g, '')).toBe('😢😌');
-    expect([...page.querySelectorAll('.stage')].map(face => face.textContent)).toEqual(faces);
+    expect(facesIn(byAutomation(page, 'band'))).toEqual(['sadness', 'peace']);
+    expect(facesIn(byAutomation(page, 'tracks'))).toEqual(faces);
   });
 
   describe('When the person gives a 👍 or a 👎', () => {
@@ -323,7 +326,7 @@ describe('Given the screen of the playlist', () => {
       expect(page.querySelector('.stage')?.classList.contains('corrected')).toBe(true);
       expect(TestBed.inject(ToastService).current()).toMatchObject({
         text: 'playlist.face.kept',
-        params: { face: '😢' },
+        face: { id: 'sadness' },
       });
       expect(hasAutomation(page, 'face-hint')).toBe(false);
       expect(document.activeElement).toBe(page.querySelector('.stage'));
@@ -371,7 +374,7 @@ describe('Given the screen of the playlist', () => {
       const { fixture } = await playlistScreen(() => Object.assign(TestBed.inject(ClipboardService), { copy }));
 
       await tap(fixture, 'copy-list');
-      expect(copy.mock.calls[0]?.[0]).toMatch(/^😢 → 😌 · .+\n\n1\. /);
+      expect(copy.mock.calls[0]?.[0]).toMatch(/^💧 → 🪷 · .+\n\n1\. /);
       expect(toast()).toBe('playlist.copied');
       await tap(fixture, 'copy-list');
       expect(toast()).toBe('common.copyFailTouch');

@@ -48,13 +48,23 @@ const touchingLinks = async (page: Page): Promise<string[]> =>
     );
   }, LINKS_GAP);
 
+/** The buttons narrower than their own text, which comes out of them or is cut, each by its text. */
+const tightButtons = async (page: Page): Promise<string[]> =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('button')]
+      // Each of the two widths is rounded on its own: a pixel between them may be no more than that.
+      .filter(button => button.checkVisibility() && button.scrollWidth - button.clientWidth > 1)
+      .map(button => button.textContent.trim()),
+  );
+
 /**
- * Measures each screen it is told about, and expects every one of them to fit, with its links apart and its consent
- * text in one piece.
+ * Measures each screen it is told about, and expects every one of them to fit, with its links apart, its buttons as wide
+ * as their text and its consent text in one piece.
  */
 const fitMeter = (page: Page): { measure: (screen: string) => Promise<void>; expectAllFit: () => void } => {
   const overflow: Record<string, number> = {};
   const touching: string[] = [];
+  const tight: string[] = [];
   const broken: string[] = [];
   return {
     measure: async screen => {
@@ -65,11 +75,13 @@ const fitMeter = (page: Page): { measure: (screen: string) => Promise<void>; exp
       );
       overflow[screen] = await sidewaysOverflow(page);
       touching.push(...(await touchingLinks(page)).map(links => `${screen}: ${links}`));
+      tight.push(...(await tightButtons(page)).map(text => `${screen}: ${text}`));
       broken.push(...(await brokenLines(page)).map(line => `${screen}: ${line}`));
     },
     expectAllFit: () => {
       expect(overflow).toEqual(Object.fromEntries(Object.keys(overflow).map(screen => [screen, 0])));
       expect(touching).toEqual([]);
+      expect(tight).toEqual([]);
       expect(broken).toEqual([]);
     },
   };
@@ -155,7 +167,9 @@ for (const language of ['it', 'en', 'de', 'es', 'fr']) {
       await page.getByTestId('face').first().click();
       await expect(page.locator('gls-face-picker')).toBeVisible();
       await measure('playlist with the faces open');
-      await page.getByTestId('face').first().click();
+      await page.locator('gls-face-picker button[aria-pressed="false"]').first().click();
+      await expect(page.getByTestId('toast')).toBeVisible();
+      await measure('playlist with a corrected face');
       await page.getByTestId('copy-list').click();
       await expect(page.getByTestId('toast')).toBeVisible();
       await measure('playlist with a message');

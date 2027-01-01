@@ -37,23 +37,6 @@
   }
 }
 
-// A color laid over the card, under what the card shows. It starts clear: its `::before` takes the opacity it needs.
-@mixin tint($color) {
-  position: relative;
-  z-index: 0;
-
-  &::before {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    background: $color;
-    content: '';
-    opacity: 0;
-    transition: opacity 0.2s;
-  }
-}
-
 *,
 *::before,
 *::after {
@@ -686,6 +669,8 @@ code {
 .face {
   --face-color: #888;
 
+  position: relative;
+  z-index: 0;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -699,7 +684,17 @@ code {
   font-weight: 500;
   line-height: 1.15;
 
-  @include tint(var(--face-color));
+  // The color of the mood, laid over the card and under what it shows: the more of the mood, the less clear it is.
+  &::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--face-color);
+    content: '';
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
 
   &:not([data-level='0']) {
     box-shadow: inset 0 0 0 2px var(--face-color);
@@ -718,9 +713,9 @@ code {
   }
 }
 
-.face-emoji {
-  font-size: 30px;
-  line-height: 1.15;
+.face-picture {
+  width: min(40px, 62%);
+  margin-bottom: 3px;
   transition: transform 0.18s;
 
   [data-level='1'] > & {
@@ -728,11 +723,11 @@ code {
   }
 
   [data-level='2'] > & {
-    transform: scale(1.16);
+    transform: scale(1.14);
   }
 
   [data-level='3'] > & {
-    transform: scale(1.26);
+    transform: scale(1.2);
   }
 
   .pop > & {
@@ -783,11 +778,22 @@ code {
   height: 116px;
   margin: 6px calc(-1 * var(--gutter)) 20px;
   padding: 0 24px;
-  font-size: 40px;
-  line-height: 1;
+
+  span {
+    display: flex;
+    flex: none;
+    gap: 10px;
+  }
+
+  // A ring parts the faces from the colors of the band.
+  [gls-face] {
+    width: 40px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px #fff;
+  }
 
   .icon {
-    width: 96px;
+    flex: 0 1 96px;
     height: 20px;
     stroke: #fff;
     stroke-width: 2.5;
@@ -908,7 +914,8 @@ input[type='range'] {
   }
 }
 
-// The face of a song: a tap opens the ten faces under it. The one the person gave has a ring in its color.
+// The face of a song: a tap opens the ten faces under it. It has a ring in its color while they are open, and when the
+// person gave it.
 .stage {
   display: grid;
   place-items: center;
@@ -917,25 +924,15 @@ input[type='range'] {
   padding: 0;
   border: 0;
   background: none;
-  font-size: 18px;
 
-  span {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
+  [gls-face] {
+    width: 30px;
     border-radius: 50%;
-    background: var(--card);
-
-    @include tint(var(--face-color));
   }
 
-  &.corrected span {
-    box-shadow: inset 0 0 0 2px var(--face-color);
-  }
-
-  &[aria-expanded='true'] span::before {
-    opacity: 0.3;
+  &.corrected [gls-face],
+  &[aria-expanded='true'] [gls-face] {
+    box-shadow: 0 0 0 2px var(--face-color);
   }
 }
 
@@ -971,8 +968,9 @@ input[type='range'] {
     }
   }
 
-  .face-emoji {
-    font-size: 24px;
+  .face-picture {
+    width: 30px;
+    margin-bottom: 0;
   }
 }
 
@@ -1242,6 +1240,7 @@ input[type='range'] {
   }
 
   button {
+    flex: none;
     min-height: 44px;
     padding: 0 12px;
     border: 0;
@@ -1435,8 +1434,8 @@ input[type='range'] {
     font-size: 14px;
   }
 
-  .face-emoji {
-    font-size: 40px;
+  .face-picture {
+    width: 52px;
   }
 
   .split {
@@ -1454,7 +1453,6 @@ input[type='range'] {
       height: 140px;
       margin: 6px 0 22px;
       border-radius: 22px;
-      font-size: 44px;
     }
   }
 
@@ -1498,7 +1496,7 @@ input[type='range'] {
 
 @keyframes face-pop {
   50% {
-    transform: scale(1.45);
+    transform: scale(1.35);
   }
 }
 

@@ -1,0 +1,11 @@
+// As wide as the place it is put in says, and as tall as it is wide.
+:host {
+  flex: none;
+}
+
+// On a dark page a pale disc shines too much: a little of the page comes through it.
+@media (prefers-color-scheme: dark) {
+  circle {
+    opacity: 0.92;
+  }
+}

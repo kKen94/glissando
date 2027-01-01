@@ -47,9 +47,11 @@
   animation: pop 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) forwards;
   animation-delay: calc(0.35s + var(--order, 0) * 0.17s);
 
+  // The ring that parts each face from the glissando.
   circle {
+    fill: var(--bg, #fff);
     stroke: var(--bg, #fff);
-    stroke-width: 4;
+    stroke-width: 7;
   }
 }
 
@@ -83,7 +85,7 @@
   }
 
   .face circle {
-    stroke-width: 6;
+    stroke-width: 10;
   }
 
   .word {

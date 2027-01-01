@@ -45,6 +45,15 @@ export const hasAutomation = (root: ParentNode, id: string): boolean =>
 export const textOf = (root: ParentNode, id: string): string => byAutomation(root, id).textContent?.trim() ?? '';
 
 /**
+ * The faces drawn in a part of the page, by their mood.
+ *
+ * @param root Where to look.
+ * @returns The moods, in the order of the page.
+ */
+export const facesIn = (root: ParentNode): string[] =>
+  [...root.querySelectorAll('[gls-face]')].map(face => face.getAttribute('data-mood') ?? '');
+
+/**
  * Makes the screen wide or narrow, the pointer a mouse or a finger, and the page an app or not, as `matchMedia` tells
  * the page.
  *
