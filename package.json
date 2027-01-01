@@ -30,6 +30,7 @@
     "test:arch": "vitest run src/__tests__/architecture",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "e2e:old": "sh e2e/old-browsers/run.sh",
     "smoke": "playwright test --grep @smoke",
     "verify": "npm run typecheck && npm run lint && npm run format:check && npm run secrets && npm run check:circular && npm run knip && npm run audit:deps && npm test && npm run build",
     "prepare": "husky"

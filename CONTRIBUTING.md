@@ -28,6 +28,7 @@ npm run verify      # every check the CI runs, in the same order
 | `npm test`               | Vitest, with the coverage thresholds; `npm run test:watch` while working                 |
 | `npm run build`          | the production build in `dist/glissando/browser`, with a page for each language          |
 | `npm run e2e`            | Playwright on the production build, served as GitHub Pages serves it (run `build` first) |
+| `npm run e2e:old`        | the same build on the browsers of spring 2022, in Docker (700 MB the first time)         |
 | `npm run smoke`          | only the `@smoke` tests; with `BASE_URL=https://…` they run against that address instead |
 | `npm run pictures`       | the picture other apps show with a link, and the icons, taken with Chrome                |
 
@@ -55,6 +56,9 @@ The first `npm run e2e` on a machine needs the browsers: `npx playwright install
 - **Each language has its page,** such as `/it`, with its title, its preview and its words, for search engines and the
   apps that show a link: after `ng build`, `scripts/pages` writes them from `public/i18n`, with the site map. See
   [ADR 0009](docs/adr/0009-page-per-language.md).
+- **The oldest browsers** are those of spring 2022, listed in `.browserslistrc`. The build rewrites what it can for
+  them, but not every recent function: `npm run e2e:old` fails on a style rule they do not understand. Angular's warning
+  about them at every build is expected. See [ADR 0010](docs/adr/0010-browsers-from-2022.md).
 - **Installed as an app,** the page opens from a copy on the device, with the whole atlas: `public/service-worker.js`
   starts Angular's service worker, and `ngsw-config.json` says what it keeps. The development server has none: try it on
   the build, with `npm run e2e`. See [ADR 0008](docs/adr/0008-installed-app.md).

@@ -42,6 +42,19 @@ export default defineConfig(
     },
   },
   {
+    // Plain JavaScript for an old Node. Some of its functions run inside the page, with what a page has.
+    files: ['e2e/old-browsers/*.mjs'],
+    languageOptions: {
+      globals: {
+        CSS: 'readonly',
+        document: 'readonly',
+        fetch: 'readonly',
+        getComputedStyle: 'readonly',
+        matchMedia: 'readonly',
+      },
+    },
+  },
+  {
     files: ['**/*.{ts,mts}'],
     extends: [tseslint.configs.recommendedTypeChecked, tseslint.configs.stylistic],
     plugins: { 'import-x': importX },
