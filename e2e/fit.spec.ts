@@ -58,14 +58,26 @@ const tightButtons = async (page: Page): Promise<string[]> =>
   );
 
 /**
+ * The controls on which Safari, on an iPhone, takes two quick taps for a request to zoom, each by its name. No browser of
+ * these tests does that, so this reads the style that asks Safari not to.
+ */
+const zoomingControls = async (page: Page): Promise<string[]> =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('a, button, summary')]
+      .filter(control => getComputedStyle(control).touchAction !== 'manipulation')
+      .map(control => control.getAttribute('aria-label') ?? control.textContent.trim()),
+  );
+
+/**
  * Measures each screen it is told about, and expects every one of them to fit, with its links apart, its buttons as wide
- * as their text and its consent text in one piece.
+ * as their text, its consent text in one piece and no control that zooms it.
  */
 const fitMeter = (page: Page): { measure: (screen: string) => Promise<void>; expectAllFit: () => void } => {
   const overflow: Record<string, number> = {};
   const touching: string[] = [];
   const tight: string[] = [];
   const broken: string[] = [];
+  const zooming: string[] = [];
   return {
     measure: async screen => {
       // The screen is drawn once its title is, and laid out by the next frame.
@@ -77,12 +89,14 @@ const fitMeter = (page: Page): { measure: (screen: string) => Promise<void>; exp
       touching.push(...(await touchingLinks(page)).map(links => `${screen}: ${links}`));
       tight.push(...(await tightButtons(page)).map(text => `${screen}: ${text}`));
       broken.push(...(await brokenLines(page)).map(line => `${screen}: ${line}`));
+      zooming.push(...(await zoomingControls(page)).map(text => `${screen}: ${text}`));
     },
     expectAllFit: () => {
       expect(overflow).toEqual(Object.fromEntries(Object.keys(overflow).map(screen => [screen, 0])));
       expect(touching).toEqual([]);
       expect(tight).toEqual([]);
       expect(broken).toEqual([]);
+      expect(zooming).toEqual([]);
     },
   };
 };

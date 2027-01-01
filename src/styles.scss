@@ -70,6 +70,14 @@ button {
   cursor: pointer;
 }
 
+// A face is tapped again and again to say how much, and Safari on the iPhone takes two quick taps for a request to zoom:
+// not on what there is to press. Two fingers zoom everywhere.
+a,
+button,
+summary {
+  touch-action: manipulation;
+}
+
 // Hidden on screen, still read by screen readers.
 .visually-hidden {
   position: absolute;
