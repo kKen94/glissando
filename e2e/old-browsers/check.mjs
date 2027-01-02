@@ -131,18 +131,21 @@ const seeFaces = async page => {
 };
 
 /**
- * A promise that only ever fails, with the first error of the page: one that nobody catches, or one of a screen. Angular
- * catches those and writes them in the console, where the browser writes the requests that failed too.
+ * A promise that only ever fails, with the first error of the page: one that nobody catches, or one of a screen, which
+ * Angular catches and writes in the console. They are heard inside the page: with the engine of Safari, the Playwright
+ * of 2022 calls an error of the page also a request that failed, and here those to the open services all do.
  */
-const errorOf = async (context, page) => {
+const errorOf = async context => {
   let fail;
   const error = new Promise((_resolve, reject) => {
     fail = reject;
   });
-  page.on('pageerror', fail);
   await context.exposeFunction('failCheck', text => fail(new Error(text)));
   await context.addInitScript(() => {
-    window.console.error = (...words) => window.failCheck(words.join(' '));
+    const tell = (...words) => window.failCheck(words.join(' '));
+    window.console.error = tell;
+    window.addEventListener('error', event => tell(event.message));
+    window.addEventListener('unhandledrejection', event => tell(event.reason));
   });
   // In an object: a promise returned as it is would be waited for.
   return { error };
@@ -155,7 +158,7 @@ const check = async (browserType, origin, screen) => {
     const context = await browser.newContext({ viewport, colorScheme, locale: 'it-IT', reducedMotion: 'reduce' });
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
-    const { error } = await errorOf(context, page);
+    const { error } = await errorOf(context);
     // The open services do not answer: the songs come from the atlas alone.
     await context.route(
       url => url.origin !== origin,
