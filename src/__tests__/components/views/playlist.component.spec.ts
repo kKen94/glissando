@@ -96,6 +96,7 @@ const letGo = async (screen: Screen<PlaylistComponent>): Promise<void> => {
 
 describe('Given the screen of the playlist', () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     forgetMedia();
     clearStorage();
   });
@@ -626,6 +627,21 @@ describe('Given the screen of the playlist', () => {
       expect(textOf(page, 'late-sources')).toBe(
         textIn('en', 'playlist.late').replace('{{sources}}', 'ListenBrainz and ReccoBeats'),
       );
+    });
+
+    it('Then a browser that cannot write lists names them too, and shows the songs', async () => {
+      expect.assertions(2);
+
+      // Safari on the macOS of 2019.
+      vi.stubGlobal('Intl', { DateTimeFormat: Intl.DateTimeFormat });
+      const discovery = new FakeDiscovery();
+      discovery.discover.mockResolvedValue({ songs: [], near: [], failed: ['ListenBrainz', 'ReccoBeats'] });
+      const { page } = await playlistScreen(undefined, false, undefined, new FakeAtlas(), discovery);
+
+      expect(textOf(page, 'late-sources')).toBe(
+        textIn('en', 'playlist.late').replace('{{sources}}', 'ListenBrainz, ReccoBeats'),
+      );
+      expect(page.querySelectorAll('.track')).toHaveLength(20);
     });
 
     it('Then a song found live says its mood comes from the sound, and a far one that it is the nearest', async () => {

@@ -36,8 +36,11 @@ that the old browser understands, as `100vh` before `100dvh`.
   over its card instead of a `color-mix()`.
 - **What is checked:** Stylelint refuses `light-dark()` and `color-mix()`. On every push `npm run e2e:old` opens the
   build in Playwright's image of February 2022, with Chromium 100, Firefox 96 and the engine of Safari 15.4: it makes a
-  playlist, and fails on any style rule the browser does not understand, whatever its name. The pictures it takes stay
-  with the run for a week.
+  playlist, and fails on any error of the page and on any style rule the browser does not understand, whatever its name.
+  The pictures it takes stay with the run for a week.
+- **A function can be missing in a version that has it.** Safari takes from the system how to write a list, such as "A
+  and B", and before macOS 11 it finds nothing there. The first run in that image stopped on it: the page checks that
+  the function is there, and puts commas between the names.
 - **Angular warns about these browsers at every build.** If one of its releases stops working there, this check says so
   before the page is published, and the choice is made again.
 - **A browser older than these** may still open the page, without any promise.

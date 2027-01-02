@@ -19,7 +19,7 @@ import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { FAMILIARITY_TEXTS, MINUTES_PER_SONG, MOODS, PLAYLIST_SIZE, SCREENS, SIZE_SETTLE_MS } from '@constants';
-import { clampSize, durationOf, moodColor, strongestMoods } from '@helpers';
+import { clampSize, durationOf, moodColor, namesText, strongestMoods } from '@helpers';
 import { type AtlasSong, SpotifyError } from '@models';
 import {
   ClipboardService,
@@ -135,12 +135,7 @@ export class PlaylistComponent {
   });
 
   /** The open services that did not answer while the playlist was made, as a list in the page's language. */
-  protected readonly late = computed(() => {
-    const sources = this.playlist.failedSources();
-    return sources.length === 0
-      ? ''
-      : new Intl.ListFormat(this.language.current(), { type: 'conjunction' }).format(sources);
-  });
+  protected readonly late = computed(() => namesText(this.playlist.failedSources(), this.language.current()));
 
   /** Whether to offer the playlist again with the person's listening: read now, and not known when it was made. */
   protected readonly offerRebuild = computed(
