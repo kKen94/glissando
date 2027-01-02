@@ -97,7 +97,8 @@ const makePlaylist = async (page, origin, seen) => {
   await press('face-peace', 2);
   await press('next');
   await page.waitForURL('**/playlist');
-  await page.waitForSelector('[data-automation="track-9"]');
+  // The page itself waits up to 15 seconds for the open services.
+  await page.waitForSelector('[data-automation="track-9"]', { timeout: 60_000 });
   await page.click('[data-automation="track-0"] [data-automation="face"]');
   await seen('playlist');
 };
@@ -129,6 +130,24 @@ const seeFaces = async page => {
   assert.ok(!top.equals(bottom), 'the faces have no light on them');
 };
 
+/**
+ * A promise that only ever fails, with the first error of the page: one that nobody catches, or one of a screen. Angular
+ * catches those and writes them in the console, where the browser writes the requests that failed too.
+ */
+const errorOf = async (context, page) => {
+  let fail;
+  const error = new Promise((_resolve, reject) => {
+    fail = reject;
+  });
+  page.on('pageerror', fail);
+  await context.exposeFunction('failCheck', text => fail(new Error(text)));
+  await context.addInitScript(() => {
+    window.console.error = (...words) => window.failCheck(words.join(' '));
+  });
+  // In an object: a promise returned as it is would be waited for.
+  return { error };
+};
+
 const check = async (browserType, origin, screen) => {
   const browser = await browserType.launch();
   try {
@@ -136,15 +155,15 @@ const check = async (browserType, origin, screen) => {
     const context = await browser.newContext({ viewport, colorScheme, locale: 'it-IT', reducedMotion: 'reduce' });
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
+    const { error } = await errorOf(context, page);
     // The open services do not answer: the songs come from the atlas alone.
     await context.route(
       url => url.origin !== origin,
       route => route.abort(),
     );
+    const pictureOf = step => join(PICTURES, `${browserType.name()}-${name}-${step}.png`);
     const unknown = new Set();
-    await makePlaylist(page, origin, async step => {
+    const made = makePlaylist(page, origin, async step => {
       for (const rule of await page.evaluate(unknownStyles)) {
         unknown.add(rule);
       }
@@ -157,9 +176,15 @@ const check = async (browserType, origin, screen) => {
         assert.equal(grid.split(' ').length, columns, 'the faces are not in the columns of this screen');
       }
       assert.equal(await page.$eval('body', body => getComputedStyle(body).backgroundColor), paper);
-      await page.screenshot({ path: join(PICTURES, `${browserType.name()}-${name}-${step}.png`), fullPage: true });
+      await page.screenshot({ path: pictureOf(step), fullPage: true });
     });
-    assert.deepEqual(errors, [], 'the page had errors');
+    try {
+      await Promise.race([made, error]);
+    } catch (reason) {
+      // Without the picture the reason still counts.
+      await page.screenshot({ path: pictureOf('stopped'), fullPage: true }).catch(() => undefined);
+      throw reason;
+    }
     const missing = [...unknown].filter(rule => browserType.name() !== 'webkit' || !ONLY_ON_APPLE.test(rule));
     assert.deepEqual(missing, [], 'this browser does not understand some style rules');
     return browser.version();

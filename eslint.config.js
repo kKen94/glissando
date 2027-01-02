@@ -51,6 +51,7 @@ export default defineConfig(
         fetch: 'readonly',
         getComputedStyle: 'readonly',
         matchMedia: 'readonly',
+        window: 'readonly',
       },
     },
   },
