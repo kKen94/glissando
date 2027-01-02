@@ -2,8 +2,8 @@ import { DEFAULT_LANGUAGE, LANGUAGES } from '@constants';
 import type { Language } from '@models';
 
 import { pageAddress } from './page-address';
+import { previewAddress } from './preview-address';
 import { SITE_DATA } from './site-data.constants';
-import { SITE_URL } from './site-url.constants';
 import { textOf } from './text-of';
 import type { Texts } from './texts.model';
 
@@ -21,7 +21,7 @@ export const structuredData = (language: Language, texts: Texts): string => {
     name: SITE_DATA.name,
     url: pageAddress(language),
     description: textOf(texts, 'page.description'),
-    image: `${SITE_URL}/preview.jpg`,
+    image: previewAddress(),
     inLanguage: LANGUAGES,
     applicationCategory: 'MultimediaApplication',
     operatingSystem: 'Any',

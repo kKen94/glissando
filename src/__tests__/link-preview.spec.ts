@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -45,11 +46,18 @@ describe.each(LANGUAGES)('Given a link to the page in %s, sent in a chat', langu
       height: Number(contentOf(page, 'og:image:height')),
     };
 
-    expect(contentOf(page, 'og:image')).toBe(`${SITE_URL}/preview.jpg`);
+    expect(contentOf(page, 'og:image')).toMatch(`${SITE_URL}/preview.jpg`);
     expect(jpegSize(picture)).toEqual(said);
     expect(said).toEqual({ width: 1200, height: 630 });
     expect(picture.length).toBeLessThan(300_000);
     expect(contentOf(page, 'og:image:alt')).not.toBe('');
+  });
+
+  it('Then another picture would have another address, as the apps keep a picture by its address', () => {
+    const picture = readFileSync(join(PUBLIC_DIR, 'preview.jpg'));
+    const mark = createHash('sha256').update(picture).digest('hex').slice(0, 8);
+
+    expect(contentOf(page, 'og:image')).toBe(`${SITE_URL}/preview.jpg?v=${mark}`);
   });
 });
 

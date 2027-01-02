@@ -95,8 +95,9 @@ faces are those of `FACE_DRAWINGS`: a drawing says only where each one goes. The
 list made from the atlas alone. When a screen it shows changes, record it again in both themes, with a still picture for
 those who prefer less motion.
 
-`public/preview.jpg` is the picture a link to the page shows, for instance in a chat. `public/icon.png` is the icon for
-who reads no SVG, an iPhone among them; `icon-512.png` and `icon-maskable.png` are those of the installed app, the
-second with room around the drawing, as Android cuts it to a shape of its own. After a change to a face, to
-`docs/images/preview.svg` or to `public/favicon.svg`, take them again with `npm run pictures`, which needs Chrome: it
-puts the faces in the drawings of the README too.
+`public/preview.jpg` is the picture a link to the page shows, for instance in a chat. The apps keep it by its address,
+so the build ends the address with a mark of the picture: a new picture has a new address, and they take it again.
+`public/icon.png` is the icon for who reads no SVG, an iPhone among them; `icon-512.png` and `icon-maskable.png` are
+those of the installed app, the second with room around the drawing, as Android cuts it to a shape of its own. After a
+change to a face, to `docs/images/preview.svg` or to `public/favicon.svg`, take them again with `npm run pictures`,
+which needs Chrome: it puts the faces in the drawings of the README too.

@@ -3,8 +3,8 @@ import type { Language } from '@models';
 
 import { escapeHtml } from './escape-html';
 import { pageAddress } from './page-address';
+import { previewAddress } from './preview-address';
 import { PREVIEW_SIZE } from './preview-size.constants';
-import { SITE_URL } from './site-url.constants';
 import { structuredData } from './structured-data';
 import { textOf } from './text-of';
 import type { Texts } from './texts.model';
@@ -35,7 +35,7 @@ export const headOf = (language: Language, texts: Texts): string => {
     '<meta property="og:site_name" content="Glissando">',
     `<meta property="og:title" content="${say('page.previewTitle')}">`,
     `<meta property="og:description" content="${say('page.previewText')}">`,
-    `<meta property="og:image" content="${SITE_URL}/preview.jpg">`,
+    `<meta property="og:image" content="${previewAddress()}">`,
     `<meta property="og:image:width" content="${PREVIEW_SIZE.width}">`,
     `<meta property="og:image:height" content="${PREVIEW_SIZE.height}">`,
     `<meta property="og:image:alt" content="${say('welcome.heroAlt')}">`,
